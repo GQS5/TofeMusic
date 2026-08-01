@@ -1,0 +1,47 @@
+# Gradle
+.gradle/
+build/
+out/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# VSCode
+.vscode/
+
+# Eclipse
+.classpath
+.project
+.settings/
+bin/
+.metadata/
+
+# NetBeans
+nbproject/
+nb-configuration.xml
+nbactions.xml
+*.nbm
+
+# Logs
+logs/
+*.log
+
+# Temporary files
+*.tmp
+*.temp
+*~
+*.swp
+*.swo
+*.bak
+*.orig
+
+# OS-specific
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Kept: gradle wrapper jar must be committed.
+!gradle/wrapper/gradle-wrapper.jar

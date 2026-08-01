@@ -1,0 +1,164 @@
+package com.tofemusic.engine;
+
+import com.tofemusic.api.PlaybackListener;
+import com.tofemusic.model.LoopPolicy;
+import com.tofemusic.model.PlaybackSession;
+import com.tofemusic.model.Song;
+import com.tofemusic.platform.PlatformScheduler;
+
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/**
+ * Single owner of all playback state. Every engine mutation (play/pause/resume/
+ * stop and the tick loop itself) is serialized onto one dedicated thread, so
+ * command threads and scheduler callbacks can never mutate sessions
+ * concurrently. Callers either block briefly on {@link #submit(Callable)} or
+ * react to {@link #submitAsync(Callable)}.
+ */
+public final class PlaybackDispatcher {
+
+    private static final long SUBMIT_TIMEOUT_SECONDS = 5;
+
+    private final PlaybackEngine engine;
+    private final PlaybackScheduler scheduler;
+    private final ExecutorService executor;
+    private final AtomicBoolean tickPending = new AtomicBoolean();
+    private final Logger logger = Logger.getLogger("TofeMusic");
+
+    public PlaybackDispatcher(PlaybackEngine engine, PlatformScheduler platform, long periodTicks) {
+        this.engine = engine;
+        this.executor = Executors.newSingleThreadExecutor(r -> {
+            Thread thread = new Thread(r, "TofeMusic-Playback");
+            thread.setDaemon(true);
+            return thread;
+        });
+        this.scheduler = new PlaybackScheduler(platform, this::submitTick, periodTicks);
+    }
+
+    public void start() {
+        engine.start();
+        scheduler.start();
+    }
+
+    public void shutdown() {
+        scheduler.stop();
+        try {
+            executor.submit(() -> {
+                engine.stopAll();
+                return null;
+            }).get(SUBMIT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            logger.log(Level.WARNING, "TofeMusic: could not stop sessions cleanly during shutdown", e);
+        }
+        executor.shutdownNow();
+    }
+
+    void submitTick() {
+        if (tickPending.compareAndSet(false, true)) {
+            executor.execute(() -> {
+                tickPending.set(false);
+                try {
+                    engine.tick();
+                } catch (RuntimeException e) {
+                    logger.log(Level.SEVERE, "TofeMusic: playback tick failed", e);
+                }
+            });
+        }
+    }
+
+    public <T> T submit(Callable<T> task) {
+        try {
+            return executor.submit(task).get(SUBMIT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            logger.log(Level.WARNING, "TofeMusic: interrupted while waiting for playback engine");
+            return null;
+        } catch (Exception e) {
+            logger.log(Level.WARNING, "TofeMusic: playback engine task failed", e);
+            return null;
+        }
+    }
+
+    public <T> CompletableFuture<T> submitAsync(Callable<T> task) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return task.call();
+            } catch (Exception e) {
+                throw new java.util.concurrent.CompletionException(e);
+            }
+        }, executor);
+    }
+
+    public void execute(Runnable task) {
+        executor.execute(task);
+    }
+
+    public Optional<PlaybackSession> play(UUID playerId, Song song, LoopPolicy loopPolicy) {
+        Optional<PlaybackSession> result = submit(() -> engine.play(playerId, song, loopPolicy));
+        return result == null ? Optional.empty() : result;
+    }
+
+    public CompletableFuture<PlaybackSession> playAsync(UUID playerId, Song song, LoopPolicy loopPolicy) {
+        return submitAsync(() -> engine.play(playerId, song, loopPolicy).orElse(null));
+    }
+
+    public Optional<PlaybackSession> pause(UUID playerId) {
+        Optional<PlaybackSession> result = submit(() -> engine.pause(playerId));
+        return result == null ? Optional.empty() : result;
+    }
+
+    public Optional<PlaybackSession> resume(UUID playerId) {
+        Optional<PlaybackSession> result = submit(() -> engine.resume(playerId));
+        return result == null ? Optional.empty() : result;
+    }
+
+    public Optional<PlaybackSession> stop(UUID playerId) {
+        Optional<PlaybackSession> result = submit(() -> engine.stop(playerId));
+        return result == null ? Optional.empty() : result;
+    }
+
+    public void stopAll() {
+        submit(() -> {
+            engine.stopAll();
+            return null;
+        });
+    }
+
+    public Optional<PlaybackSession> getSession(UUID playerId) {
+        Optional<PlaybackSession> result = submit(() -> engine.getSession(playerId));
+        return result == null ? Optional.empty() : result;
+    }
+
+    public Set<UUID> activePlayers() {
+        Set<UUID> result = submit(engine::activePlayers);
+        return result == null ? Set.of() : result;
+    }
+
+    public int activeSessionCount() {
+        Integer count = submit(engine::activeSessionCount);
+        return count == null ? 0 : count;
+    }
+
+    public long totalNotesPlayed() {
+        Long count = submit(() -> engine.metrics().notesPlayed());
+        return count == null ? 0L : count;
+    }
+
+    public void addListener(PlaybackListener listener) {
+        engine.addListener(listener);
+    }
+
+    public void removeListener(PlaybackListener listener) {
+        engine.removeListener(listener);
+    }
+}

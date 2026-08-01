@@ -1,0 +1,18 @@
+name: TofeMusic
+version: '${version}'
+main: com.tofemusic.TofeMusicPlugin
+api-version: '1.21'
+folia-supported: true
+description: Format-agnostic music engine for Paper and Folia.
+author: Tofe
+
+commands:
+  musicdev:
+    description: TofeMusic development and testing commands.
+    usage: /<command> <play|stop|pause|resume|info|reload> [song]
+    permission: tofemusic.dev
+
+permissions:
+  tofemusic.dev:
+    description: Access to TofeMusic development commands.
+    default: op

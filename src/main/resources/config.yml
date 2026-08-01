@@ -1,0 +1,15 @@
+cache:
+  # Maximum number of parsed songs kept in memory. Oldest entries are evicted.
+  max-songs: 64
+
+scheduler:
+  # Period, in server ticks (1 tick = 50 ms), of the single central playback task.
+  period-ticks: 1
+
+parser:
+  # Hard limits protecting against crafted or corrupt NBS files. A file that
+  # exceeds any of these caps is rejected instead of exhausting memory.
+  max-file-bytes: 52428800   # 50 MB of raw input
+  max-notes: 500000
+  max-layers: 512
+  max-ticks: 1000000
