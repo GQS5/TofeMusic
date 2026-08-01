@@ -194,6 +194,8 @@ derivations.
 | `PlaybackSession` | Immutable snapshot of a session (see §5.3). |
 | `PlaybackState` | `PLAYING`, `PAUSED`, `STOPPED`, `FINISHED`. |
 | `Instruments` | Vanilla instrument id → display name table (drift-guarded by tests). |
+| `Playlist` / `PlaylistEntry` / `PlaylistRepeat` | Immutable playlist model (ordered song ids, name, repeat, shuffle). Equality compares song ids, not entry ids, so reloaded playlists compare equal. |
+| `PlaylistSnapshot` | Immutable snapshot of an active playlist's runtime state (cursor, effective order, current song, repeat, shuffle, state, position). |
 
 ### `com.tofemusic.parser` — Song ingestion
 
@@ -229,12 +231,31 @@ derivations.
 ### `com.tofemusic.api` — Public contract
 
 - `MusicAPI` — the interface third parties and commands use. Never exposes the
-  engine or cache objects.
+  engine or cache objects. Extends `PlaybackOwner`.
+- `PlaybackOwner` — narrow playback surface (`loadSong`, async
+  `playAsync`/`pauseAsync`/`resumeAsync`/`stopAsync`, `getSession`,
+  `listSongs`) consumed by higher layers such as the playlist coordinator.
 - `TofeMusicApi` — the implementation; thin delegation to dispatcher + library.
 - `SongLoadResult` / `PlaybackStartResult` — sealed, typed outcomes.
 - `CacheStats` — cache metrics value object.
 - `PlaybackListener` — observer callbacks (`onStart`, `onPause`, `onResume`,
   `onStop`, `onFinish`, `onLoop`), fired on the owner thread.
+- `PlaylistAPI` / `PlaylistResult` (sealed) / `PlaylistListener`
+  (`onStarted`, `onSongChanged`, `onStopped`, `onError`) / `PlaylistInfo` — the
+  playlist surface commands and integrations use. See ADR-0014.
+
+### `com.tofemusic.playlist` — Playlist runtime (see ADR-0014)
+
+- `PlaylistCoordinator` — implements `PlaylistAPI` and listens to engine events.
+  Owns the per-player `ActivePlaylist` cursors and drives `playAt` chains (with
+  forward-skip for missing songs) over the `PlaybackOwner` seam. This is the
+  only layer that links playlist state to engine playback.
+- `ActivePlaylist` — one player's synchronized runtime cursor (effective order
+  vs. persisted order, current index, repeat, shuffle, fresh-start flag,
+  anchored shuffle toggle).
+- `PlaylistStore` / `PlaylistYaml` / `PlaylistNames` — persistence. Deterministic
+  hand-rolled YAML subset, atomic temp-file writes on a dedicated
+  `TofeMusic-PlaylistIO` daemon thread, slugged case-insensitive file names.
 
 ### `com.tofemusic.command` / `com.tofemusic.listener` / `com.tofemusic.messages` — Bukkit entry points
 
@@ -264,7 +285,9 @@ derivations.
 ### `com.tofemusic.TofeMusicPlugin` — Composition root
 
 Constructs config → platform → cache → library → engine → dispatcher → API →
-listeners → command. Owns lifecycle (`onEnable`/`onDisable`).
+store → playlist coordinator → listeners → command. Registers the coordinator as
+a playback listener and the command as a playlist listener. Owns lifecycle
+(`onEnable`/`onDisable`, flushing the playlist store on shutdown).
 
 ---
 
@@ -290,12 +313,18 @@ flowchart LR
         PARSE["file read + parse"]
     end
 
+    subgraph PlaylistIO["TofeMusic-PlaylistIO (daemon, single thread)"]
+        PWRITE["atomic playlist file writes"]
+    end
+
     CMD -->|"submitAsync / submit"| DIS
     EVT -->|"submit (stop)"| DIS
     REP -->|"submitTick()"| DIS
     DIS -->|"engine.tick() every 50ms"| ENG
     ENG -->|"playBatch → runOnEntity"| PLY
     LIB -->|"loadAsync → supplyAsync"| PARSE
+    COORD["PlaylistCoordinator (listens to engine events)"] -.->|"playAt chains over PlaybackOwner"| DIS
+    PWRITE -->|"scheduleSave / rename"| STORE["PlaylistStore"]
 ```
 
 | Thread / context | Owns | Must never do |
@@ -303,7 +332,14 @@ flowchart LR
 | Region/main thread | Bukkit entities, commands, events, sound emission | Parse big files, mutate engine state directly |
 | `TofeMusic-Playback` (owner) | All `PlaybackEngine`/`SessionState` mutation, tick loop, listener firing | Block on `runOnEntity` result, call blocking `submit` on itself |
 | `TofeMusic-SongLoader` (loader) | Disk I/O, parsing, cache population | Touch engine state, schedule, emit sounds |
+| `TofeMusic-PlaylistIO` | Playlist file reads/writes/renames | Touch engine state, mutate in-memory cursors |
 | Global-region repeating task | Fires `submitTick()` only | Anything else |
+
+The `PlaylistCoordinator` itself owns no thread: its cursors are synchronized
+and mutated from the command (region) thread and the owner-thread listener
+callbacks, while persistence runs on `TofeMusic-PlaylistIO`. Advancement
+reuses the owner thread — when a song finishes, the coordinator's `onFinish`
+callback chains the next song directly, so no per-song scheduler task exists.
 
 The **only** cross-thread boundary the engine crosses is the sound-emission
 boundary: `PlaybackEngine` (owner thread) → `BukkitNotePlayer.playBatch` →
@@ -613,10 +649,12 @@ flowchart TD
 
 ### 8.4 Shutdown
 
-1. `onDisable` → `musicAPI.shutdown()`.
-2. Dispatcher: cancel the repeating task, run `engine.stopAll()` on the owner
+1. `onDisable` → `playlistCoordinator.shutdown()` (flush pending playlist
+   writes, then `TofeMusic-PlaylistIO` `shutdownNow()`).
+2. `musicAPI.shutdown()`.
+3. Dispatcher: cancel the repeating task, run `engine.stopAll()` on the owner
    thread (draining pending work, firing `onStop`), then `shutdownNow()`.
-3. Library: `loaderExecutor.shutdownNow()`.
+4. Library: `loaderExecutor.shutdownNow()`.
 
 ---
 
@@ -629,7 +667,7 @@ engine rewrite:
 | --- | --- | --- |
 | New file format (MIDI, JSON, ...) | `SongParser` | Implement `SongParser`, register in the plugin's parser list. |
 | New NBS version | `NbsSongParser` | Extend header/note decoding; keep `Song` output. |
-| Playlists / queueing | `PlaybackEngine.play` + `SessionState` | Add sequencing above the session, not inside it. |
+| Queueing / next-up beyond playlists | `PlaybackOwner` + `PlaylistCoordinator` | Sequencing lives above the session; extend the coordinator's cursor model. |
 | GUI | `MusicAPI` | The command layer is one consumer; a GUI is another. |
 | Integrations (discord, websites, plugins) | `MusicAPI` + `PlaybackListener` | Pure client of the API; never touches the engine. |
 | New sound backend | `NotePlayer` | New implementation; engine unchanged. |

@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-public interface MusicAPI {
+public interface MusicAPI extends PlaybackOwner {
 
     /**
      * Asynchronously loads a song by name. The returned future never fails;
@@ -31,11 +31,25 @@ public interface MusicAPI {
     /** Starts a session for an already-parsed song on the playback owner thread. */
     Optional<PlaybackSession> play(UUID playerId, Song song, LoopPolicy loopPolicy);
 
+    /**
+     * Non-blocking variant of {@link #play(UUID, Song, LoopPolicy)}. Safe to
+     * call from the playback owner thread (e.g. inside a {@link PlaybackListener}
+     * callback): the task is queued and the future completes on the owner thread.
+     */
+    CompletableFuture<PlaybackSession> playAsync(UUID playerId, Song song, LoopPolicy loopPolicy);
+
     boolean pause(UUID playerId);
 
     boolean resume(UUID playerId);
 
     boolean stop(UUID playerId);
+
+    /** Non-blocking variants; the future completes on the playback owner thread. */
+    CompletableFuture<Boolean> pauseAsync(UUID playerId);
+
+    CompletableFuture<Boolean> resumeAsync(UUID playerId);
+
+    CompletableFuture<Boolean> stopAsync(UUID playerId);
 
     void stopAll();
 

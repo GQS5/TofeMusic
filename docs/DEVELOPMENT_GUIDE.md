@@ -170,11 +170,13 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew test --no-daemon
 ```
 src/main/java/com/tofemusic/
   TofeMusicPlugin.java        Composition root (lifecycle + wiring)
-  api/                        Public contract: MusicAPI, TofeMusicApi,
-                              SongLoadResult, PlaybackStartResult, CacheStats,
-                              PlaybackListener
+  api/                        Public contract: MusicAPI (+ PlaybackOwner),
+                              TofeMusicApi, SongLoadResult, PlaybackStartResult,
+                              CacheStats, PlaybackListener, PlaylistAPI,
+                              PlaylistResult, PlaylistListener, PlaylistInfo
   command/                    /music (user commands: MusicCommand, parser,
-                              formatters, tab completer, Permissions) and
+                              formatters, tab completer, Permissions,
+                              PlaylistCommandParser, PlaylistFormatter) and
                               /musicdev executor + tab completer
   config/                     TofeMusicConfig (typed config view)
   engine/                     PlaybackDispatcher, PlaybackEngine, SessionState,
@@ -184,10 +186,13 @@ src/main/java/com/tofemusic/
   messages/                   Messages (messages.yml loading + formatting)
   model/                      Song, SongMetadata, TempoMap, Note, Layer,
                               Instrument, Instruments, PlaybackSession,
-                              PlaybackState, LoopPolicy
+                              PlaybackState, LoopPolicy, Playlist, PlaylistEntry,
+                              PlaylistRepeat, PlaylistSnapshot
   parser/                     SongParser, ParserLimits, ParserException
   parser/nbs/                 NbsSongParser, NbsBinaryReader, LimitedInputStream
   platform/                   PlatformScheduler, Paper/Folia impls, Platforms
+  playlist/                   PlaylistCoordinator, ActivePlaylist, PlaylistStore,
+                              PlaylistYaml, PlaylistNames, PlaylistFormatException
 src/main/resources/
   plugin.yml                  folia-supported: true, /music and /musicdev registration
   config.yml                  cache.*, scheduler.*, parser.*, commands.* defaults

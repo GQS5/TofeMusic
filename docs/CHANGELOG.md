@@ -11,6 +11,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Polished end-user README for v1.0.0.
 
+## [0.4.0] - 2026-08-01
+
+### Added
+
+- **Playlist system** — `/music playlist` with create, delete, rename, list,
+  show, add, remove, clear, play, stop, pause, resume, next, previous, shuffle,
+  repeat, and status actions. See ADR-0014.
+- **Persisted playlists** — playlists are stored as YAML files under
+  `plugins/TofeMusic/playlists/`, written atomically by a dedicated daemon I/O
+  thread, and survive restarts and song-library reloads. Names are
+  case-insensitive and slugged to safe file names.
+- **Automatic advancement** — when the current song finishes, the playlist
+  advances to the next song on the engine owner thread (no extra scheduler).
+  Repeat modes: `none` (stop at the end), `all` (wrap to the start), `one`
+  (loop the current song until changed).
+- **Shuffle** — per-playlist shuffle with the current song kept anchored; toggled
+  per-playlist on/off.
+- **Missing-song tolerance** — playlist entries whose song files were removed
+  from disk are skipped forward at runtime; the on-disk playlist is never
+  modified. Unknown songs are still rejected when added.
+- **`tofemusic.playlist` permission** — defaults to `true`, implied by
+  `tofemusic.admin`, with permission-filtered tab completion for playlist
+  actions, names, and songs.
+- **Playlist API and model** — `PlaylistAPI`, sealed `PlaylistResult`,
+  `PlaylistListener` (started/song-changed/stopped/error events),
+  `PlaylistInfo`, and the immutable `Playlist`/`PlaylistSnapshot` model. The
+  coordinator listens to engine events (onStart/onFinish/onStop/onPause/
+  onResume) and owns per-player runtime cursors (`ActivePlaylist`).
+- **Async engine seam** — `PlaybackOwner` (a narrow playback interface with
+  async methods) extracted from `MusicAPI`; `PlaybackDispatcher` gains
+  `playAsync`/`pauseAsync`/`resumeAsync`/`stopAsync` plus a deterministic
+  `advance(double)` test seam.
+- **Tests** — 66 new headless JUnit tests for the model, YAML persistence,
+  store I/O (including atomic writes and rename-with-file-move), the full
+  coordinator stack (playback through the real engine, repeat/shuffle/skip/
+  interruption/finish paths), and the playlist command parser/formatter/tab
+  completion. 164 tests total, 0 failures, 2 runtime-gated skips.
+
+### Changed
+
+- `MusicAPI` now extends `PlaybackOwner`; async playback variants are the
+  engine-facing surface, and the coordinator consumes only that narrow seam.
+- `PlaybackDispatcher` adds deterministic `advance(double)` for tests.
+
+### Fixed
+
+- Renaming a playlist now also renames its file on disk (previously only the
+  in-memory mapping moved).
+- YAML values containing `#` inside double quotes are preserved (comment
+  stripping now respects quotes).
+
 ## [0.3.2] - 2026-08-01
 
 ### Changed
@@ -146,7 +197,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - NBS parser and song model.
 
 <!-- Update these URLs once the remote repository URL is known. -->
-[Unreleased]: https://github.com/GQS5/TofeMusic/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/GQS5/TofeMusic/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/GQS5/TofeMusic/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/GQS5/TofeMusic/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/GQS5/TofeMusic/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/GQS5/TofeMusic/compare/v0.2.0...v0.3.0

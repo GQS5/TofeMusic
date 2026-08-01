@@ -114,7 +114,7 @@ Provide a visual interface for browsing, loading, and controlling playback.
 
 ---
 
-## Phase 4 — Playlists ⬜
+## Phase 4 — Playlists ✅ *(Completed in v0.4.0)*
 
 Add ordered, repeatable, and shuffleable collections of songs.
 

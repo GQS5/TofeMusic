@@ -7,16 +7,25 @@ import java.util.function.Predicate;
 
 /**
  * Pure tab-completion logic for {@code /music}. Filters subcommands by the
- * sender's permissions and completes song names for the play/info subcommands.
+ * sender's permissions, completes song names for the play/info subcommands,
+ * and completes playlist actions, playlist names and option values for the
+ * playlist subcommand.
  */
 public final class MusicTabCompleter {
 
     private static final List<String> RELOAD_SCOPES = List.of("songs", "all");
+    private static final List<String> REPEAT_VALUES = List.of("none", "all", "one");
+    private static final List<String> SHUFFLE_VALUES = List.of("on", "off");
 
     private MusicTabCompleter() {
     }
 
     public static List<String> complete(String[] args, Predicate<String> hasPermission, List<String> songs) {
+        return complete(args, hasPermission, songs, List.of());
+    }
+
+    public static List<String> complete(String[] args, Predicate<String> hasPermission, List<String> songs,
+                                        List<String> playlists) {
         if (args == null || args.length == 0) {
             return allowedSubcommands(hasPermission, "");
         }
@@ -35,8 +44,52 @@ public final class MusicTabCompleter {
             if (sub.equals("info") && hasPermission.test(Permissions.INFO)) {
                 return filter(songs, prefix);
             }
+            if (sub.equals("playlist") && hasPermission.test(Permissions.PLAYLIST)) {
+                return filter(playlistActionNames(), prefix);
+            }
+        }
+        if (args.length >= 3) {
+            String sub = args[0].toLowerCase(Locale.ROOT);
+            if (sub.equals("playlist") && hasPermission.test(Permissions.PLAYLIST)) {
+                return completePlaylistAction(args, songs, playlists);
+            }
         }
         return List.of();
+    }
+
+    private static List<String> completePlaylistAction(String[] args, List<String> songs, List<String> playlists) {
+        PlaylistAction action = PlaylistAction.from(args[1]);
+        if (action == null) {
+            return List.of();
+        }
+        String prefix = stripLeadingQuote(args[args.length - 1]);
+        if (args.length == 3) {
+            switch (action) {
+                case DELETE, SHOW, CLEAR, PLAY, ADD, REMOVE, SHUFFLE, REPEAT, RENAME -> {
+                    return filter(playlists, prefix);
+                }
+                default -> {
+                }
+            }
+        }
+        if (action == PlaylistAction.ADD && args.length == 4) {
+            return filter(songs, prefix);
+        }
+        if (action == PlaylistAction.SHUFFLE && args.length == 4) {
+            return filter(SHUFFLE_VALUES, prefix);
+        }
+        if (action == PlaylistAction.REPEAT && args.length == 4) {
+            return filter(REPEAT_VALUES, prefix);
+        }
+        return List.of();
+    }
+
+    private static List<String> playlistActionNames() {
+        List<String> result = new ArrayList<>();
+        for (PlaylistAction action : PlaylistAction.values()) {
+            result.add(action.action());
+        }
+        return result;
     }
 
     private static List<String> allowedSubcommands(Predicate<String> hasPermission, String prefix) {

@@ -16,6 +16,8 @@ import com.tofemusic.messages.Messages;
 import com.tofemusic.parser.nbs.NbsSongParser;
 import com.tofemusic.platform.PlatformScheduler;
 import com.tofemusic.platform.Platforms;
+import com.tofemusic.playlist.PlaylistCoordinator;
+import com.tofemusic.playlist.PlaylistStore;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -33,6 +35,7 @@ public final class TofeMusicPlugin extends JavaPlugin {
     private SongLibrary songLibrary;
     private PlaybackEngine playbackEngine;
     private MusicAPI musicAPI;
+    private PlaylistCoordinator playlistCoordinator;
 
     @Override
     public void onEnable() {
@@ -61,6 +64,12 @@ public final class TofeMusicPlugin extends JavaPlugin {
 
         musicAPI = new TofeMusicApi(dispatcher, songLibrary);
 
+        Path playlistsDirectory = getDataFolder().toPath().resolve("playlists");
+        PlaylistStore playlistStore = new PlaylistStore(playlistsDirectory, getLogger());
+        playlistStore.loadAll();
+        playlistCoordinator = new PlaylistCoordinator(musicAPI, playlistStore, getLogger());
+        musicAPI.addListener(playlistCoordinator);
+
         getServer().getPluginManager().registerEvents(new PlayerQuitListener(musicAPI), this);
 
         MusicDevCommand command = new MusicDevCommand(musicAPI, platform);
@@ -71,7 +80,7 @@ public final class TofeMusicPlugin extends JavaPlugin {
         }
 
         Messages messages = loadMessages();
-        MusicCommand musicCommand = new MusicCommand(musicAPI, platform, messages,
+        MusicCommand musicCommand = new MusicCommand(musicAPI, playlistCoordinator, platform, messages,
                 getPluginMeta().getVersion(), config.getListPageSize(), getLogger());
         PluginCommand musicPluginCommand = getCommand("music");
         if (musicPluginCommand != null) {
@@ -93,6 +102,9 @@ public final class TofeMusicPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (playlistCoordinator != null) {
+            playlistCoordinator.shutdown();
+        }
         if (musicAPI != null) {
             musicAPI.shutdown();
         }
@@ -100,5 +112,9 @@ public final class TofeMusicPlugin extends JavaPlugin {
 
     public MusicAPI getMusicAPI() {
         return musicAPI;
+    }
+
+    public com.tofemusic.api.PlaylistAPI getPlaylistAPI() {
+        return playlistCoordinator;
     }
 }

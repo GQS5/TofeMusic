@@ -25,6 +25,7 @@ public final class MusicCommandParser {
             case "list" -> parseList(args);
             case "info" -> parseInfo(args);
             case "reload" -> parseReload(args);
+            case "playlist" -> PlaylistCommandParser.parse(args);
             case "help" -> ParsedCommand.help(args.length >= 2 ? args[1] : null);
             default -> ParsedCommand.error("errors.unknown-subcommand", Map.of("sub", args[0]));
         };

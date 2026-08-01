@@ -67,6 +67,11 @@ public final class TofeMusicApi implements MusicAPI {
     }
 
     @Override
+    public CompletableFuture<PlaybackSession> playAsync(UUID playerId, Song song, LoopPolicy loopPolicy) {
+        return dispatcher.playAsync(playerId, song, loopPolicy);
+    }
+
+    @Override
     public boolean pause(UUID playerId) {
         return dispatcher.pause(playerId).filter(s -> s.getState() == PlaybackState.PAUSED).isPresent();
     }
@@ -79,6 +84,23 @@ public final class TofeMusicApi implements MusicAPI {
     @Override
     public boolean stop(UUID playerId) {
         return dispatcher.stop(playerId).isPresent();
+    }
+
+    @Override
+    public CompletableFuture<Boolean> pauseAsync(UUID playerId) {
+        return dispatcher.pauseAsync(playerId)
+                .thenApply(session -> session != null && session.getState() == PlaybackState.PAUSED);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> resumeAsync(UUID playerId) {
+        return dispatcher.resumeAsync(playerId)
+                .thenApply(session -> session != null && session.getState() == PlaybackState.PLAYING);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> stopAsync(UUID playerId) {
+        return dispatcher.stopAsync(playerId).thenApply(java.util.Objects::nonNull);
     }
 
     @Override

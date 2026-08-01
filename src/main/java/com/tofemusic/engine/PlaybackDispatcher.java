@@ -112,6 +112,18 @@ public final class PlaybackDispatcher {
         return submitAsync(() -> engine.play(playerId, song, loopPolicy).orElse(null));
     }
 
+    public CompletableFuture<PlaybackSession> pauseAsync(UUID playerId) {
+        return submitAsync(() -> engine.pause(playerId).orElse(null));
+    }
+
+    public CompletableFuture<PlaybackSession> resumeAsync(UUID playerId) {
+        return submitAsync(() -> engine.resume(playerId).orElse(null));
+    }
+
+    public CompletableFuture<PlaybackSession> stopAsync(UUID playerId) {
+        return submitAsync(() -> engine.stop(playerId).orElse(null));
+    }
+
     public Optional<PlaybackSession> pause(UUID playerId) {
         Optional<PlaybackSession> result = submit(() -> engine.pause(playerId));
         return result == null ? Optional.empty() : result;
@@ -130,6 +142,19 @@ public final class PlaybackDispatcher {
     public void stopAll() {
         submit(() -> {
             engine.stopAll();
+            return null;
+        });
+    }
+
+    /**
+     * Advances every session by a fixed amount of song time on the owner
+     * thread. Deterministic test seam: wall-clock ticks are driven by the
+     * scheduler in production, but tests (and potential dev commands) can step
+     * playback by an exact number of seconds.
+     */
+    public void advance(double seconds) {
+        submit(() -> {
+            engine.advanceAll(seconds);
             return null;
         });
     }

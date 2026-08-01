@@ -12,9 +12,10 @@ class MusicTabCompleterTest {
     @Test
     void emptyArgsCompletesAllAllowedSubcommands() {
         List<String> result = MusicTabCompleter.complete(new String[0], perm -> true, List.of());
-        assertEquals(8, result.size());
+        assertEquals(9, result.size());
         assertTrue(result.contains("play"));
         assertTrue(result.contains("help"));
+        assertTrue(result.contains("playlist"));
     }
 
     @Test
@@ -122,5 +123,54 @@ class MusicTabCompleterTest {
         List<String> denied = MusicTabCompleter.complete(new String[]{"reload", "s"},
                 perm -> perm.equals(Permissions.PLAY), List.of());
         assertTrue(denied.isEmpty(), "reload scope completion requires the reload permission");
+    }
+
+    @Test
+    void playlistCompletesActions() {
+        List<String> result = MusicTabCompleter.complete(new String[]{"playlist", "c"},
+                perm -> true, List.of(), List.of("chill"));
+        assertTrue(result.contains("create"));
+        assertTrue(result.contains("clear"));
+    }
+
+    @Test
+    void playlistCompletesPlaylistNamesForPlaybackActions() {
+        List<String> playlists = List.of("Roadtrip", "Chill");
+        for (String action : List.of("play", "show", "delete", "add", "remove", "shuffle", "repeat")) {
+            List<String> result = MusicTabCompleter.complete(new String[]{"playlist", action, "r"},
+                    perm -> true, List.of(), playlists);
+            assertEquals(List.of("Roadtrip"), result, action + " completes playlist names");
+        }
+    }
+
+    @Test
+    void playlistCreateDoesNotCompleteExistingNames() {
+        List<String> result = MusicTabCompleter.complete(new String[]{"playlist", "create", "R"},
+                perm -> true, List.of(), List.of("Roadtrip"));
+        assertTrue(result.isEmpty(), "create is free-form");
+    }
+
+    @Test
+    void playlistCompletesRepeatAndShuffleValues() {
+        assertEquals(List.of("all"),
+                MusicTabCompleter.complete(new String[]{"playlist", "repeat", "p", "a"},
+                        perm -> true, List.of(), List.of("p")));
+        assertEquals(List.of("on", "off"),
+                MusicTabCompleter.complete(new String[]{"playlist", "shuffle", "p", ""},
+                        perm -> true, List.of(), List.of("p")));
+    }
+
+    @Test
+    void playlistCompletesSongsForAdd() {
+        List<String> result = MusicTabCompleter.complete(new String[]{"playlist", "add", "p", "alp"},
+                perm -> true, List.of("Alpha", "Alpine", "Beta"), List.of("p"));
+        assertEquals(List.of("Alpha", "Alpine"), result);
+    }
+
+    @Test
+    void playlistCompletionRespectsPermission() {
+        List<String> denied = MusicTabCompleter.complete(new String[]{"playlist", "pl"},
+                perm -> perm.equals(Permissions.PLAY), List.of(), List.of("playlist"));
+        assertTrue(denied.isEmpty(), "playlist completion requires the playlist permission");
     }
 }

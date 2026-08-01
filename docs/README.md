@@ -23,7 +23,7 @@ the Architecture Decision Records.
 Architecture Decision Records capture *why* each important decision was made,
 what was considered, and what it costs.
 
-- [adr/](adr/) — 13 ADRs, numbered and chronological:
+- [adr/](adr/) — 14 ADRs, numbered and chronological:
   - [0001-playback-dispatcher.md](adr/0001-playback-dispatcher.md)
   - [0002-immutable-playback-session.md](adr/0002-immutable-playback-session.md)
   - [0003-format-agnostic-song-model.md](adr/0003-format-agnostic-song-model.md)
@@ -37,6 +37,7 @@ what was considered, and what it costs.
   - [0011-bounded-caching-strategy.md](adr/0011-bounded-caching-strategy.md)
   - [0012-regression-test-first-hardening.md](adr/0012-regression-test-first-hardening.md)
   - [0013-user-command-surface.md](adr/0013-user-command-surface.md)
+  - [0014-playlist-coordinator.md](adr/0014-playlist-coordinator.md)
 
 ## Testing
 

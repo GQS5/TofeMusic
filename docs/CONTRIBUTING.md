@@ -163,6 +163,22 @@ works on Paper is a release-blocking regression.
 **Sanity check:** build compiles against folia-api; new scheduled work uses
 `platform.runOnEntity`/`runOnMain`/`runRepeating`.
 
+### 2.13 Never let sequencing touch the engine directly
+
+Playlist/queue sequencing lives in `com.tofemusic.playlist` and consumes only
+the `PlaybackOwner` seam (async `playAsync`/`pauseAsync`/`resumeAsync`/
+`stopAsync`, `loadSong`, `getSession`). It must never call
+`PlaybackEngine`/`SessionState`/`SongLibrary` directly, and never call a
+blocking `submit` from an owner-thread callback (e.g. `onFinish`).
+
+**Why:** sequencing is deliberately layered *above* the session engine
+(ADR-0014); the engine keeps seeing one `Song` at a time and the single-owner
+thread stays deadlock-free. Blocking on the owner thread would re-introduce the
+races the dispatcher exists to eliminate.
+
+**Sanity check:** the coordinator imports only `api`, `model`, and `java.*`;
+advancement is driven by `onFinish` on the owner thread via `playAsync`.
+
 ---
 
 ## 3. Code Standards
@@ -211,6 +227,7 @@ Before proposing a merge, self-review:
 
 - [ ] `./gradlew clean build` is green with zero failures.
 - [ ] No invariant from §2 is violated (scan your imports and collaborators).
+- [ ] Sequencing code touches the engine only through the `PlaybackOwner` seam.
 - [ ] No new `runRepeating` call, no new threads without the named-daemon pattern.
 - [ ] No `org.bukkit.*` import in `model` or `parser`.
 - [ ] No direct engine access from `command`/`listener`/`api` consumers.

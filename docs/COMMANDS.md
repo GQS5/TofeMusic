@@ -1,6 +1,6 @@
 # TofeMusic Commands, Permissions & Messages
 
-Reference for the v0.3.2 user-facing command surface. The `/music` command is a
+Reference for the v0.4.0 user-facing command surface. The `/music` command is a
 thin consumer of the public `MusicAPI` — it never touches engine internals. See
 [ADR-0013](adr/0013-user-command-surface.md) for the design rationale.
 
@@ -9,8 +9,10 @@ thin consumer of the public `MusicAPI` — it never touches engine internals. Se
 ## 1. Commands
 
 `/music` is registered for both players and console. Player-only subcommands
-(`play`, `stop`, `pause`, `resume`) reject console usage; `list`, `info`,
-`reload`, and `help` work from the console too.
+(`play`, `stop`, `pause`, `resume`, and the playback playlist actions `status`,
+`play`, `stop`, `pause`, `resume`, `next`, `previous`) reject console usage;
+`list`, `info`, `reload`, `help`, and the playlist management actions work from
+the console too.
 
 ### 1.1 `/music play <song>`
 
@@ -100,6 +102,54 @@ Show the command list, or details for one command.
 - **Permission:** `tofemusic.use` · **Player only:** no
 - **Examples:** `/music help`, `/music help play`
 
+### 1.9 `/music playlist <action> [...]`
+
+Manage and play playlists. Playlists are stored as YAML files under
+`plugins/TofeMusic/playlists/`, persist across restarts, and survive song
+library reloads. Playlist names are case-insensitive, may contain spaces (wrap
+them in quotes or take the whole rest of the line), and are slugged to safe file
+names (`My Roadtrip` → `my-roadtrip.yml`).
+
+Actions:
+
+| Action | Syntax | Description |
+| --- | --- | --- |
+| `status` | `/music playlist status` | Show your active playlist (player only) |
+| `create` | `/music playlist create <name>` | Create an empty playlist |
+| `delete` | `/music playlist delete <name>` | Delete a playlist |
+| `rename` | `/music playlist rename <old> <new>` | Rename a playlist (updates the file) |
+| `list` | `/music playlist list` | List all playlists |
+| `show` | `/music playlist show <name>` | Show a playlist's songs |
+| `add` | `/music playlist add <name> <song>` | Add a song (the rest of the line is the song name) |
+| `remove` | `/music playlist remove <name> <position>` | Remove a song by position (1-based) |
+| `clear` | `/music playlist clear <name>` | Remove all songs from a playlist |
+| `play` | `/music playlist play <name>` | Start playing a playlist (player only) |
+| `stop` | `/music playlist stop` | Stop playlist playback (player only) |
+| `pause` | `/music playlist pause` | Pause playlist playback (player only) |
+| `resume` | `/music playlist resume` | Resume playlist playback (player only) |
+| `next` | `/music playlist next` | Skip to the next song (player only) |
+| `previous` | `/music playlist previous` | Go back to the previous song (player only) |
+| `shuffle` | `/music playlist shuffle <name> <on\|off>` | Toggle shuffle for a playlist |
+| `repeat` | `/music playlist repeat <name> <none\|all\|one>` | Set the repeat mode |
+| `help` | `/music playlist help` | Show the playlist command list |
+
+Behavior notes:
+
+- **Advancement:** when the current song finishes, the playlist advances
+  automatically (repeat `none` stops at the end, `all` wraps to the start, `one`
+  loops the current song until changed).
+- **Missing songs:** a playlist keeps its entries even if the song file is later
+  removed. Unplayable songs are skipped forward at runtime; the on-disk playlist
+  is never modified. If nothing is playable, playback stops with an error.
+- **Interruption:** starting a plain `/music play <song>` while a playlist is
+  active stops the playlist; starting a playlist stops any plain playback.
+- **Adding songs:** unknown song names are rejected at add time
+  (`playlist.errors.missing-song`). Deleting a song file afterwards is fine — it
+  is skipped when the playlist reaches it.
+- **Permission:** `tofemusic.playlist` · **Player only:** see table
+- **Examples:** `/music playlist create Roadtrip`, `/music playlist add Roadtrip Bad Apple`,
+  `/music playlist repeat Roadtrip all`, `/music playlist play Roadtrip`
+
 ---
 
 ## 2. Permissions
@@ -114,6 +164,7 @@ Show the command list, or details for one command.
 | `tofemusic.list` | `/music list` | `true` |
 | `tofemusic.info` | `/music info` | `true` |
 | `tofemusic.reload` | `/music reload` | `op` |
+| `tofemusic.playlist` | `/music playlist <action>` | `true` |
 | `tofemusic.admin` | Implies all of the above | `op` |
 | `tofemusic.dev` | The internal `/musicdev` diagnostics suite | `op` |
 
@@ -152,6 +203,12 @@ translated (`&a`, `&c`, `&f`, `&7`, ...); `&r` resets formatting.
 | `{sub}` | An unknown subcommand name |
 | `{before}` / `{after}` | Song count before / after a reload |
 | `{added}` / `{removed}` | Songs added / removed by a reload |
+| `{playlist}` | A playlist name |
+| `{position}` | A 1-based playlist entry position |
+| `{index}` / `{total}` | Current position / total songs in the active playlist |
+| `{repeat}` | Repeat mode (`off` / `all` / `one`) |
+| `{shuffle}` | Shuffle state (`on` / `off`) |
+| `{action}` | A playlist action name |
 
 ### 3.2 Top-level structure
 
@@ -168,9 +225,18 @@ info:        header, title, unknown-author, length, length.minutes, length.secon
              cache, cache.cached, cache.not-cached, not-found, parse-failed, usage
 reload:      complete, songs, songs-unchanged, cache, cache-refreshed, playing,
              playing-unaffected, playing-none, usage, unknown-scope
+playlist:    created, deleted, renamed, added, removed, cleared, updated, started,
+             stopped, paused, resumed, advanced, none-active,
+             status.{playing,paused,stopped}, list.{header,entry,empty},
+             show.{header,entry,footer,empty}, repeat.{none,all,one},
+             value.{on,off}, errors.{not-found,empty,no-playable,invalid-position,
+             missing-song,exists,name-blank,name-too-long,name-invalid,usage,
+             shuffle-value,repeat-value,start-failed},
+             help.{header,line,desc.{status,create,delete,rename,list,show,add,
+             remove,clear,play,stop,pause,resume,next,previous,shuffle,repeat,help}}
 help:        header, subheader, line, footer, no-such-command,
              detail.description, detail.syntax, detail.permission,
-             desc.{play,stop,pause,resume,list,info,reload,help}
+             desc.{play,stop,pause,resume,list,info,reload,playlist,help}
 ```
 
 Every message key also has a code-side fallback, so even an empty or partially
@@ -205,4 +271,7 @@ commands:
 - Internal errors are caught and reported as `errors.internal` ("check the
   server console"); the underlying exception is logged, never shown to players.
 - Player sessions are per-player: each player's `/music play` is independent,
-  and `/music stop`/`pause`/`resume` only affect the caller.
+  and `/music stop`/`pause`/`resume` only affect the caller. Playlist playback
+  is likewise per-player.
+- Playlists survive restarts and reloads (`/music reload` keeps playlists
+  intact; only the song index is rebuilt).

@@ -9,7 +9,7 @@ import java.util.Map;
  */
 public sealed interface ParsedCommand permits ParsedCommand.Play, ParsedCommand.Stop, ParsedCommand.Pause,
         ParsedCommand.Resume, ParsedCommand.List, ParsedCommand.Info, ParsedCommand.Reload, ParsedCommand.Help,
-        ParsedCommand.Error {
+        ParsedCommand.Playlist, ParsedCommand.Error {
 
     record Play(String song) implements ParsedCommand {
     }
@@ -33,6 +33,9 @@ public sealed interface ParsedCommand permits ParsedCommand.Play, ParsedCommand.
     }
 
     record Help(String topic) implements ParsedCommand {
+    }
+
+    record Playlist(PlaylistAction action, java.util.List<String> args) implements ParsedCommand {
     }
 
     record Error(String messageKey, Map<String, String> placeholders) implements ParsedCommand {
@@ -76,6 +79,10 @@ public sealed interface ParsedCommand permits ParsedCommand.Play, ParsedCommand.
 
     static Help help(String topic) {
         return new Help(topic);
+    }
+
+    static Playlist playlist(PlaylistAction action, java.util.List<String> args) {
+        return new Playlist(action, args);
     }
 
     static Error error(String messageKey) {

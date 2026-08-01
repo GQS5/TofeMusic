@@ -42,7 +42,7 @@ Two hard rules:
 | Smoke | Real plugin on a live server | `/tmp/folia-test/run_smoke.sh` (out-of-repo harness) | Real Folia JVM |
 | Runtime-gated | Assertions needing `org.bukkit.Sound` | `SoundMapperTest` (skipped via `assumeTrue`) | Needs server runtime |
 
-Current suite: **74 tests, 0 failures, 2 skipped** (the two Sound-enum
+Current suite: **164 tests, 0 failures, 2 skipped** (the two Sound-enum
 assertions, skipped only where no server runtime is present).
 
 ---
@@ -51,13 +51,15 @@ assertions, skipped only where no server runtime is present).
 
 ```
 src/test/java/com/tofemusic/
-  model/        InstrumentsTest, TempoMapTest
+  model/        InstrumentsTest, TempoMapTest, PlaylistModelTest
   parser/nbs/   NbsSongParserTest
   engine/       PlaybackEngineTest, SongLibraryTest, SongCacheTest
   engine/sound/ SoundMapperTest
+  playlist/     PlaylistYamlTest, PlaylistStoreTest, PlaylistCoordinatorTest
   command/      MusicCommandParserTest, MusicTabCompleterTest,
                 MusicHelpFormatterTest, SongListFormatterTest,
-                SongInfoFormatterTest
+                SongInfoFormatterTest, PlaylistCommandParserTest,
+                PlaylistFormatterTest
   messages/     MessagesTest
   test/         TestSongs (shared fakes + NBS writer)
 ```
@@ -159,6 +161,35 @@ surface is tested headless — no Bukkit mocks, no server:
   fallback to the code-side default, unknown placeholders pass through, custom
   `messages.yml` overlays the defaults, `&` color translation, and prefix
   prepending.
+
+### 4.8 Unit tests — playlists (66 new tests in v0.4.0)
+
+The playlist layer (v0.4.0) is split into pure persistence tests and
+end-to-end coordinator tests that run the real engine stack headless:
+
+- **`PlaylistModelTest`** — name normalization/rejection, defensive copies,
+  duplicate entries keep distinct ids, withers, snapshot clamping.
+- **`PlaylistYamlTest`** — round-trip preserves everything (including entry ids
+  and values with `#` inside quotes), empty playlists, rejection of blank/
+  unknown/malformed content, comment and blank-line handling.
+- **`PlaylistStoreTest`** — create persists and reloads, duplicate names
+  rejected case-insensitively, save updates, delete removes the file, rename
+  moves the key **and** the file on disk, corrupt files skipped, atomic
+  temp-file writes.
+- **`PlaylistCoordinatorTest`** — full-stack scenarios through the real
+  `SongLibrary` + `PlaybackDispatcher` + coordinator (seeded `Random`), with
+  advancement driven deterministically by `PlaybackDispatcher.advance(double)`:
+  start/status, CRUD, natural finish → next song, repeat `all` wraps, `none`
+  stops at the end, `one` loops forever, manual next/previous wrap, stop/pause/
+  resume, missing-song skip-forward and leading-missing skip, entirely-missing
+  failure, foreign-song interruption, shuffle anchor, and repeat-off restart.
+- **`PlaylistCommandParserTest`** — action dispatch, multi-word playlist names,
+  position validation, shuffle/repeat value validation, required-argument rules.
+- **`PlaylistFormatterTest`** — renders every `PlaylistResult` branch, status,
+  list, show (entry order), repeat/shuffle values, and help text.
+- **`MusicTabCompleterTest`** — playlist actions, playlist names for the
+  relevant actions, `on`/`off` and `none`/`all`/`one` values, song completion
+  for `add`, and permission gating of playlist completion.
 
 ---
 

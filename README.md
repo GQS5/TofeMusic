@@ -3,20 +3,20 @@
 A format-agnostic, thread-safe music engine for Minecraft servers built on
 **Paper** and **Folia**.
 
-> **Status: v0.3.2.** Install the plugin, drop `.nbs` files into the `songs`
+> **Status: v0.4.0.** Install the plugin, drop `.nbs` files into the `songs`
 > folder, and use `/music` — no configuration or source code needed.
 
 ## Current version
 
 | Field | Value |
 | --- | --- |
-| Version | **v0.3.2** |
+| Version | **v0.4.0** |
 | Development status | First user-facing release |
 | Minecraft | 1.21.x (`api-version: '1.21'`) |
 | Java | **21** (JDK 21 toolchain) |
 | Platforms | **Paper and Folia** (`folia-supported: true`) |
 | Build | Gradle 8.8 (wrapper included) |
-| Tests | 98 tests, 0 failures (2 runtime-gated skips) |
+| Tests | 164 tests, 0 failures (2 runtime-gated skips) |
 
 ## What it does today
 
@@ -30,10 +30,12 @@ A format-agnostic, thread-safe music engine for Minecraft servers built on
 - Paper/Folia support selected at runtime through a scheduling abstraction.
 - A complete **player command surface** (`/music`) with permissions, tab
   completion, and fully localizable messages (`messages.yml`).
+- A **playlist system** (`/music playlist`) with repeat (none/all/one), shuffle,
+  persisted YAML playlists, and automatic song advancement.
 
 ## Quick start (server owners)
 
-1. Drop the `TofeMusic-0.3.2.jar` into your `plugins` folder.
+1. Drop the `TofeMusic-0.4.0.jar` into your `plugins` folder.
 2. Start the server once, then put `.nbs` files into `plugins/TofeMusic/songs/`.
 3. Run `/music reload` (or restart), then `/music list`.
 4. Use `/music play <song>` to play. Everything else is in `/music help`.
@@ -49,12 +51,15 @@ A format-agnostic, thread-safe music engine for Minecraft servers built on
 | `/music list [page]` | List available songs (paginated) | `tofemusic.list` |
 | `/music info <song>` | Show song details | `tofemusic.info` |
 | `/music reload [songs]` | Reload songs from disk (with summary) | `tofemusic.reload` |
+| `/music playlist <action>` | Create, manage, and play playlists | `tofemusic.playlist` |
 | `/music help [command]` | Show command help | `tofemusic.use` |
 
 All player commands default to `true` for everyone; `tofemusic.reload` defaults
 to operators only. `tofemusic.admin` implies every node. See
 [`docs/COMMANDS.md`](docs/COMMANDS.md) for full permission and message
-documentation.
+documentation. Use `/music playlist help` for the full playlist action list
+(create, delete, rename, list, show, add, remove, clear, play, stop, pause,
+resume, next, previous, shuffle, repeat, status).
 
 ## Requirements
 
@@ -110,7 +115,7 @@ straight to [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [TESTING.md](docs/TESTING.md) — testing strategy and coverage
 - [CONTRIBUTING.md](docs/CONTRIBUTING.md) — engineering contract and invariants
 - [ROADMAP.md](docs/ROADMAP.md) — planned phases toward v1.0.0
-- [docs/adr/](docs/adr/) — Architecture Decision Records (13 decisions)
+- [docs/adr/](docs/adr/) — Architecture Decision Records (14 decisions)
 
 ## License
 

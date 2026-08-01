@@ -2,8 +2,11 @@ package com.tofemusic.command;
 
 import com.tofemusic.api.MusicAPI;
 import com.tofemusic.api.PlaybackStartResult;
+import com.tofemusic.api.PlaylistAPI;
+import com.tofemusic.api.PlaylistResult;
 import com.tofemusic.api.SongLoadResult;
 import com.tofemusic.messages.Messages;
+import com.tofemusic.model.PlaylistRepeat;
 import com.tofemusic.model.PlaybackSession;
 import com.tofemusic.model.PlaybackState;
 import com.tofemusic.model.Song;
@@ -16,6 +19,7 @@ import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -30,14 +34,17 @@ import java.util.logging.Logger;
 public final class MusicCommand implements CommandExecutor, TabCompleter {
 
     private final MusicAPI api;
+    private final PlaylistAPI playlistAPI;
     private final PlatformScheduler platform;
     private final Messages messages;
     private final String version;
     private final int pageSize;
     private final Logger logger;
 
-    public MusicCommand(MusicAPI api, PlatformScheduler platform, Messages messages, String version, int pageSize, Logger logger) {
+    public MusicCommand(MusicAPI api, PlaylistAPI playlistAPI, PlatformScheduler platform,
+                        Messages messages, String version, int pageSize, Logger logger) {
         this.api = api;
+        this.playlistAPI = playlistAPI;
         this.platform = platform;
         this.messages = messages;
         this.version = version;
@@ -65,6 +72,8 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
             case ParsedCommand.List(int page) -> list(sender, page);
             case ParsedCommand.Info(String song) -> info(sender, song);
             case ParsedCommand.Reload(String ignored) -> reload(sender);
+            case ParsedCommand.Playlist(PlaylistAction action, List<String> playlistArgs) ->
+                    playlist(sender, action, playlistArgs);
             case ParsedCommand.Help(String topic) -> help(sender, topic);
             case ParsedCommand.Error(String key, var placeholders) -> deliver(sender, messages.prefixed(key, placeholders));
         }
@@ -191,6 +200,135 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         deliver(sender, ReloadFormatter.format(messages, before, after, api.getActiveSessionCount()));
     }
 
+    private void playlist(CommandSender sender, PlaylistAction action, List<String> args) {
+        if (!guard(sender, MusicSubcommand.PLAYLIST)) {
+            return;
+        }
+        boolean playerOnly = switch (action) {
+            case STATUS, PLAY, STOP, PAUSE, RESUME, NEXT, PREVIOUS -> true;
+            default -> false;
+        };
+        if (playerOnly && !requirePlayer(sender)) {
+            return;
+        }
+        Player player = playerOnly ? (Player) sender : null;
+        UUID playerId = player == null ? null : player.getUniqueId();
+        switch (action) {
+            case STATUS -> reply(sender, playlistAPI.getActive(playerId));
+            case CREATE -> reply(sender, playlistAPI.create(join(args)));
+            case DELETE -> reply(sender, playlistAPI.delete(join(args)));
+            case RENAME -> reply(sender, rename(args));
+            case LIST -> reply(sender, playlistAPI.list());
+            case SHOW -> reply(sender, playlistAPI.show(join(args)));
+            case ADD -> reply(sender, add(args));
+            case REMOVE -> reply(sender, remove(args));
+            case CLEAR -> reply(sender, playlistAPI.clear(join(args)));
+            case PLAY -> reply(sender, playlistAPI.start(playerId, join(args)));
+            case STOP -> reply(sender, playlistAPI.stop(playerId));
+            case PAUSE -> reply(sender, playlistAPI.pause(playerId));
+            case RESUME -> reply(sender, playlistAPI.resume(playerId));
+            case NEXT -> reply(sender, playlistAPI.next(playerId));
+            case PREVIOUS -> reply(sender, playlistAPI.previous(playerId));
+            case SHUFFLE -> reply(sender, shuffle(args));
+            case REPEAT -> reply(sender, repeat(args));
+            case HELP -> deliver(sender, PlaylistFormatter.help(messages));
+        }
+    }
+
+    private java.util.concurrent.CompletableFuture<PlaylistResult> rename(List<String> args) {
+        String from = args.get(0);
+        String to = join(args.subList(1, args.size()));
+        return playlistAPI.rename(from, to);
+    }
+
+    private java.util.concurrent.CompletableFuture<PlaylistResult> add(List<String> args) {
+        String name = args.get(0);
+        String song = join(args.subList(1, args.size()));
+        return playlistAPI.addSong(name, song);
+    }
+
+    private java.util.concurrent.CompletableFuture<PlaylistResult> remove(List<String> args) {
+        String name = args.get(0);
+        return playlistAPI.removeSong(name, Integer.parseInt(args.get(1)));
+    }
+
+    private java.util.concurrent.CompletableFuture<PlaylistResult> shuffle(List<String> args) {
+        String name = args.get(0);
+        if (args.size() >= 2) {
+            boolean on = args.get(1).equalsIgnoreCase("on");
+            return playlistAPI.setShuffle(name, on);
+        }
+        return playlistAPI.show(name).thenCompose(result -> switch (result) {
+            case PlaylistResult.Shown(var snapshot) ->
+                    playlistAPI.setShuffle(name, !snapshot.isShuffle());
+            default -> java.util.concurrent.CompletableFuture.completedFuture(result);
+        });
+    }
+
+    private java.util.concurrent.CompletableFuture<PlaylistResult> repeat(List<String> args) {
+        String name = args.get(0);
+        PlaylistRepeat mode = switch (args.get(1).toLowerCase(Locale.ROOT)) {
+            case "all" -> PlaylistRepeat.ALL;
+            case "one" -> PlaylistRepeat.ONE;
+            default -> PlaylistRepeat.NONE;
+        };
+        return playlistAPI.setRepeat(name, mode);
+    }
+
+    /** Uniform rendering for every playlist result. */
+    private void reply(CommandSender sender, java.util.concurrent.CompletableFuture<PlaylistResult> future) {
+        future.whenComplete((result, error) -> {
+            if (error != null) {
+                logger.log(Level.SEVERE, "TofeMusic: playlist command failed", error);
+                deliver(sender, messages.prefixed("errors.internal"));
+                return;
+            }
+            switch (result) {
+                case PlaylistResult.Created(var playlist) -> deliver(sender, PlaylistFormatter.created(messages, playlist));
+                case PlaylistResult.Deleted(var playlist) -> deliver(sender, PlaylistFormatter.deleted(messages, playlist));
+                case PlaylistResult.Renamed(var playlist) -> deliver(sender, PlaylistFormatter.renamed(messages, playlist));
+                case PlaylistResult.Added(var playlist, var ignored) -> deliver(sender, PlaylistFormatter.added(messages, playlist));
+                case PlaylistResult.Removed(var playlist, var position) -> deliver(sender, PlaylistFormatter.removed(messages, playlist, position));
+                case PlaylistResult.Cleared(var playlist) -> deliver(sender, PlaylistFormatter.cleared(messages, playlist));
+                case PlaylistResult.Updated(var playlist) -> deliver(sender, PlaylistFormatter.updated(messages, playlist));
+                case PlaylistResult.Listed(var playlists) -> deliver(sender, PlaylistFormatter.listed(messages, playlists));
+                case PlaylistResult.Shown(var snapshot) -> deliver(sender, PlaylistFormatter.shown(messages, snapshot));
+                case PlaylistResult.Active(var snapshot) -> deliver(sender, PlaylistFormatter.status(messages, snapshot));
+                case PlaylistResult.NoActive() -> deliver(sender, messages.prefixed("playlist.none-active"));
+                case PlaylistResult.Started(var snapshot) -> deliver(sender, PlaylistFormatter.started(messages, snapshot));
+                case PlaylistResult.Stopped(var ignored) -> deliver(sender, PlaylistFormatter.stopped(messages));
+                case PlaylistResult.Paused(var ignored) -> deliver(sender, PlaylistFormatter.paused(messages));
+                case PlaylistResult.Resumed(var ignored) -> deliver(sender, PlaylistFormatter.resumed(messages));
+                case PlaylistResult.Advanced(var snapshot) -> deliver(sender, PlaylistFormatter.advanced(messages, snapshot));
+                case PlaylistResult.NotFound(String name) ->
+                        deliver(sender, messages.prefixed("playlist.errors.not-found", "playlist", name));
+                case PlaylistResult.InvalidName(String reason) -> deliver(sender, messages.prefixed(reason));
+                case PlaylistResult.InvalidPosition(int position) ->
+                        deliver(sender, messages.prefixed("playlist.errors.invalid-position", "value", String.valueOf(position)));
+                case PlaylistResult.EmptyPlaylist(String name) ->
+                        deliver(sender, messages.prefixed("playlist.errors.empty", "playlist", name));
+                case PlaylistResult.MissingSong(String song) ->
+                        deliver(sender, messages.prefixed("playlist.errors.missing-song", "song", song));
+                case PlaylistResult.Failed(String reason) -> deliver(sender, messages.prefixed(reason));
+            }
+        });
+    }
+
+    private String join(List<String> args) {
+        if (args.isEmpty()) {
+            return "";
+        }
+        StringBuilder joined = new StringBuilder(args.get(0));
+        for (int i = 1; i < args.size(); i++) {
+            joined.append(' ').append(args.get(i));
+        }
+        String value = joined.toString();
+        if (value.length() >= 2 && value.charAt(0) == '"' && value.charAt(value.length() - 1) == '"') {
+            value = value.substring(1, value.length() - 1);
+        }
+        return value;
+    }
+
     private void help(CommandSender sender, String topic) {
         if (topic == null) {
             deliver(sender, MusicHelpFormatter.help(messages, version));
@@ -247,6 +385,8 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> songs = new ArrayList<>(api.listSongs());
         songs.sort(String.CASE_INSENSITIVE_ORDER);
-        return MusicTabCompleter.complete(args, sender::hasPermission, songs);
+        List<String> playlists = new ArrayList<>(playlistAPI.playlistNames());
+        playlists.sort(String.CASE_INSENSITIVE_ORDER);
+        return MusicTabCompleter.complete(args, sender::hasPermission, songs, playlists);
     }
 }
