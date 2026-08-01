@@ -309,6 +309,8 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
                         deliver(sender, messages.prefixed("playlist.errors.empty", "playlist", name));
                 case PlaylistResult.MissingSong(String song) ->
                         deliver(sender, messages.prefixed("playlist.errors.missing-song", "song", song));
+                case PlaylistResult.DuplicateSong(String ignored, String song) ->
+                        deliver(sender, messages.prefixed("playlist.errors.duplicate", "song", song));
                 case PlaylistResult.Failed(String reason) -> deliver(sender, messages.prefixed(reason));
             }
         });

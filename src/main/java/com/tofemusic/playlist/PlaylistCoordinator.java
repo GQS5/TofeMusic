@@ -131,9 +131,15 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
             if (current.isEmpty()) {
                 return completed(new PlaylistResult.NotFound(name));
             }
-            List<PlaylistEntry> entries = new ArrayList<>(current.get().getEntries());
+            Playlist playlist = current.get();
+            for (PlaylistEntry entry : playlist.getEntries()) {
+                if (canonicalSongId(entry.songId()).equals(normalized)) {
+                    return completed(new PlaylistResult.DuplicateSong(playlist.getName(), normalized));
+                }
+            }
+            List<PlaylistEntry> entries = new ArrayList<>(playlist.getEntries());
             entries.add(PlaylistEntry.of(normalized));
-            Playlist updated = current.get().withEntries(entries);
+            Playlist updated = playlist.withEntries(entries);
             store.save(updated);
             return completed(new PlaylistResult.Added(updated, entries.size()));
         }
@@ -573,6 +579,18 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
             }
         }
         return null;
+    }
+
+    /**
+     * Normalizes a song id for duplicate comparison using the same rules as the
+     * song library: trim, lowercase, and drop any trailing extension, so
+     * {@code Bad Apple}, {@code bad apple} and {@code bad apple.nbs} all compare
+     * equal.
+     */
+    private static String canonicalSongId(String songId) {
+        String id = songId == null ? "" : songId.trim().toLowerCase(Locale.ROOT);
+        int dot = id.lastIndexOf('.');
+        return dot > 0 ? id.substring(0, dot) : id;
     }
 
     private static CompletableFuture<PlaylistResult> completed(PlaylistResult result) {

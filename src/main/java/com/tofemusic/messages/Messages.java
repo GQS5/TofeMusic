@@ -124,6 +124,7 @@ public final class Messages {
             Map.entry("playlist.errors.no-playable", "&cPlaylist &f{playlist}&c has no playable songs."),
             Map.entry("playlist.errors.invalid-position", "&cInvalid position &f{value}&c."),
             Map.entry("playlist.errors.missing-song", "&cUnknown song &f{song}&c."),
+            Map.entry("playlist.errors.duplicate", "&cSong '&f{song}&c' is already in this playlist."),
             Map.entry("playlist.errors.exists", "&cA playlist with that name already exists."),
             Map.entry("playlist.errors.name-blank", "&cPlaylist name cannot be empty."),
             Map.entry("playlist.errors.name-too-long", "&cPlaylist name is too long (max 64 characters)."),

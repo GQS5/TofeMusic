@@ -9,6 +9,7 @@ import com.tofemusic.engine.SongCache;
 import com.tofemusic.engine.SongLibrary;
 import com.tofemusic.model.PlaybackSession;
 import com.tofemusic.model.PlaybackState;
+import com.tofemusic.model.Playlist;
 import com.tofemusic.model.PlaylistRepeat;
 import com.tofemusic.model.PlaylistSnapshot;
 import com.tofemusic.parser.nbs.NbsSongParser;
@@ -175,6 +176,61 @@ class PlaylistCoordinatorTest {
     // ------------------------------------------------------------------
 
     @Test
+    void addingDuplicateSongFailsAndKeepsPlaylistUnchanged() throws Exception {
+        try (Fixture fixture = new Fixture(2)) {
+            seedPlaylist(fixture, "p", "song0");
+
+            PlaylistResult result = fixture.coordinator.addSong("p", "song0").get();
+            assertInstanceOf(PlaylistResult.DuplicateSong.class, result, "exact duplicate rejected");
+            assertEquals("song0", ((PlaylistResult.DuplicateSong) result).songId(), "carries the canonical song id");
+
+            PlaylistResult.Shown shown = (PlaylistResult.Shown) fixture.coordinator.show("p").get();
+            assertEquals(List.of("song0"), shown.snapshot().getEffectiveOrder(), "playlist unchanged");
+        }
+    }
+
+    @Test
+    void duplicateDetectionIgnoresCase() throws Exception {
+        try (Fixture fixture = new Fixture(2)) {
+            seedPlaylist(fixture, "p", "song0");
+
+            PlaylistResult result = fixture.coordinator.addSong("p", "SONG0").get();
+            assertInstanceOf(PlaylistResult.DuplicateSong.class, result, "case difference rejected as duplicate");
+
+            PlaylistResult.Shown shown = (PlaylistResult.Shown) fixture.coordinator.show("p").get();
+            assertEquals(List.of("song0"), shown.snapshot().getEffectiveOrder());
+        }
+    }
+
+    @Test
+    void duplicateDetectionIgnoresNbsExtension() throws Exception {
+        try (Fixture fixture = new Fixture(2)) {
+            seedPlaylist(fixture, "p", "song0");
+
+            PlaylistResult result = fixture.coordinator.addSong("p", "song0.nbs").get();
+            assertInstanceOf(PlaylistResult.DuplicateSong.class, result, ".nbs extension rejected as duplicate");
+
+            PlaylistResult.Shown shown = (PlaylistResult.Shown) fixture.coordinator.show("p").get();
+            assertEquals(List.of("song0"), shown.snapshot().getEffectiveOrder());
+        }
+    }
+
+    @Test
+    void addingDifferentSongsStillWorks() throws Exception {
+        try (Fixture fixture = new Fixture(3)) {
+            seedPlaylist(fixture, "p", "song0");
+
+            assertInstanceOf(PlaylistResult.Added.class,
+                    fixture.coordinator.addSong("p", "song1").get(), "first distinct song added");
+            assertInstanceOf(PlaylistResult.Added.class,
+                    fixture.coordinator.addSong("p", "song2").get(), "second distinct song added");
+
+            PlaylistResult.Shown shown = (PlaylistResult.Shown) fixture.coordinator.show("p").get();
+            assertEquals(List.of("song0", "song1", "song2"), shown.snapshot().getEffectiveOrder());
+        }
+    }
+
+    @Test
     void createAddListShowRemoveDeleteCrud() throws Exception {
         try (Fixture fixture = new Fixture(3)) {
             assertInstanceOf(PlaylistResult.InvalidName.class,
@@ -212,6 +268,66 @@ class PlaylistCoordinatorTest {
                     fixture.coordinator.delete("Roadtrip").get());
             assertInstanceOf(PlaylistResult.NotFound.class,
                     fixture.coordinator.delete("Roadtrip").get());
+        }
+    }
+
+    @Test
+    void removeFirstMiddleAndLastSongs() throws Exception {
+        try (Fixture fixture = new Fixture(3)) {
+            seedPlaylist(fixture, "p", "song0", "song1", "song2");
+
+            PlaylistResult.Removed mid = (PlaylistResult.Removed) fixture.coordinator.removeSong("p", 2).get();
+            assertEquals(2, mid.position(), "result reports the 1-based position removed");
+            assertEquals(List.of("song0", "song2"),
+                    ((PlaylistResult.Shown) fixture.coordinator.show("p").get()).snapshot().getEffectiveOrder(),
+                    "middle song removed");
+
+            assertInstanceOf(PlaylistResult.Removed.class, fixture.coordinator.removeSong("p", 2).get());
+            assertEquals(List.of("song0"),
+                    ((PlaylistResult.Shown) fixture.coordinator.show("p").get()).snapshot().getEffectiveOrder(),
+                    "last song removed");
+
+            assertInstanceOf(PlaylistResult.Removed.class, fixture.coordinator.removeSong("p", 1).get());
+            assertTrue(((PlaylistResult.Shown) fixture.coordinator.show("p").get())
+                    .snapshot().getEffectiveOrder().isEmpty(), "first song removed leaves an empty playlist");
+        }
+    }
+
+    @Test
+    void invalidPositionLeavesPlaylistUnchanged() throws Exception {
+        try (Fixture fixture = new Fixture(3)) {
+            seedPlaylist(fixture, "p", "song0", "song1");
+
+            assertInstanceOf(PlaylistResult.InvalidPosition.class,
+                    fixture.coordinator.removeSong("p", 0).get(), "zero rejected");
+            assertInstanceOf(PlaylistResult.InvalidPosition.class,
+                    fixture.coordinator.removeSong("p", 3).get(), "past-the-end rejected");
+            assertInstanceOf(PlaylistResult.NotFound.class,
+                    fixture.coordinator.removeSong("missing", 1).get(), "unknown playlist rejected");
+
+            PlaylistResult.Shown shown = (PlaylistResult.Shown) fixture.coordinator.show("p").get();
+            assertEquals(List.of("song0", "song1"), shown.snapshot().getEffectiveOrder(),
+                    "failed removals leave the playlist untouched");
+        }
+    }
+
+    @Test
+    void removePersistsAcrossReload() throws Exception {
+        try (Fixture fixture = new Fixture(3)) {
+            seedPlaylist(fixture, "p", "song0", "song1", "song2");
+            assertInstanceOf(PlaylistResult.Removed.class, fixture.coordinator.removeSong("p", 2).get());
+            fixture.store.flush();
+
+            PlaylistStore reloaded = new PlaylistStore(playlistsDir, LOGGER);
+            try {
+                reloaded.loadAll();
+                Optional<Playlist> loaded = reloaded.get("p");
+                assertTrue(loaded.isPresent(), "removal persisted to disk");
+                assertEquals(List.of("song0", "song2"), loaded.get().getSongIds(),
+                        "reloaded playlist reflects the removal");
+            } finally {
+                reloaded.shutdown();
+            }
         }
     }
 

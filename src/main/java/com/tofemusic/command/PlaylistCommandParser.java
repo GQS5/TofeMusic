@@ -50,15 +50,34 @@ public final class PlaylistCommandParser {
         if (rest.length < 2) {
             return usage(action);
         }
+        String positionToken = rest[rest.length - 1];
         try {
-            int position = Integer.parseInt(rest[1]);
+            int position = Integer.parseInt(positionToken);
             if (position < 1) {
                 return usage(action);
             }
         } catch (NumberFormatException e) {
-            return ParsedCommand.error("playlist.errors.invalid-position", Map.of("value", rest[1]));
+            return ParsedCommand.error("playlist.errors.invalid-position", Map.of("value", positionToken));
         }
-        return ParsedCommand.playlist(action, tokens(rest));
+        return ParsedCommand.playlist(action, List.of(joinName(rest, rest.length - 1), positionToken));
+    }
+
+    /**
+     * Joins the tokens before {@code exclusiveEnd} into a single playlist name,
+     * so names containing spaces survive Bukkit's space-delimited argument
+     * splitting. One pair of surrounding double quotes is stripped, mirroring
+     * the name handling of the other playlist actions.
+     */
+    private static String joinName(String[] rest, int exclusiveEnd) {
+        StringBuilder joined = new StringBuilder(rest[0]);
+        for (int i = 1; i < exclusiveEnd; i++) {
+            joined.append(' ').append(rest[i]);
+        }
+        String name = joined.toString();
+        if (name.length() >= 2 && name.charAt(0) == '"' && name.charAt(name.length() - 1) == '"') {
+            return name.substring(1, name.length() - 1);
+        }
+        return name;
     }
 
     private static ParsedCommand parseShuffle(PlaylistAction action, String[] rest) {

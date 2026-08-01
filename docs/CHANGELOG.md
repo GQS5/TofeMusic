@@ -11,6 +11,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Polished end-user README for v1.0.0.
 
+## [0.4.2] - 2026-08-01
+
+### Fixed
+
+- **`/music playlist remove` now works with multi-word and quoted playlist
+  names** — the parser treated the second token as the position, so a name
+  containing spaces (documented as supported) was rejected with a confusing
+  "invalid position" error and the song was never removed. The position is now
+  read from the last token and everything before it is joined into the name,
+  matching how every other playlist action resolves names.
+
+## [0.4.1] - 2026-08-01
+
+### Changed
+
+- **Duplicate songs are rejected at add time** — `/music playlist add` now
+  refuses a song that is already in the playlist, comparing by the same
+  normalized song id used everywhere else, so `Bad Apple`, `bad apple` and
+  `bad apple.nbs` all count as the same song. The operation fails with the new
+  typed `PlaylistResult.DuplicateSong` and the localized
+  `playlist.errors.duplicate` message, and the stored playlist is left
+  untouched.
+
 ## [0.4.0] - 2026-08-01
 
 ### Added

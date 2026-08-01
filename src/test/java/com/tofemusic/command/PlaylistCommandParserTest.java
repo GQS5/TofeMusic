@@ -73,6 +73,28 @@ class PlaylistCommandParserTest {
     }
 
     @Test
+    void removeKeepsMultiWordPlaylistName() {
+        ParsedCommand.Playlist playlist = parse("playlist", "remove", "my", "roadtrip", "3");
+        assertEquals(List.of("my roadtrip", "3"), playlist.args(), "name is the whole rest of the line before the position");
+    }
+
+    @Test
+    void removeStripsQuotedPlaylistName() {
+        ParsedCommand.Playlist playlist = parse("playlist", "remove", "\"my", "roadtrip\"", "2");
+        assertEquals(List.of("my roadtrip", "2"), playlist.args(), "surrounding quotes stripped from the name");
+    }
+
+    @Test
+    void removeValidatesLastTokenAsPosition() {
+        assertEquals("playlist.errors.invalid-position",
+                error("playlist", "remove", "my", "roadtrip", "abc").messageKey(),
+                "a non-numeric trailing token is rejected");
+        assertEquals("playlist.errors.usage",
+                error("playlist", "remove", "my", "roadtrip", "0").messageKey(),
+                "a zero trailing token is rejected");
+    }
+
+    @Test
     void shuffleValidatesValue() {
         assertEquals(List.of("p", "on"), parse("playlist", "shuffle", "p", "on").args());
         assertEquals(List.of("p", "off"), parse("playlist", "shuffle", "p", "OFF").args());

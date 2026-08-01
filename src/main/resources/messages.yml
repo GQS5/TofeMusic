@@ -156,6 +156,7 @@ playlist:
     no-playable: "&cPlaylist &f{playlist}&c has no playable songs."
     invalid-position: "&cInvalid position &f{value}&c."
     missing-song: "&cUnknown song &f{song}&c."
+    duplicate: "&cSong '&f{song}&c' is already in this playlist."
     exists: "&cA playlist with that name already exists."
     name-blank: "&cPlaylist name cannot be empty."
     name-too-long: "&cPlaylist name is too long (max 64 characters)."

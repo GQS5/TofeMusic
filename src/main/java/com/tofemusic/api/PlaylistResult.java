@@ -17,7 +17,7 @@ public sealed interface PlaylistResult permits PlaylistResult.Created, PlaylistR
         PlaylistResult.NoActive, PlaylistResult.Started, PlaylistResult.Stopped, PlaylistResult.Paused,
         PlaylistResult.Resumed, PlaylistResult.Advanced, PlaylistResult.NotFound, PlaylistResult.InvalidName,
         PlaylistResult.InvalidPosition, PlaylistResult.EmptyPlaylist, PlaylistResult.MissingSong,
-        PlaylistResult.Failed {
+        PlaylistResult.DuplicateSong, PlaylistResult.Failed {
 
     /** A playlist was created, deleted, renamed, added to, removed from, cleared, or reconfigured. */
     record Created(Playlist playlist) implements PlaylistResult {
@@ -84,6 +84,10 @@ public sealed interface PlaylistResult permits PlaylistResult.Created, PlaylistR
     }
 
     record MissingSong(String songId) implements PlaylistResult {
+    }
+
+    /** The song is already present in the playlist (compared by normalized id). */
+    record DuplicateSong(String playlistName, String songId) implements PlaylistResult {
     }
 
     record Failed(String reason) implements PlaylistResult {

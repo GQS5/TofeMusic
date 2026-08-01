@@ -1,6 +1,6 @@
 # TofeMusic Commands, Permissions & Messages
 
-Reference for the v0.4.0 user-facing command surface. The `/music` command is a
+Reference for the v0.4.1 user-facing command surface. The `/music` command is a
 thin consumer of the public `MusicAPI` — it never touches engine internals. See
 [ADR-0013](adr/0013-user-command-surface.md) for the design rationale.
 
@@ -135,6 +135,11 @@ Actions:
 
 Behavior notes:
 
+- **Removing songs:** the position is the last argument (1-based, matching
+  `show`); every token before it is the playlist name, so names with spaces
+  work the same way as for the other actions, quoted or not — for example
+  `/music playlist remove My Roadtrip 2`. Out-of-range positions and unknown
+  playlists fail with an error and leave the playlist untouched.
 - **Advancement:** when the current song finishes, the playlist advances
   automatically (repeat `none` stops at the end, `all` wraps to the start, `one`
   loops the current song until changed).
@@ -144,8 +149,10 @@ Behavior notes:
 - **Interruption:** starting a plain `/music play <song>` while a playlist is
   active stops the playlist; starting a playlist stops any plain playback.
 - **Adding songs:** unknown song names are rejected at add time
-  (`playlist.errors.missing-song`). Deleting a song file afterwards is fine — it
-  is skipped when the playlist reaches it.
+  (`playlist.errors.missing-song`); a song already in the playlist is rejected
+  as a duplicate (`playlist.errors.duplicate`), compared by normalized id so
+  case and `.nbs`-extension differences count as the same song. Deleting a song
+  file afterwards is fine — it is skipped when the playlist reaches it.
 - **Permission:** `tofemusic.playlist` · **Player only:** see table
 - **Examples:** `/music playlist create Roadtrip`, `/music playlist add Roadtrip Bad Apple`,
   `/music playlist repeat Roadtrip all`, `/music playlist play Roadtrip`
@@ -230,8 +237,8 @@ playlist:    created, deleted, renamed, added, removed, cleared, updated, starte
              status.{playing,paused,stopped}, list.{header,entry,empty},
              show.{header,entry,footer,empty}, repeat.{none,all,one},
              value.{on,off}, errors.{not-found,empty,no-playable,invalid-position,
-             missing-song,exists,name-blank,name-too-long,name-invalid,usage,
-             shuffle-value,repeat-value,start-failed},
+             missing-song,duplicate,exists,name-blank,name-too-long,name-invalid,
+             usage,shuffle-value,repeat-value,start-failed},
              help.{header,line,desc.{status,create,delete,rename,list,show,add,
              remove,clear,play,stop,pause,resume,next,previous,shuffle,repeat,help}}
 help:        header, subheader, line, footer, no-such-command,
