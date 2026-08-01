@@ -95,6 +95,43 @@ class SongLibraryTest {
         }
     }
 
+    @Test
+    void songNamesResolveAcrossCaseWhitespaceAndExtension() throws Exception {
+        Path dir = Files.createTempDirectory("tofemusic-normalize");
+        Files.write(dir.resolve("Bad Apple.fake"), new byte[]{1});
+
+        SongLibrary library = new SongLibrary(dir, new SongCache(8),
+                List.of(new SongParser() {
+                    @Override
+                    public String format() {
+                        return "fake";
+                    }
+
+                    @Override
+                    public Set<String> extensions() {
+                        return Set.of("fake");
+                    }
+
+                    @Override
+                    public Song parse(String songId, InputStream input) {
+                        return TestSongs.syntheticSong(songId, 10, 10.0);
+                    }
+                }), LOG);
+        try {
+            for (String variant : new String[]{
+                    "bad apple", "BAD APPLE", "Bad Apple", "bad apple.nbs", "  bad apple  "}) {
+                SongLoadResult result = library.loadAsync(variant).get(5, TimeUnit.SECONDS);
+                assertInstanceOf(SongLoadResult.Loaded.class, result,
+                        "variant must resolve: '" + variant + "'");
+                assertEquals("bad apple", ((SongLoadResult.Loaded) result).song().id());
+            }
+            assertInstanceOf(SongLoadResult.NotFound.class,
+                    library.loadAsync("missing").get(5, TimeUnit.SECONDS));
+        } finally {
+            library.shutdown();
+        }
+    }
+
     private static SongParser fakeParser(AtomicReference<String> thread, AtomicInteger parses, long sleepMs) {
         return new SongParser() {
             @Override

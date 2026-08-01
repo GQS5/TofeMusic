@@ -29,6 +29,38 @@ class MusicCommandParserTest {
     }
 
     @Test
+    void playJoinsMultipleWordsAsOneSongName() {
+        ParsedCommand parsed = MusicCommandParser.parse(new String[]{"play", "Bad", "Apple"});
+        assertInstanceOf(ParsedCommand.Play.class, parsed);
+        assertEquals("Bad Apple", ((ParsedCommand.Play) parsed).song());
+    }
+
+    @Test
+    void playSupportsQuotedSongName() {
+        ParsedCommand parsed = MusicCommandParser.parse(new String[]{"play", "\"Never", "Gonna", "Give", "You", "Up\""});
+        assertInstanceOf(ParsedCommand.Play.class, parsed);
+        assertEquals("Never Gonna Give You Up", ((ParsedCommand.Play) parsed).song());
+    }
+
+    @Test
+    void playWithQuotedSingleWordStripsQuotes() {
+        ParsedCommand parsed = MusicCommandParser.parse(new String[]{"play", "\"Song\""});
+        assertInstanceOf(ParsedCommand.Play.class, parsed);
+        assertEquals("Song", ((ParsedCommand.Play) parsed).song());
+    }
+
+    @Test
+    void playWithBlankOrQuotedBlankNameIsUsageError() {
+        ParsedCommand.Error blank = assertInstanceOf(ParsedCommand.Error.class,
+                MusicCommandParser.parse(new String[]{"play", "  "}));
+        assertEquals("play.usage", blank.messageKey());
+
+        ParsedCommand.Error quoted = assertInstanceOf(ParsedCommand.Error.class,
+                MusicCommandParser.parse(new String[]{"play", "\"\""}));
+        assertEquals("play.usage", quoted.messageKey());
+    }
+
+    @Test
     void playWithoutSongIsUsageError() {
         ParsedCommand.Error error = assertInstanceOf(ParsedCommand.Error.class,
                 MusicCommandParser.parse(new String[]{"play"}));
@@ -76,6 +108,13 @@ class MusicCommandParserTest {
         ParsedCommand.Error error = assertInstanceOf(ParsedCommand.Error.class,
                 MusicCommandParser.parse(new String[]{"info"}));
         assertEquals("info.usage", error.messageKey());
+    }
+
+    @Test
+    void infoJoinsMultipleWordsAsOneSongName() {
+        ParsedCommand.Info info = assertInstanceOf(ParsedCommand.Info.class,
+                MusicCommandParser.parse(new String[]{"info", "My", "Lobby", "Theme"}));
+        assertEquals("My Lobby Theme", info.song());
     }
 
     @Test

@@ -11,6 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Polished end-user README for v1.0.0.
 
+## [0.3.1] - 2026-08-01
+
+### Fixed
+
+- **Song names with spaces** — `/music play` (and `/music info`) now treat
+  everything after the subcommand as the song name, so `Bad Apple` plays
+  `bad apple` instead of failing on the first word. Optional surrounding double
+  quotes are stripped (`/music play "Bad Apple"`).
+- **Matching already normalized** — case, surrounding whitespace, and the `.nbs`
+  extension are ignored by the library's normalization; now covered by a
+  regression test.
+- **Tab completion** — song names containing spaces are inserted in full, and a
+  leading quote typed by the player is tolerated when completing.
+
 ## [0.3.0] - 2026-08-01
 
 ### Added
@@ -95,7 +109,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - NBS parser and song model.
 
 <!-- Update these URLs once the remote repository URL is known. -->
-[Unreleased]: https://github.com/GQS5/TofeMusic/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/GQS5/TofeMusic/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/GQS5/TofeMusic/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/GQS5/TofeMusic/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/GQS5/TofeMusic/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/GQS5/TofeMusic/releases/tag/v0.1.0

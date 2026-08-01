@@ -44,6 +44,35 @@ class MusicTabCompleterTest {
     }
 
     @Test
+    void playCompletesFullSongNameContainingSpaces() {
+        List<String> result = MusicTabCompleter.complete(new String[]{"play", "bad"},
+                perm -> true, List.of("Bad Apple", "beta"));
+        assertEquals(List.of("Bad Apple"), result);
+    }
+
+    @Test
+    void playCompletionHandlesQuotedPrefix() {
+        List<String> result = MusicTabCompleter.complete(new String[]{"play", "\"Bad", "Apple\""},
+                perm -> true, List.of("Bad Apple"));
+        assertEquals(List.of(), result, "nothing completes mid-quoted-word with a third arg");
+
+        List<String> typed = MusicTabCompleter.complete(new String[]{"play", "\"Ba"},
+                perm -> true, List.of("Bad Apple"));
+        assertEquals(List.of("Bad Apple"), typed);
+    }
+
+    @Test
+    void playCompletionMatchesMultiWordPrefixCaseInsensitively() {
+        List<String> result = MusicTabCompleter.complete(new String[]{"play", "BAD", "A"},
+                perm -> true, List.of("Bad Apple"));
+        assertEquals(List.of(), result, "client cannot merge suggestions across args");
+
+        List<String> single = MusicTabCompleter.complete(new String[]{"play", "BAD A"},
+                perm -> true, List.of("Bad Apple"));
+        assertEquals(List.of("Bad Apple"), single);
+    }
+
+    @Test
     void infoCompletesSongs() {
         List<String> result = MusicTabCompleter.complete(new String[]{"info", "x"}, perm -> true, List.of("Xylophone"));
         assertEquals(List.of("Xylophone"), result);

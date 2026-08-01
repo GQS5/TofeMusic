@@ -23,11 +23,12 @@ public final class MusicTabCompleter {
         }
         if (args.length == 2) {
             String sub = args[0].toLowerCase(Locale.ROOT);
+            String prefix = stripLeadingQuote(args[1]);
             if (sub.equals("play") && hasPermission.test(Permissions.PLAY)) {
-                return filter(songs, args[1]);
+                return filter(songs, prefix);
             }
             if (sub.equals("info") && hasPermission.test(Permissions.INFO)) {
-                return filter(songs, args[1]);
+                return filter(songs, prefix);
             }
         }
         return List.of();
@@ -55,5 +56,9 @@ public final class MusicTabCompleter {
 
     private static boolean startsWithIgnoreCase(String value, String prefix) {
         return value.regionMatches(true, 0, prefix, 0, prefix.length());
+    }
+
+    private static String stripLeadingQuote(String prefix) {
+        return prefix.length() > 0 && prefix.charAt(0) == '"' ? prefix.substring(1) : prefix;
     }
 }

@@ -31,10 +31,11 @@ public final class MusicCommandParser {
     }
 
     private static ParsedCommand parsePlay(String[] args) {
-        if (args.length < 2 || args[1].isBlank()) {
+        String song = joinSongName(args);
+        if (song == null) {
             return ParsedCommand.error("play.usage");
         }
-        return ParsedCommand.play(args[1]);
+        return ParsedCommand.play(song);
     }
 
     private static ParsedCommand parseList(String[] args) {
@@ -50,9 +51,32 @@ public final class MusicCommandParser {
     }
 
     private static ParsedCommand parseInfo(String[] args) {
-        if (args.length < 2 || args[1].isBlank()) {
+        String song = joinSongName(args);
+        if (song == null) {
             return ParsedCommand.error("info.usage");
         }
-        return ParsedCommand.info(args[1]);
+        return ParsedCommand.info(song);
+    }
+
+    /**
+     * Joins every argument after the subcommand into a single song name so
+     * names with spaces survive Bukkit's space-delimited argument splitting.
+     * One pair of surrounding double quotes is stripped when present; quotes
+     * are optional. Returns {@code null} when nothing usable follows the
+     * subcommand.
+     */
+    private static String joinSongName(String[] args) {
+        if (args == null || args.length < 2) {
+            return null;
+        }
+        StringBuilder joined = new StringBuilder(args[1]);
+        for (int i = 2; i < args.length; i++) {
+            joined.append(' ').append(args[i]);
+        }
+        String song = joined.toString();
+        if (song.length() >= 2 && song.charAt(0) == '"' && song.charAt(song.length() - 1) == '"') {
+            song = song.substring(1, song.length() - 1);
+        }
+        return song.isBlank() ? null : song;
     }
 }

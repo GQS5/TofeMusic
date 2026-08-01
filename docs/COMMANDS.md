@@ -1,6 +1,6 @@
 # TofeMusic Commands, Permissions & Messages
 
-Reference for the v0.3.0 user-facing command surface. The `/music` command is a
+Reference for the v0.3.1 user-facing command surface. The `/music` command is a
 thin consumer of the public `MusicAPI` — it never touches engine internals. See
 [ADR-0013](adr/0013-user-command-surface.md) for the design rationale.
 
@@ -14,14 +14,17 @@ thin consumer of the public `MusicAPI` — it never touches engine internals. Se
 
 ### 1.1 `/music play <song>`
 
-Play a song. The song name may be a partial match (prefix) of a song in the
-library; case-insensitive.
+Play a song. Everything after `play` is treated as the song name, so names with
+spaces work directly. Matching ignores case, the `.nbs` extension, and
+surrounding whitespace (exact normalized match; no fuzzy matching yet).
 
+- Names with spaces: `/music play Bad Apple` plays `bad apple`.
+- Quotes are optional and stripped: `/music play "Bad Apple"`.
 - Starts playback for the player who runs it.
 - Fails with `play.already-playing` if the player already has an active session.
 - Unknown songs → `play.not-found`; parse failures → `play.parse-failed`.
 - **Permission:** `tofemusic.play` · **Player only:** yes
-- **Example:** `/music play my_epic_tune`
+- **Examples:** `/music play my_epic_tune`, `/music play Bad Apple`
 
 ### 1.2 `/music stop`
 
@@ -60,7 +63,8 @@ List available songs, paginated. Page size comes from
 
 Show details for a song: title, author, length, tempo, note count, loop
 metadata, format, and cache status. Loads the song if it is not cached yet
-(async on the loader thread; delivered on the entity thread).
+(async on the loader thread; delivered on the entity thread). Song names with
+spaces and optional quotes work as in `/music play`.
 
 - Unknown song → `info.not-found`; parse failure → `info.parse-failed`.
 - **Permission:** `tofemusic.info` · **Player only:** no
