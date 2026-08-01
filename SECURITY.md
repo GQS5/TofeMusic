@@ -29,8 +29,7 @@ Please **do not open a public issue** for security problems. Report privately:
 - **GitHub:** use the repository's "Report a vulnerability" private advisory
   flow (Security tab → Report a vulnerability), if the repository is hosted on
   GitHub.
-- **Email:** `security@tofemusic.example` (placeholder — replace with the real
-  address once published).
+- **Email:** `shadiogdi@gmail.com`.
 
 ### What to include
 
