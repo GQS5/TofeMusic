@@ -16,7 +16,7 @@ A clear and concise description of what you want to happen.
 Other approaches and why they don't fit as well.
 
 **Does this match the roadmap?**
-Check [ROADMAP.md](../../ROADMAP.md) — is this already planned in a future phase?
+Check [ROADMAP.md](../../docs/ROADMAP.md) — is this already planned in a future phase?
 If so, what's missing from the plan?
 
 **Additional context**

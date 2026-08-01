@@ -8,13 +8,13 @@ Please use the right channel for each kind of request.
 ### Questions
 
 - **GitHub Discussions** (General / Q&A category) — the best place for "how do
-  I…" questions. See [.github/DISCUSSION_CATEGORIES.md](.github/DISCUSSION_CATEGORIES.md).
+  I…" questions. See [.github/DISCUSSION_CATEGORIES.md](../.github/DISCUSSION_CATEGORIES.md).
 - Don't send private messages for questions that others could benefit from.
 
 ### Bug reports
 
 - Open a **Bug Report** issue using the
-  [template](.github/ISSUE_TEMPLATE/bug_report.md).
+  [template](../.github/ISSUE_TEMPLATE/bug_report.md).
 - Include your version, platform (Paper/Folia), Minecraft version, Java
   version, and steps to reproduce.
 - If the bug involves a song file failing to parse, attach or describe the file
@@ -23,7 +23,7 @@ Please use the right channel for each kind of request.
 ### Feature requests
 
 - Open a **Feature Request** issue using the
-  [template](.github/ISSUE_TEMPLATE/feature_request.md).
+  [template](../.github/ISSUE_TEMPLATE/feature_request.md).
 - Check [ROADMAP.md](ROADMAP.md) first — the feature may already be planned.
 
 ### Security issues
@@ -33,7 +33,7 @@ Please use the right channel for each kind of request.
 ## Support expectations
 
 - This is a volunteer, pre-1.0 project. Response times are not guaranteed.
-- Support is provided **as-is**; see the [LICENSE](LICENSE) for the warranty
+- Support is provided **as-is**; see the [LICENSE](../LICENSE) for the warranty
   disclaimer.
 - Please be respectful — see the [Code of Conduct](CODE_OF_CONDUCT.md).
 

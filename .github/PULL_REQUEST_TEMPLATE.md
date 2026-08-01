@@ -17,9 +17,9 @@ Resolves #
 <!-- Describe how this was tested. -->
 
 - [ ] `./gradlew clean build` is green with zero failures (JDK 21).
-- [ ] New behavior has tests (see CONTRIBUTING.md §4).
+- [ ] New behavior has tests (see docs/CONTRIBUTING.md §4).
 
-## Checklist (CONTRIBUTING.md §5)
+## Checklist (docs/CONTRIBUTING.md §5)
 
 - [ ] No invariant from §2 is violated (scan imports and collaborators).
 - [ ] No new `runRepeating` call; no new threads without the named-daemon pattern.

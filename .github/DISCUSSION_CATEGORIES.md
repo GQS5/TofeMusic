@@ -19,5 +19,5 @@ repository is created.
 - **Questions → Q&A**, not issues. Only file a bug issue when you have concrete
   reproduction steps (see the [Bug Report template](ISSUE_TEMPLATE/bug_report.md)).
 - **Security issues** must not be posted in Discussions — use the private
-  reporting flow in [SECURITY.md](../SECURITY.md).
-- All participation is subject to the [Code of Conduct](../CODE_OF_CONDUCT.md).
+  reporting flow in [SECURITY.md](../docs/SECURITY.md).
+- All participation is subject to the [Code of Conduct](../docs/CODE_OF_CONDUCT.md).

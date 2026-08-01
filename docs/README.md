@@ -1,11 +1,16 @@
 # TofeMusic Documentation
 
-This directory is the documentation home for TofeMusic. The top-level project
-docs live in the repository root; this index links to everything.
+This directory is the documentation home for TofeMusic. It holds the full
+documentation set: architecture, engineering rules, testing, the roadmap, and
+the Architecture Decision Records.
+
+## Project overview
+
+- [README.md](../README.md) — project overview and quick start (at the repository root).
 
 ## Architecture
 
-- [ARCHITECTURE.md](../ARCHITECTURE.md) — design philosophy, layer
+- [ARCHITECTURE.md](ARCHITECTURE.md) — design philosophy, layer
   responsibilities, the thread-ownership model, and the key decisions that
   shape the codebase.
 
@@ -14,7 +19,7 @@ docs live in the repository root; this index links to everything.
 Architecture Decision Records capture *why* each important decision was made,
 what was considered, and what it costs.
 
-- [docs/adr/](adr/) — 12 ADRs, numbered and chronological:
+- [adr/](adr/) — 12 ADRs, numbered and chronological:
   - [0001-playback-dispatcher.md](adr/0001-playback-dispatcher.md)
   - [0002-immutable-playback-session.md](adr/0002-immutable-playback-session.md)
   - [0003-format-agnostic-song-model.md](adr/0003-format-agnostic-song-model.md)
@@ -30,19 +35,26 @@ what was considered, and what it costs.
 
 ## Testing
 
-- [TESTING.md](../TESTING.md) — testing strategy, tiers, coverage by area, and
+- [TESTING.md](TESTING.md) — testing strategy, tiers, coverage by area, and
   concurrency-testing approach.
 
 ## Development Guide
 
-- [DEVELOPMENT_GUIDE.md](../DEVELOPMENT_GUIDE.md) — lifecycles (startup,
+- [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md) — lifecycles (startup,
   loading, playback), the thread model, and the folder structure.
 
 ## Roadmap
 
-- [ROADMAP.md](../ROADMAP.md) — planned phases and the path to v1.0.0.
+- [ROADMAP.md](ROADMAP.md) — planned phases and the path to v1.0.0.
 
 ## Contributing
 
-- [CONTRIBUTING.md](../CONTRIBUTING.md) — the engineering contract and
+- [CONTRIBUTING.md](CONTRIBUTING.md) — the engineering contract and
   invariants every contributor must follow.
+
+## Project policies
+
+- [CHANGELOG.md](CHANGELOG.md) — version history (Keep a Changelog).
+- [SECURITY.md](SECURITY.md) — supported versions and security reporting.
+- [SUPPORT.md](SUPPORT.md) — where to ask questions and report bugs.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community standards.

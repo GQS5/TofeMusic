@@ -32,7 +32,7 @@ A format-agnostic, thread-safe music engine for Minecraft servers built on
 
 This is an early milestone: there are no user-facing commands yet beyond the
 internal `/musicdev` dev command. Playlists, a GUI, and integrations are
-planned for later phases — see [ROADMAP.md](ROADMAP.md).
+planned for later phases — see [ROADMAP.md](docs/ROADMAP.md).
 
 ## Requirements
 
@@ -78,15 +78,15 @@ Everything mutable lives on the dispatcher's single owner thread; the rest of
 the plugin only ever sees immutable `PlaybackSession` snapshots.
 
 See [docs/README.md](docs/README.md) for the full documentation index, or jump
-straight to [ARCHITECTURE.md](ARCHITECTURE.md).
+straight to [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Documentation
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — why the structure is the way it is
-- [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md) — lifecycles, thread model, folder layout
-- [TESTING.md](TESTING.md) — testing strategy and coverage
-- [CONTRIBUTING.md](CONTRIBUTING.md) — engineering contract and invariants
-- [ROADMAP.md](ROADMAP.md) — planned phases toward v1.0.0
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md) — why the structure is the way it is
+- [DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) — lifecycles, thread model, folder layout
+- [TESTING.md](docs/TESTING.md) — testing strategy and coverage
+- [CONTRIBUTING.md](docs/CONTRIBUTING.md) — engineering contract and invariants
+- [ROADMAP.md](docs/ROADMAP.md) — planned phases toward v1.0.0
 - [docs/adr/](docs/adr/) — Architecture Decision Records (12 decisions)
 
 ## License
