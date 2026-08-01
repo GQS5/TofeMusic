@@ -3,20 +3,19 @@
 A format-agnostic, thread-safe music engine for Minecraft servers built on
 **Paper** and **Folia**.
 
-> **Status: v0.4.0.** Install the plugin, drop `.nbs` files into the `songs`
-> folder, and use `/music` — no configuration or source code needed.
+> **Status: v0.5.0-alpha — production hardening & playback experience.**
 
 ## Current version
 
 | Field | Value |
 | --- | --- |
-| Version | **v0.4.0** |
-| Development status | First user-facing release |
+| Version | **v0.5.0-alpha** |
+| Development status | Production hardening & playback experience |
 | Minecraft | 1.21.x (`api-version: '1.21'`) |
 | Java | **21** (JDK 21 toolchain) |
 | Platforms | **Paper and Folia** (`folia-supported: true`) |
 | Build | Gradle 8.8 (wrapper included) |
-| Tests | 164 tests, 0 failures (2 runtime-gated skips) |
+| Tests | 721 tests, 0 failures, 0 errors, 9 skipped |
 
 ## What it does today
 
@@ -30,15 +29,30 @@ A format-agnostic, thread-safe music engine for Minecraft servers built on
 - Paper/Folia support selected at runtime through a scheduling abstraction.
 - A complete **player command surface** (`/music`) with permissions, tab
   completion, and fully localizable messages (`messages.yml`).
-- A **playlist system** (`/music playlist`) with repeat (none/all/one), shuffle,
+- A **playlist system** (`/music playlist`) with repeat, shuffle,
   persisted YAML playlists, and automatic song advancement.
+- **Fade in/out** with configurable duration and silence gaps between songs.
+- **Auto-play-next** toggle per player; when off the playlist stops after
+  each song instead of advancing.
+- **Shuffle toggle** for randomized playlist order.
+- **Repeat modes** — NONE / ONE (loop current song) / ALL (loop playlist).
+- **Now Playing overlay** — configurable boss-bar or action-bar display.
+- **GUI** (`/music gui`) — interactive inventory-based music browser with
+  settings, playlists, song search, stats, and favoriting.
+- **Per-player settings** persisted to YAML — volume, preference toggles,
+  overlay style, and GUI page size.
+- **Favorites system** — bookmark songs across sessions with persisted YAML store.
+- **Playback stats** — per-player song and artist play counts persisted to YAML.
+- **Production-hardened** — 11 bugs fixed across persistence, memory, command
+  safety, and configuration with no engine changes.
 
 ## Quick start (server owners)
 
-1. Drop the `TofeMusic-0.4.0.jar` into your `plugins` folder.
+1. Drop the `TofeMusic-0.5.0-alpha.jar` into your `plugins` folder.
 2. Start the server once, then put `.nbs` files into `plugins/TofeMusic/songs/`.
 3. Run `/music reload` (or restart), then `/music list`.
 4. Use `/music play <song>` to play. Everything else is in `/music help`.
+5. Open the GUI with `/music gui` for a friendlier experience.
 
 ## Commands
 
@@ -51,6 +65,7 @@ A format-agnostic, thread-safe music engine for Minecraft servers built on
 | `/music list [page]` | List available songs (paginated) | `tofemusic.list` |
 | `/music info <song>` | Show song details | `tofemusic.info` |
 | `/music reload [songs]` | Reload songs from disk (with summary) | `tofemusic.reload` |
+| `/music gui` | Open the interactive music GUI | `tofemusic.gui` |
 | `/music playlist <action>` | Create, manage, and play playlists | `tofemusic.playlist` |
 | `/music help [command]` | Show command help | `tofemusic.use` |
 
@@ -83,9 +98,9 @@ JAVA_HOME=/path/to/jdk-21 ./gradlew test --no-daemon
 ```
 
 The test suite is pure JUnit 5 and runs headless — no server needed. It must
-pass with zero failures. Two tests in `SoundMapperTest` are skipped in
-headless/CI environments via `assumeTrue` because they need a live
-`org.bukkit.Sound` runtime.
+pass with zero failures. A few tests are skipped in headless/CI environments
+via `assumeTrue` because they need a live `org.bukkit.Sound` runtime or
+other server-side conditions.
 
 ## Architecture in brief
 
