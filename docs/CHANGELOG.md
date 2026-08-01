@@ -11,6 +11,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Polished end-user README for v1.0.0.
 
+## [0.3.2] - 2026-08-01
+
+### Changed
+
+- **Polished `/music reload` output** — reload now reports a short, structured
+  summary instead of a single line: the song count before and after the scan
+  (with how many were added/removed, or "(unchanged)"), confirmation that the
+  parsed-song cache was refreshed, and whether any playback sessions are active
+  (and unaffected).
+- **Cache refresh on reload** — `/music reload` now clears the parsed-song cache
+  so the `songs` folder is authoritative again: edited `.nbs` files are
+  re-parsed on the next load instead of resolving from a stale cache entry.
+  Active playback sessions are never interrupted; they keep the songs they are
+  playing.
+- **Explicit reload scopes** — `/music reload` keeps its default behavior and now
+  also accepts an explicit `songs` or `all` scope (`/music reload songs`,
+  `/music reload all`); any other scope shows a friendly usage error. Only the
+  song library is reloadable at runtime — `config.yml` and `messages.yml` are
+  read at startup and require a restart.
+- **Tab completion** — `/music reload <Tab>` now suggests the `songs` and `all`
+  scopes (permission-filtered, like every other subcommand).
+- **Help** — `/music help` now shows `reload [songs]` as the reload syntax.
+
+### Fixed
+
+- A song removed from the `songs` folder could still be played from the cache
+  after `/music reload`; reload now drops stale cache entries so removed songs
+  correctly report as unknown.
+
+### Added
+
+- Regression tests for reload parsing (`songs`/`all`/unknown scopes), reload
+  scope tab completion, the new reload summary formatter (unchanged vs. diff,
+  cache line, active-session line), reload message keys, and `SongLibrary`
+  rescan behavior (cache cleared; removed songs no longer resolve). 15 new
+  tests (98 total, 0 failures, 2 runtime-gated skips).
+
 ## [0.3.1] - 2026-08-01
 
 ### Fixed
@@ -109,7 +146,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - NBS parser and song model.
 
 <!-- Update these URLs once the remote repository URL is known. -->
-[Unreleased]: https://github.com/GQS5/TofeMusic/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/GQS5/TofeMusic/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/GQS5/TofeMusic/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/GQS5/TofeMusic/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/GQS5/TofeMusic/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/GQS5/TofeMusic/compare/v0.1.0...v0.2.0

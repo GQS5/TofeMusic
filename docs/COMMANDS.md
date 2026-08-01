@@ -1,6 +1,6 @@
 # TofeMusic Commands, Permissions & Messages
 
-Reference for the v0.3.1 user-facing command surface. The `/music` command is a
+Reference for the v0.3.2 user-facing command surface. The `/music` command is a
 thin consumer of the public `MusicAPI` — it never touches engine internals. See
 [ADR-0013](adr/0013-user-command-surface.md) for the design rationale.
 
@@ -69,12 +69,25 @@ spaces and optional quotes work as in `/music play`.
 - Unknown song → `info.not-found`; parse failure → `info.parse-failed`.
 - **Permission:** `tofemusic.info` · **Player only:** no
 
-### 1.7 `/music reload`
+### 1.7 `/music reload [songs|all]`
 
-Reload the song library from disk (rescans the `songs` folder).
+Reload the song library from disk: rescans the `songs` folder and clears the
+parsed-song cache, so songs added on disk become available, songs removed no
+longer resolve, and edited `.nbs` files are re-parsed on the next load. Active
+playback sessions are never interrupted — they keep the songs they are playing.
 
+- No scope, `songs`, or `all` all do the same thing. `all` means "every
+  reloadable scope", which today is just the song library. Only the song
+  library is reloadable at runtime.
+- Output is a short summary: the song count before and after (with how many were
+  added/removed, or "(unchanged)"), that the cache was refreshed, and whether
+  any playback sessions are active (and unaffected).
+- `config.yml` and `messages.yml` are read at plugin startup and are **not**
+  reloadable at runtime — editing them requires a server restart.
+- Unknown scope → `reload.unknown-scope`.
 - **Permission:** `tofemusic.reload` · **Player only:** no
 - Defaults to operators only; `tofemusic.admin` also grants it.
+- **Examples:** `/music reload`, `/music reload songs`, `/music reload all`
 
 ### 1.8 `/music help [command]`
 
@@ -137,6 +150,8 @@ translated (`&a`, `&c`, `&f`, `&7`, ...); `&r` resets formatting.
 | `{permission}` | A permission node |
 | `{reason}` | An error reason (e.g. parser message) |
 | `{sub}` | An unknown subcommand name |
+| `{before}` / `{after}` | Song count before / after a reload |
+| `{added}` / `{removed}` | Songs added / removed by a reload |
 
 ### 3.2 Top-level structure
 
@@ -151,7 +166,8 @@ list:        header, entry, empty, page, usage
 info:        header, title, unknown-author, length, length.minutes, length.seconds,
              tempo, notes, loop, loop.off, loop.infinite, loop.count, format,
              cache, cache.cached, cache.not-cached, not-found, parse-failed, usage
-reload:      reloaded, usage
+reload:      complete, songs, songs-unchanged, cache, cache-refreshed, playing,
+             playing-unaffected, playing-none, usage, unknown-scope
 help:        header, subheader, line, footer, no-such-command,
              detail.description, detail.syntax, detail.permission,
              desc.{play,stop,pause,resume,list,info,reload,help}

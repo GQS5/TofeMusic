@@ -15,6 +15,10 @@
 #   {permission}  - a permission node
 #   {reason}      - an error reason
 #   {sub}         - an unknown subcommand name
+#   {before}      - song count before a reload
+#   {after}       - song count after a reload
+#   {added}       - songs added by a reload
+#   {removed}     - songs removed by a reload
 #
 # Colors use the '&' character (e.g. &a green, &c red, &f white, &e yellow).
 
@@ -81,8 +85,16 @@ info:
   usage: "&cUsage: &f/music info <song>"
 
 reload:
-  reloaded: "&aSongs reloaded. &f{count}&a song(s) available."
-  usage: "&cUsage: &f/music reload"
+  complete: "&aReload complete."
+  songs: "&7Songs: &f{before} &8→ &f{after} &7(&a+{added}&7 added, &c-{removed}&7 removed)"
+  songs-unchanged: "&7Songs: &f{count} &7(unchanged)"
+  cache: "&7Cache: &f{value}"
+  cache-refreshed: "refreshed (re-parsed on demand)"
+  playing: "&7Active playback: &f{value}"
+  playing-unaffected: "{count} session(s) unaffected"
+  playing-none: "none"
+  usage: "&cUsage: &f/music reload [songs|all]"
+  unknown-scope: "&cUnknown reload scope &f{value}&c. Usage: &f/music reload [songs|all]"
 
 help:
   header: "&6&lTofeMusic &f&lv{version}&r&6:"

@@ -96,6 +96,47 @@ class SongLibraryTest {
     }
 
     @Test
+    void rescanClearsCacheSoEditedSongsAreReRead() throws Exception {
+        Path dir = Files.createTempDirectory("tofemusic-rescan-cache");
+        Files.write(dir.resolve("x.fake"), new byte[]{1});
+
+        SongLibrary library = new SongLibrary(dir, new SongCache(8),
+                List.of(fakeParser(new AtomicReference<>(), new AtomicInteger(), 0)), LOG);
+        try {
+            assertTrue(library.load("x").isPresent());
+            assertTrue(library.getCached("x").isPresent());
+
+            library.rescan();
+
+            assertTrue(library.getCached("x").isEmpty(), "rescan drops parsed songs so edited files are re-read");
+        } finally {
+            library.shutdown();
+        }
+    }
+
+    @Test
+    void rescanReflectsSongsRemovedFromDisk() throws Exception {
+        Path dir = Files.createTempDirectory("tofemusic-rescan-removed");
+        Files.write(dir.resolve("x.fake"), new byte[]{1});
+
+        SongLibrary library = new SongLibrary(dir, new SongCache(8),
+                List.of(fakeParser(new AtomicReference<>(), new AtomicInteger(), 0)), LOG);
+        try {
+            assertTrue(library.load("x").isPresent());
+
+            Files.delete(dir.resolve("x.fake"));
+            library.rescan();
+
+            assertTrue(library.listSongs().isEmpty());
+            assertInstanceOf(SongLoadResult.NotFound.class,
+                    library.loadAsync("x").get(5, TimeUnit.SECONDS),
+                    "a song removed from disk no longer resolves after a reload");
+        } finally {
+            library.shutdown();
+        }
+    }
+
+    @Test
     void songNamesResolveAcrossCaseWhitespaceAndExtension() throws Exception {
         Path dir = Files.createTempDirectory("tofemusic-normalize");
         Files.write(dir.resolve("Bad Apple.fake"), new byte[]{1});

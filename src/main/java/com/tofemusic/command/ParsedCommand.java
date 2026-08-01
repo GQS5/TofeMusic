@@ -29,7 +29,7 @@ public sealed interface ParsedCommand permits ParsedCommand.Play, ParsedCommand.
     record Info(String song) implements ParsedCommand {
     }
 
-    record Reload() implements ParsedCommand {
+    record Reload(String scope) implements ParsedCommand {
     }
 
     record Help(String topic) implements ParsedCommand {
@@ -66,8 +66,8 @@ public sealed interface ParsedCommand permits ParsedCommand.Play, ParsedCommand.
         return new Info(song);
     }
 
-    static Reload reload() {
-        return new Reload();
+    static Reload reload(String scope) {
+        return new Reload(scope);
     }
 
     static Help help() {

@@ -17,6 +17,7 @@ import org.bukkit.entity.Player;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -63,7 +64,7 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
             case ParsedCommand.Resume() -> resume(sender);
             case ParsedCommand.List(int page) -> list(sender, page);
             case ParsedCommand.Info(String song) -> info(sender, song);
-            case ParsedCommand.Reload() -> reload(sender);
+            case ParsedCommand.Reload(String ignored) -> reload(sender);
             case ParsedCommand.Help(String topic) -> help(sender, topic);
             case ParsedCommand.Error(String key, var placeholders) -> deliver(sender, messages.prefixed(key, placeholders));
         }
@@ -184,9 +185,10 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         if (!guard(sender, MusicSubcommand.RELOAD)) {
             return;
         }
+        Set<String> before = Set.copyOf(api.listSongs());
         api.reloadSongs();
-        int count = api.listSongs().size();
-        deliver(sender, messages.prefixed("reload.reloaded", "count", Integer.toString(count)));
+        Set<String> after = Set.copyOf(api.listSongs());
+        deliver(sender, ReloadFormatter.format(messages, before, after, api.getActiveSessionCount()));
     }
 
     private void help(CommandSender sender, String topic) {

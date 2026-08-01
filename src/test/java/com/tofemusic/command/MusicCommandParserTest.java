@@ -76,6 +76,32 @@ class MusicCommandParserTest {
     }
 
     @Test
+    void reloadDefaultsToSongsScope() {
+        ParsedCommand.Reload reload = assertInstanceOf(ParsedCommand.Reload.class,
+                MusicCommandParser.parse(new String[]{"reload"}));
+        assertEquals("songs", reload.scope());
+    }
+
+    @Test
+    void reloadParsesExplicitScopes() {
+        ParsedCommand.Reload songs = assertInstanceOf(ParsedCommand.Reload.class,
+                MusicCommandParser.parse(new String[]{"reload", "songs"}));
+        assertEquals("songs", songs.scope());
+
+        ParsedCommand.Reload all = assertInstanceOf(ParsedCommand.Reload.class,
+                MusicCommandParser.parse(new String[]{"reload", "ALL"}));
+        assertEquals("all", all.scope(), "scope is case-insensitive");
+    }
+
+    @Test
+    void reloadRejectsUnknownScope() {
+        ParsedCommand.Error error = assertInstanceOf(ParsedCommand.Error.class,
+                MusicCommandParser.parse(new String[]{"reload", "config"}));
+        assertEquals("reload.unknown-scope", error.messageKey());
+        assertEquals("config", error.placeholders().get("value"));
+    }
+
+    @Test
     void listDefaultsToPageOne() {
         ParsedCommand.List list = assertInstanceOf(ParsedCommand.List.class,
                 MusicCommandParser.parse(new String[]{"list"}));

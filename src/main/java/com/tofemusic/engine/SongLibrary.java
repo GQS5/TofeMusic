@@ -56,6 +56,14 @@ public final class SongLibrary {
         }
     }
 
+    /**
+     * Rebuilds the song index from disk and drops every parsed-song cache entry,
+     * so the filesystem is authoritative again: songs added on disk become
+     * available, songs removed no longer resolve, and edited songs are re-parsed
+     * on the next load. Active playback sessions are unaffected — they keep their
+     * own song references. Safe to call from any thread; the cache is
+     * synchronized and inflight loads simply re-cache their freshly parsed song.
+     */
     public void rescan() {
         Map<String, Path> newIndex = new HashMap<>();
         if (Files.isDirectory(songsDirectory)) {
@@ -68,7 +76,9 @@ public final class SongLibrary {
             }
         }
         index = Map.copyOf(newIndex);
-        logger.info("TofeMusic: indexed " + newIndex.size() + " song(s) from " + songsDirectory);
+        cache.clear();
+        logger.info("TofeMusic: indexed " + newIndex.size() + " song(s) from " + songsDirectory
+                + "; parsed-song cache cleared");
     }
 
     /**

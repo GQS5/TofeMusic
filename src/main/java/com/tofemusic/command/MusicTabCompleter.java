@@ -11,6 +11,8 @@ import java.util.function.Predicate;
  */
 public final class MusicTabCompleter {
 
+    private static final List<String> RELOAD_SCOPES = List.of("songs", "all");
+
     private MusicTabCompleter() {
     }
 
@@ -24,6 +26,9 @@ public final class MusicTabCompleter {
         if (args.length == 2) {
             String sub = args[0].toLowerCase(Locale.ROOT);
             String prefix = stripLeadingQuote(args[1]);
+            if (sub.equals("reload") && hasPermission.test(Permissions.RELOAD)) {
+                return filter(RELOAD_SCOPES, prefix);
+            }
             if (sub.equals("play") && hasPermission.test(Permissions.PLAY)) {
                 return filter(songs, prefix);
             }

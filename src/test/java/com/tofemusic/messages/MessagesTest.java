@@ -19,6 +19,15 @@ class MessagesTest {
     }
 
     @Test
+    void reloadMessagesResolve() {
+        Messages messages = Messages.defaults();
+        assertTrue(messages.get("reload.complete").contains("Reload complete"));
+        assertTrue(messages.get("reload.usage").contains("Usage"));
+        assertTrue(messages.get("reload.unknown-scope").contains("Unknown reload scope"));
+        assertTrue(messages.get("reload.songs").contains("{before}"), "diff line is template-driven");
+    }
+
+    @Test
     void formatSubstitutesPlaceholders() {
         Messages messages = Messages.defaults();
         String line = messages.format("play.started", "song", "my_song");

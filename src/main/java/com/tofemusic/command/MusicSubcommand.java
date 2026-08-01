@@ -12,7 +12,7 @@ public enum MusicSubcommand {
     RESUME("resume", Permissions.RESUME, "resume", "help.desc.resume", true),
     LIST("list", Permissions.LIST, "list [page]", "help.desc.list", false),
     INFO("info", Permissions.INFO, "info <song>", "help.desc.info", false),
-    RELOAD("reload", Permissions.RELOAD, "reload", "help.desc.reload", false),
+    RELOAD("reload", Permissions.RELOAD, "reload [songs]", "help.desc.reload", false),
     HELP("help", Permissions.USE, "help [command]", "help.desc.help", false);
 
     private final String name;

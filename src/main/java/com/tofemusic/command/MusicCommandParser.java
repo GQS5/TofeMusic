@@ -24,7 +24,7 @@ public final class MusicCommandParser {
             case "resume" -> ParsedCommand.resume();
             case "list" -> parseList(args);
             case "info" -> parseInfo(args);
-            case "reload" -> ParsedCommand.reload();
+            case "reload" -> parseReload(args);
             case "help" -> ParsedCommand.help(args.length >= 2 ? args[1] : null);
             default -> ParsedCommand.error("errors.unknown-subcommand", Map.of("sub", args[0]));
         };
@@ -56,6 +56,23 @@ public final class MusicCommandParser {
             return ParsedCommand.error("info.usage");
         }
         return ParsedCommand.info(song);
+    }
+
+    /**
+     * Parses the optional reload scope. Every scope currently reloads the song
+     * library (the only runtime-reloadable resource): no scope and {@code songs}
+     * are the default; {@code all} means "every reloadable scope". Anything else
+     * is rejected with a friendly usage error.
+     */
+    private static ParsedCommand parseReload(String[] args) {
+        if (args.length < 2) {
+            return ParsedCommand.reload("songs");
+        }
+        String scope = args[1].toLowerCase(Locale.ROOT);
+        if (scope.equals("songs") || scope.equals("all")) {
+            return ParsedCommand.reload(scope);
+        }
+        return ParsedCommand.error("reload.unknown-scope", Map.of("value", args[1]));
     }
 
     /**

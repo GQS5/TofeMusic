@@ -100,4 +100,27 @@ class MusicTabCompleterTest {
                 perm -> perm.equals(Permissions.INFO), List.of("Alpha"));
         assertTrue(denied.isEmpty(), "song completion for play requires the play permission");
     }
+
+    @Test
+    void reloadCompletesScopes() {
+        List<String> empty = MusicTabCompleter.complete(new String[]{"reload", ""}, perm -> true, List.of());
+        assertEquals(List.of("songs", "all"), empty);
+
+        List<String> s = MusicTabCompleter.complete(new String[]{"reload", "s"}, perm -> true, List.of());
+        assertEquals(List.of("songs"), s);
+
+        List<String> a = MusicTabCompleter.complete(new String[]{"reload", "A"}, perm -> true, List.of());
+        assertEquals(List.of("all"), a, "scope completion is case-insensitive");
+    }
+
+    @Test
+    void reloadScopeCompletionRespectsPermission() {
+        List<String> allowed = MusicTabCompleter.complete(new String[]{"reload", "s"},
+                perm -> perm.equals(Permissions.RELOAD), List.of());
+        assertEquals(List.of("songs"), allowed);
+
+        List<String> denied = MusicTabCompleter.complete(new String[]{"reload", "s"},
+                perm -> perm.equals(Permissions.PLAY), List.of());
+        assertTrue(denied.isEmpty(), "reload scope completion requires the reload permission");
+    }
 }
