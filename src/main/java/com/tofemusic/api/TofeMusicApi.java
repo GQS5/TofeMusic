@@ -1,11 +1,14 @@
 package com.tofemusic.api;
 
 import com.tofemusic.engine.PlaybackDispatcher;
+import com.tofemusic.engine.SessionRepeat;
 import com.tofemusic.engine.SongLibrary;
 import com.tofemusic.model.LoopPolicy;
 import com.tofemusic.model.PlaybackSession;
 import com.tofemusic.model.PlaybackState;
+import com.tofemusic.model.RepeatMode;
 import com.tofemusic.model.Song;
+import com.tofemusic.settings.SettingsAPI;
 
 import java.util.Collection;
 import java.util.Optional;
@@ -17,10 +20,23 @@ public final class TofeMusicApi implements MusicAPI {
 
     private final PlaybackDispatcher dispatcher;
     private final SongLibrary library;
+    private final SessionRepeat repeat;
+    private final SettingsAPI settingsApi;
 
     public TofeMusicApi(PlaybackDispatcher dispatcher, SongLibrary library) {
+        this(dispatcher, library, new SessionRepeat(), null);
+    }
+
+    public TofeMusicApi(PlaybackDispatcher dispatcher, SongLibrary library, SessionRepeat repeat) {
+        this(dispatcher, library, repeat, null);
+    }
+
+    public TofeMusicApi(PlaybackDispatcher dispatcher, SongLibrary library, SessionRepeat repeat,
+                        SettingsAPI settingsApi) {
         this.dispatcher = dispatcher;
         this.library = library;
+        this.repeat = repeat;
+        this.settingsApi = settingsApi;
     }
 
     @Override
@@ -51,7 +67,7 @@ public final class TofeMusicApi implements MusicAPI {
     private CompletableFuture<PlaybackStartResult> playByName(UUID playerId, String songName, LoopPolicy policy) {
         return library.loadAsync(songName).thenCompose(result -> switch (result) {
             case SongLoadResult.Loaded(Song song) -> {
-                LoopPolicy effective = policy == null ? LoopPolicy.fromMetadata(song.metadata()) : policy;
+                LoopPolicy effective = policy == null ? resolveLoopPolicy(playerId, song) : policy;
                 yield dispatcher.playAsync(playerId, song, effective).thenApply(session -> session == null
                         ? new PlaybackStartResult.ParseFailed(song.id(), "Could not start playback")
                         : new PlaybackStartResult.Started(session));
@@ -59,6 +75,17 @@ public final class TofeMusicApi implements MusicAPI {
             case SongLoadResult.NotFound() -> CompletableFuture.completedFuture(new PlaybackStartResult.NotFound(songName));
             case SongLoadResult.ParseFailed(String id, String message) -> CompletableFuture.completedFuture(new PlaybackStartResult.ParseFailed(id, message));
         });
+    }
+
+    private LoopPolicy resolveLoopPolicy(UUID playerId, Song song) {
+        if (settingsApi == null) {
+            return LoopPolicy.fromMetadata(song.metadata());
+        }
+        RepeatMode mode = settingsApi.getSettings(playerId).repeatMode();
+        return switch (mode) {
+            case ONE, ALL -> LoopPolicy.fromFlag(true);
+            case NONE -> LoopPolicy.fromMetadata(song.metadata());
+        };
     }
 
     @Override
@@ -111,6 +138,21 @@ public final class TofeMusicApi implements MusicAPI {
     @Override
     public Optional<PlaybackSession> getSession(UUID playerId) {
         return dispatcher.getSession(playerId);
+    }
+
+    @Override
+    public RepeatMode getRepeat(UUID playerId) {
+        return repeat.get(playerId);
+    }
+
+    @Override
+    public RepeatMode setRepeat(UUID playerId, RepeatMode mode) {
+        return repeat.set(playerId, mode);
+    }
+
+    @Override
+    public RepeatMode cycleRepeat(UUID playerId) {
+        return repeat.cycle(playerId);
     }
 
     @Override

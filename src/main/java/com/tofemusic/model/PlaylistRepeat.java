@@ -9,10 +9,17 @@ public enum PlaylistRepeat {
 
     /** Plays the playlist once, then stops at the last song. */
     NONE,
-
     /** Restarts the playlist from the first song when the last one finishes. */
     ALL,
-
     /** Loops the current song until the listener changes or stops playback. */
-    ONE
+    ONE;
+
+    /** Cycles through NONE -> ONE -> ALL -> NONE. */
+    public PlaylistRepeat next() {
+        return switch (this) {
+            case NONE -> ONE;
+            case ONE -> ALL;
+            case ALL -> NONE;
+        };
+    }
 }

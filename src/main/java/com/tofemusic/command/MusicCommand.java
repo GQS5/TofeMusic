@@ -5,12 +5,14 @@ import com.tofemusic.api.PlaybackStartResult;
 import com.tofemusic.api.PlaylistAPI;
 import com.tofemusic.api.PlaylistResult;
 import com.tofemusic.api.SongLoadResult;
+import com.tofemusic.gui.GuiLauncher;
 import com.tofemusic.messages.Messages;
 import com.tofemusic.model.PlaylistRepeat;
 import com.tofemusic.model.PlaybackSession;
 import com.tofemusic.model.PlaybackState;
 import com.tofemusic.model.Song;
 import com.tofemusic.platform.PlatformScheduler;
+import com.tofemusic.playback.FadeManager;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -40,9 +42,18 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
     private final String version;
     private final int pageSize;
     private final Logger logger;
+    private final GuiLauncher guiLauncher;
+    private final FadeManager fadeManager;
 
     public MusicCommand(MusicAPI api, PlaylistAPI playlistAPI, PlatformScheduler platform,
-                        Messages messages, String version, int pageSize, Logger logger) {
+                        Messages messages, String version, int pageSize, Logger logger,
+                        GuiLauncher guiLauncher) {
+        this(api, playlistAPI, platform, messages, version, pageSize, logger, guiLauncher, null);
+    }
+
+    public MusicCommand(MusicAPI api, PlaylistAPI playlistAPI, PlatformScheduler platform,
+                        Messages messages, String version, int pageSize, Logger logger,
+                        GuiLauncher guiLauncher, FadeManager fadeManager) {
         this.api = api;
         this.playlistAPI = playlistAPI;
         this.platform = platform;
@@ -50,6 +61,8 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         this.version = version;
         this.pageSize = Math.max(1, pageSize);
         this.logger = logger;
+        this.guiLauncher = guiLauncher;
+        this.fadeManager = fadeManager;
     }
 
     @Override
@@ -72,9 +85,13 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
             case ParsedCommand.List(int page) -> list(sender, page);
             case ParsedCommand.Info(String song) -> info(sender, song);
             case ParsedCommand.Reload(String ignored) -> reload(sender);
+            case ParsedCommand.Gui() -> openGui(sender);
             case ParsedCommand.Playlist(PlaylistAction action, List<String> playlistArgs) ->
                     playlist(sender, action, playlistArgs);
-            case ParsedCommand.Help(String topic) -> help(sender, topic);
+            case ParsedCommand.Help(String topic) -> {
+                guard(sender, MusicSubcommand.HELP);
+                help(sender, topic);
+            }
             case ParsedCommand.Error(String key, var placeholders) -> deliver(sender, messages.prefixed(key, placeholders));
         }
     }
@@ -113,7 +130,12 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
             return;
         }
         Player player = (Player) sender;
-        if (api.stop(player.getUniqueId())) {
+        UUID playerId = player.getUniqueId();
+        if (fadeManager != null) {
+            fadeManager.startFadeOut(playerId);
+            fadeManager.scheduleAfterFade(playerId, () -> api.stop(playerId));
+            deliver(player, messages.prefixed("stop.stopped"));
+        } else if (api.stop(playerId)) {
             deliver(player, messages.prefixed("stop.stopped"));
         } else {
             deliver(player, messages.prefixed("stop.nothing-playing"));
@@ -200,6 +222,16 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         deliver(sender, ReloadFormatter.format(messages, before, after, api.getActiveSessionCount()));
     }
 
+    private void openGui(CommandSender sender) {
+        if (!guard(sender, MusicSubcommand.GUI) || !requirePlayer(sender)) {
+            return;
+        }
+        Player player = (Player) sender;
+        if (!guiLauncher.open(player)) {
+            deliver(player, messages.prefixed("gui.disabled"));
+        }
+    }
+
     private void playlist(CommandSender sender, PlaylistAction action, List<String> args) {
         if (!guard(sender, MusicSubcommand.PLAYLIST)) {
             return;
@@ -267,12 +299,20 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
 
     private java.util.concurrent.CompletableFuture<PlaylistResult> repeat(List<String> args) {
         String name = args.get(0);
-        PlaylistRepeat mode = switch (args.get(1).toLowerCase(Locale.ROOT)) {
-            case "all" -> PlaylistRepeat.ALL;
-            case "one" -> PlaylistRepeat.ONE;
-            default -> PlaylistRepeat.NONE;
-        };
-        return playlistAPI.setRepeat(name, mode);
+        if (args.size() >= 2) {
+            PlaylistRepeat mode = switch (args.get(1).toLowerCase(Locale.ROOT)) {
+                case "all" -> PlaylistRepeat.ALL;
+                case "one" -> PlaylistRepeat.ONE;
+                case "none" -> PlaylistRepeat.NONE;
+                default -> PlaylistRepeat.NONE;
+            };
+            return playlistAPI.setRepeat(name, mode);
+        }
+        return playlistAPI.show(name).thenCompose(result -> switch (result) {
+            case PlaylistResult.Shown(var snapshot) ->
+                    playlistAPI.setRepeat(name, snapshot.getRepeat().next());
+            default -> java.util.concurrent.CompletableFuture.completedFuture(result);
+        });
     }
 
     /** Uniform rendering for every playlist result. */
@@ -311,6 +351,8 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
                         deliver(sender, messages.prefixed("playlist.errors.missing-song", "song", song));
                 case PlaylistResult.DuplicateSong(String ignored, String song) ->
                         deliver(sender, messages.prefixed("playlist.errors.duplicate", "song", song));
+                case PlaylistResult.LimitReached(int max) ->
+                        deliver(sender, messages.prefixed("playlist.errors.limit-reached", "max", String.valueOf(max)));
                 case PlaylistResult.Failed(String reason) -> deliver(sender, messages.prefixed(reason));
             }
         });

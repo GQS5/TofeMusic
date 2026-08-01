@@ -1,0 +1,51 @@
+package com.tofemusic.settings;
+
+import java.util.UUID;
+
+/**
+ * The settings service: thin, stateful facade over {@link SettingsStore}.
+ * Reads come from memory synchronously (the store owns the in-memory
+ * snapshots and queues atomic writes), so {@code get}/{@code next}/
+ * {@code previous} are safe to call from the entity thread during GUI
+ * rendering. Every change updates in-memory state immediately, queues a write,
+ * and returns the fresh immutable snapshot.
+ */
+public final class SettingsService implements SettingsAPI {
+
+    private final SettingsStore store;
+
+    public SettingsService(SettingsStore store) {
+        this.store = store;
+    }
+
+    @Override
+    public PlayerSettings getSettings(UUID playerId) {
+        return store.getOrCreate(playerId);
+    }
+
+    @Override
+    public PlayerSettings getSnapshot(UUID playerId) {
+        return getSettings(playerId);
+    }
+
+    @Override
+    public PlayerSettings next(UUID playerId, SettingKey key) {
+        PlayerSettings current = store.getOrCreate(playerId);
+        PlayerSettings updated = current.next(key);
+        store.put(playerId, updated);
+        return updated;
+    }
+
+    @Override
+    public PlayerSettings previous(UUID playerId, SettingKey key) {
+        PlayerSettings current = store.getOrCreate(playerId);
+        PlayerSettings updated = current.previous(key);
+        store.put(playerId, updated);
+        return updated;
+    }
+
+    /** Flushes pending writes and shuts down the persistence I/O thread. */
+    public void shutdown() {
+        store.shutdown();
+    }
+}

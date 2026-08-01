@@ -9,7 +9,7 @@ author: Tofe
 commands:
   music:
     description: TofeMusic player commands.
-    usage: /<command> <play|stop|pause|resume|list|info|playlist|reload|help>
+    usage: /<command> <play|stop|pause|resume|list|info|playlist|reload|gui|help>
     permission: tofemusic.use
   musicdev:
     description: TofeMusic development and testing commands.
@@ -44,6 +44,9 @@ permissions:
   tofemusic.reload:
     description: Reload the song library from disk.
     default: op
+  tofemusic.gui:
+    description: Open the in-game music menu.
+    default: true
   tofemusic.admin:
     description: Grants access to every TofeMusic command.
     default: op
@@ -57,6 +60,7 @@ permissions:
       tofemusic.info: true
       tofemusic.playlist: true
       tofemusic.reload: true
+      tofemusic.gui: true
   tofemusic.dev:
     description: Access to TofeMusic development commands.
     default: op

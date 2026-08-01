@@ -155,6 +155,18 @@ class MusicCommandParserTest {
     }
 
     @Test
+    void guiParses() {
+        ParsedCommand parsed = MusicCommandParser.parse(new String[]{"gui"});
+        assertInstanceOf(ParsedCommand.Gui.class, parsed);
+    }
+
+    @Test
+    void guiIsCaseInsensitive() {
+        ParsedCommand parsed = MusicCommandParser.parse(new String[]{"GUI"});
+        assertInstanceOf(ParsedCommand.Gui.class, parsed);
+    }
+
+    @Test
     void unknownSubcommandIsError() {
         ParsedCommand.Error error = assertInstanceOf(ParsedCommand.Error.class,
                 MusicCommandParser.parse(new String[]{"nonsense"}));

@@ -1,0 +1,157 @@
+package com.tofemusic.gui.menu;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class MenuPageTest {
+
+    @Test
+    void allSlotsHaveItemsWhenBuiltWithFillers() {
+        MenuPage page = new MenuPage.Builder("test", null).build();
+        List<MenuSlot> slots = page.slots();
+        assertEquals(Slots.SIZE, slots.size());
+        for (MenuSlot slot : slots) {
+            assertNotNull(slot.item());
+        }
+    }
+
+    @Test
+    void navBandBackPrimaryHeaderHints() {
+        Icon icon = Icon.of("test");
+        MenuItem backItem = MenuItem.of(icon, "Back");
+        MenuItem primaryItem = MenuItem.of(icon, "Primary");
+        MenuItem headerItem = MenuItem.of(icon, "Header");
+        MenuItem hintsItem = MenuItem.of(icon, "Hints");
+
+        MenuPage page = new MenuPage.Builder("test", null)
+                .back(backItem)
+                .primary(primaryItem, new MenuAction.Close())
+                .header(headerItem)
+                .hints(hintsItem)
+                .build();
+
+        List<MenuSlot> slots = page.slots();
+
+        assertEquals(backItem, slots.get(Slots.BACK).item());
+        assertInstanceOf(MenuAction.Back.class, slots.get(Slots.BACK).action());
+
+        assertEquals(primaryItem, slots.get(Slots.PRIMARY).item());
+        assertInstanceOf(MenuAction.Close.class, slots.get(Slots.PRIMARY).action());
+
+        assertEquals(headerItem, slots.get(Slots.HEADER).item());
+        assertNull(slots.get(Slots.HEADER).action());
+
+        assertEquals(hintsItem, slots.get(Slots.HINTS).item());
+        assertNull(slots.get(Slots.HINTS).action());
+    }
+
+    @Test
+    void pagingBandPrevIndicatorNext() {
+        Icon icon = Icon.of("test");
+        MenuItem prev = MenuItem.of(icon, "Prev");
+        MenuItem indicator = MenuItem.of(icon, "Page 1/2");
+        MenuItem next = MenuItem.of(icon, "Next");
+
+        MenuPage page = new MenuPage.Builder("test", null)
+                .paging(prev, indicator, next)
+                .build();
+
+        List<MenuSlot> slots = page.slots();
+
+        assertEquals(prev, slots.get(Slots.PREV).item());
+        assertInstanceOf(MenuAction.PreviousPage.class, slots.get(Slots.PREV).action());
+
+        assertEquals(indicator, slots.get(Slots.PAGE_INDICATOR).item());
+        assertNull(slots.get(Slots.PAGE_INDICATOR).action());
+
+        assertEquals(next, slots.get(Slots.NEXT).item());
+        assertInstanceOf(MenuAction.NextPage.class, slots.get(Slots.NEXT).action());
+    }
+
+    @Test
+    void stateDefaultsToContentPreservesEmpty() {
+        MenuPage defaultPage = new MenuPage.Builder("test", null).build();
+        assertEquals(PageState.CONTENT, defaultPage.state());
+
+        MenuPage emptyPage = new MenuPage.Builder("test", null)
+                .state(PageState.EMPTY)
+                .build();
+        assertEquals(PageState.EMPTY, emptyPage.state());
+    }
+
+    @Test
+    void parentIdNullForRootSetForChild() {
+        MenuPage root = new MenuPage.Builder("root", null).build();
+        assertNull(root.parentId());
+        assertFalse(root.hasBack());
+
+        MenuPage child = new MenuPage.Builder("child", "parent").build();
+        assertEquals("parent", child.parentId());
+        assertTrue(child.hasBack());
+    }
+
+    @Test
+    void breadcrumbPreserved() {
+        MenuPage page = new MenuPage.Builder("test", null)
+                .breadcrumb("My Breadcrumb")
+                .build();
+        assertEquals("My Breadcrumb", page.breadcrumb());
+    }
+
+    @Test
+    void accentPreserved() {
+        int accent = 0xFF55FFFF;
+        MenuPage page = new MenuPage.Builder("test", null)
+                .accent(accent)
+                .build();
+        assertEquals(accent, page.accent());
+    }
+
+    @Test
+    void contentItemsFillSlotsFromZero() {
+        Icon icon = Icon.of("test");
+        MenuItem item0 = MenuItem.of(icon, "0");
+        MenuItem item1 = MenuItem.of(icon, "1");
+        MenuItem item2 = MenuItem.of(icon, "2");
+
+        MenuPage page = new MenuPage.Builder("test", null)
+                .content(List.of(item0, item1, item2))
+                .build();
+
+        List<MenuSlot> slots = page.slots();
+        assertEquals(item0, slots.get(0).item());
+        assertEquals(item1, slots.get(1).item());
+        assertEquals(item2, slots.get(2).item());
+    }
+
+    @Test
+    void slotsBeyondContentFilledWithFiller() {
+        MenuItem songItem = MenuItem.of(Icon.of("songs"), "Song");
+        MenuPage page = new MenuPage.Builder("test", null)
+                .content(List.of(songItem))
+                .build();
+
+        List<MenuSlot> slots = page.slots();
+        assertEquals(songItem, slots.get(0).item());
+        MenuSlot filler = slots.get(1);
+        assertEquals("filler", filler.item().icon().key());
+        assertEquals("", filler.item().name());
+        assertNull(filler.action());
+    }
+
+    @Test
+    void slotsListIsCachedBetweenCalls() {
+        MenuPage page = new MenuPage.Builder("test", null).build();
+        assertSame(page.slots(), page.slots(),
+                "the ordered slot list is materialized once and reused so repeated renders allocate nothing");
+    }
+}

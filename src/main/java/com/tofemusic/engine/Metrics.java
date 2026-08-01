@@ -22,6 +22,12 @@ public final class Metrics {
         notesPlayed.incrementAndGet();
     }
 
+    public void addNotesPlayed(long count) {
+        if (count > 0) {
+            notesPlayed.addAndGet(count);
+        }
+    }
+
     public void engineTick() {
         engineTicks.incrementAndGet();
     }

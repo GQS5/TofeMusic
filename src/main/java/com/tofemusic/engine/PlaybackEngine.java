@@ -2,12 +2,14 @@ package com.tofemusic.engine;
 
 import com.tofemusic.api.PlaybackListener;
 import com.tofemusic.engine.sound.NotePlayer;
+import com.tofemusic.engine.debug.PlaybackProfiler;
 import com.tofemusic.model.Layer;
 import com.tofemusic.model.LoopPolicy;
 import com.tofemusic.model.Note;
 import com.tofemusic.model.PlaybackSession;
 import com.tofemusic.model.PlaybackState;
 import com.tofemusic.model.Song;
+import com.tofemusic.settings.SettingsAPI;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,14 +38,27 @@ public final class PlaybackEngine {
 
     private final NotePlayer notePlayer;
     private final Metrics metrics;
+    private final SettingsAPI settingsApi;
     private final Map<UUID, SessionState> sessions = new ConcurrentHashMap<>();
     private final List<PlaybackListener> listeners = new CopyOnWriteArrayList<>();
+    private final Map<UUID, List<Note>> pendingBatch = new HashMap<>();
+
+    private PlaybackProfiler profiler = PlaybackProfiler.noop();
 
     private volatile long lastTickNanos;
 
     public PlaybackEngine(NotePlayer notePlayer) {
+        this(notePlayer, null);
+    }
+
+    public PlaybackEngine(NotePlayer notePlayer, SettingsAPI settingsApi) {
         this.metrics = new Metrics();
         this.notePlayer = notePlayer;
+        this.settingsApi = settingsApi;
+    }
+
+    public void setProfiler(PlaybackProfiler profiler) {
+        this.profiler = profiler == null ? PlaybackProfiler.noop() : profiler;
     }
 
     void start() {
@@ -134,16 +149,20 @@ public final class PlaybackEngine {
     }
 
     void tick() {
+        profiler.beginTick();
         long now = System.nanoTime();
         long elapsedNanos = now - lastTickNanos;
         lastTickNanos = now;
-        advanceAll(elapsedNanos / 1_000_000_000.0);
+        int notesCollected = advanceAll(elapsedNanos / 1_000_000_000.0);
+        profiler.endTick(notesCollected, sessions.size());
     }
 
-    void advanceAll(double deltaSeconds) {
+    int advanceAll(double deltaSeconds) {
         metrics.engineTick();
+        profiler.beginAdvanceAll();
 
-        Map<UUID, List<Note>> batch = new HashMap<>();
+        int totalNotesCollected = 0;
+        pendingBatch.clear();
         for (SessionState session : sessions.values().toArray(new SessionState[0])) {
             if (session.isFinished()) {
                 sessions.remove(session.getPlayerId(), session);
@@ -152,31 +171,44 @@ public final class PlaybackEngine {
             if (!session.isActive()) {
                 continue;
             }
-            advance(session, deltaSeconds, batch);
+            int collected = advance(session, deltaSeconds, pendingBatch);
+            totalNotesCollected += collected;
             if (session.isFinished()) {
                 sessions.remove(session.getPlayerId(), session);
             }
         }
-        dispatchBatch(batch);
+        profiler.endAdvanceAll();
+        metrics.addNotesPlayed(totalNotesCollected);
+        dispatchBatch(pendingBatch);
+        return totalNotesCollected;
     }
 
-    private void advance(SessionState session, double deltaSeconds, Map<UUID, List<Note>> batch) {
+    private int advance(SessionState session, double deltaSeconds, Map<UUID, List<Note>> batch) {
         Song song = session.getSong();
         int lengthTicks = song.lengthTicks();
         if (lengthTicks <= 0) {
             finish(session);
-            return;
+            return 0;
         }
 
+        profiler.beginCollectNotes();
+        int notesCollected = 0;
+
+        double positionBefore = session.getPositionTicks();
         double ticksPerSecond = song.tempoMap().getTicksPerSecondAt(session.getPositionTicks());
-        double deltaTicks = deltaSeconds * ticksPerSecond;
+        double speed = 1.0;
+        if (settingsApi != null) {
+            speed = settingsApi.getSettings(session.getPlayerId()).playbackSpeed();
+        }
+        double deltaTicks = deltaSeconds * ticksPerSecond * speed;
         double position = session.getPositionTicks() + Math.min(deltaTicks, MAX_CATCHUP_TICKS);
 
         while (position >= lengthTicks) {
-            collectNotes(session, lengthTicks, batch);
+            notesCollected += collectNotes(session, lengthTicks, batch);
             if (!wrap(session)) {
                 finish(session);
-                return;
+                profiler.endCollectNotes();
+                return notesCollected;
             }
             LoopPolicy policy = session.getLoopPolicy();
             int loopStart = Math.min(policy.loopStartTick(), lengthTicks - 1);
@@ -187,8 +219,14 @@ public final class PlaybackEngine {
             fire(listener -> listener.onLoop(session.snapshot()));
         }
 
-        collectNotes(session, position, batch);
+        notesCollected += collectNotes(session, position, batch);
         session.setPositionTicks(position);
+
+        double expectedSeconds = song.tempoMap().secondsFor(session.getPositionTicks())
+                - song.tempoMap().secondsFor(positionBefore);
+        profiler.recordDrift(deltaSeconds - expectedSeconds);
+        profiler.endCollectNotes();
+        return notesCollected;
     }
 
     private boolean wrap(SessionState session) {
@@ -204,7 +242,8 @@ public final class PlaybackEngine {
         fire(listener -> listener.onFinish(session.snapshot()));
     }
 
-    private void collectNotes(SessionState session, double upToTick, Map<UUID, List<Note>> batch) {
+    private int collectNotes(SessionState session, double upToTick, Map<UUID, List<Note>> batch) {
+        int collected = 0;
         List<Layer> layers = session.getSong().layers();
         for (int layerIndex = 0; layerIndex < layers.size(); layerIndex++) {
             List<Note> notes = layers.get(layerIndex).notes();
@@ -213,17 +252,20 @@ public final class PlaybackEngine {
                 Note note = notes.get(pointer);
                 batch.computeIfAbsent(session.getPlayerId(), ignored -> new ArrayList<>()).add(note);
                 session.notePlayed();
-                metrics.notePlayed();
                 pointer++;
+                collected++;
             }
             session.setLayerPointer(layerIndex, pointer);
         }
+        return collected;
     }
 
     private void dispatchBatch(Map<UUID, List<Note>> batch) {
+        profiler.beginDispatchBatch(batch.size());
         for (Map.Entry<UUID, List<Note>> entry : batch.entrySet()) {
             notePlayer.playBatch(entry.getKey(), entry.getValue());
         }
+        profiler.endDispatchBatch();
     }
 
     private void fire(ListenerAction action) {

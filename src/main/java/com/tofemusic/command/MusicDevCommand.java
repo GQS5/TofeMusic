@@ -22,10 +22,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 public final class MusicDevCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBCOMMANDS = List.of("play", "stop", "pause", "resume", "info", "reload");
+    private static final List<String> SUBCOMMANDS = List.of("play", "stop", "pause", "resume", "info", "reload", "autotest");
 
     private final MusicAPI api;
     private final PlatformScheduler platform;
@@ -37,20 +38,54 @@ public final class MusicDevCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length == 0) {
-            usage(sender);
-            return true;
-        }
-        switch (args[0].toLowerCase(Locale.ROOT)) {
-            case "play" -> play(sender, args);
-            case "stop" -> stop(sender);
-            case "pause" -> pause(sender);
-            case "resume" -> resume(sender);
-            case "info" -> info(sender, args);
-            case "reload" -> reload(sender);
-            default -> usage(sender);
+        try {
+            if (args.length == 0) {
+                usage(sender);
+                return true;
+            }
+            switch (args[0].toLowerCase(Locale.ROOT)) {
+                case "play" -> play(sender, args);
+                case "stop" -> stop(sender);
+                case "pause" -> pause(sender);
+                case "resume" -> resume(sender);
+                case "info" -> info(sender, args);
+                case "reload" -> reload(sender);
+                case "autotest" -> autotest(sender, args);
+                default -> usage(sender);
+            }
+        } catch (RuntimeException e) {
+            sender.sendMessage("An internal error occurred: " + e.getMessage());
+            java.util.logging.Logger.getLogger("TofeMusic")
+                    .log(java.util.logging.Level.SEVERE, "musicdev command threw unexpectedly", e);
         }
         return true;
+    }
+
+    private void autotest(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            sender.sendMessage("Usage: /musicdev autotest <song>");
+            return;
+        }
+        String songName = args[1];
+        UUID testId = UUID.randomUUID();
+        sender.sendMessage("Autotest: playing '" + songName + "' for test player " + testId);
+        api.play(testId, songName).whenComplete((result, error) -> {
+            if (error != null) {
+                sender.sendMessage("Autotest failed: " + error.getMessage());
+                return;
+            }
+            switch (result) {
+                case PlaybackStartResult.Started(PlaybackSession session) -> {
+                    Song song = session.getSong();
+                    sender.sendMessage("Autotest: playing '" + song.id() + "' ("
+                            + song.noteCount() + " notes, " + song.lengthTicks() + " ticks)");
+                }
+                case PlaybackStartResult.NotFound(String name) ->
+                        sender.sendMessage("Autotest: unknown song '" + name + "'");
+                case PlaybackStartResult.ParseFailed(String id, String message) ->
+                        sender.sendMessage("Autotest: parse failed '" + id + "': " + message);
+            }
+        });
     }
 
     private void play(CommandSender sender, String[] args) {

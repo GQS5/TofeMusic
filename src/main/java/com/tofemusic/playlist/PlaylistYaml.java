@@ -73,7 +73,7 @@ public final class PlaylistYaml {
             switch (key) {
                 case "name" -> name = value;
                 case "repeat" -> repeat = parseRepeat(value);
-                case "shuffle" -> shuffle = Boolean.parseBoolean(value);
+                case "shuffle" -> shuffle = parseBoolean(value);
                 case "entries" -> inEntries = true;
                 default -> throw new PlaylistFormatException("playlist.errors.corrupt");
             }
@@ -123,9 +123,17 @@ public final class PlaylistYaml {
     }
 
     private static String stripComment(String line) {
+        boolean inQuotes = false;
+        boolean escaped = false;
         for (int i = 0; i < line.length(); i++) {
             char c = line.charAt(i);
-            if (c == '#' && (i == 0 || line.charAt(i - 1) == ' ' || line.charAt(i - 1) == '\t')) {
+            if (escaped) {
+                escaped = false;
+            } else if (c == '\\') {
+                escaped = true;
+            } else if (c == '"') {
+                inQuotes = !inQuotes;
+            } else if (c == '#' && !inQuotes && (i == 0 || line.charAt(i - 1) == ' ' || line.charAt(i - 1) == '\t')) {
                 return line.substring(0, i);
             }
         }
@@ -146,6 +154,17 @@ public final class PlaylistYaml {
         } catch (IllegalArgumentException e) {
             throw new PlaylistFormatException("playlist.errors.corrupt");
         }
+    }
+
+    private static boolean parseBoolean(String value) {
+        String normalized = value.trim().toLowerCase(Locale.ROOT);
+        if ("true".equals(normalized)) {
+            return true;
+        }
+        if ("false".equals(normalized)) {
+            return false;
+        }
+        throw new PlaylistFormatException("playlist.errors.corrupt");
     }
 
     private static String quote(String value) {

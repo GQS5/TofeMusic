@@ -36,6 +36,16 @@ public final class SoundMapper {
     }
 
     public static MappedSound map(Note note) {
+        return map(null, note);
+    }
+
+    public static MappedSound map(MappedSoundCache cache, Note note) {
+        if (cache != null) {
+            return new MappedSound(
+                    cache.soundFor(note.instrumentId()),
+                    cache.pitchFor(note.instrumentId(), note.key(), note.pitchCents()),
+                    cache.volumeFor(note));
+        }
         Sound sound = INSTRUMENTS.getOrDefault(note.instrumentId(), FALLBACK);
         double pitch = Math.pow(2.0, (note.key() - CENTER_KEY) / 12.0);
         if (note.pitchCents() != 0) {

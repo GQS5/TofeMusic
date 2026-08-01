@@ -13,6 +13,9 @@ import com.tofemusic.model.Playlist;
 import com.tofemusic.model.PlaylistRepeat;
 import com.tofemusic.model.PlaylistSnapshot;
 import com.tofemusic.parser.nbs.NbsSongParser;
+import com.tofemusic.settings.PlayerSettings;
+import com.tofemusic.settings.SettingKey;
+import com.tofemusic.settings.SettingsAPI;
 import com.tofemusic.test.TestSongs;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -581,5 +584,271 @@ class PlaylistCoordinatorTest {
                 return session.isPresent() && !session.get().getLoopPolicy().enabled();
             }, "song restarted with loop disabled");
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Phase 6: the 5-playlist limit and atomic setSongs
+    // ------------------------------------------------------------------
+
+    @Test
+    void fifthPlaylistStillCreates() throws Exception {
+        try (Fixture fixture = new Fixture(1)) {
+            for (int i = 1; i <= 5; i++) {
+                assertInstanceOf(PlaylistResult.Created.class, fixture.coordinator.create("p" + i).get(),
+                        "playlist " + i + " fits under the cap");
+            }
+            assertInstanceOf(PlaylistResult.LimitReached.class, fixture.coordinator.create("sixth").get(),
+                    "a sixth playlist is rejected");
+        }
+    }
+
+    @Test
+    void sixthCreationRejectedWithLimitReached() throws Exception {
+        try (Fixture fixture = new Fixture(1)) {
+            for (int i = 1; i <= 5; i++) {
+                fixture.coordinator.create("p" + i).get();
+            }
+            PlaylistResult result = fixture.coordinator.create("overflow").get();
+            assertInstanceOf(PlaylistResult.LimitReached.class, result);
+            assertEquals(5, ((PlaylistResult.LimitReached) result).max(), "result names the cap");
+
+            PlaylistResult.Listed listed = (PlaylistResult.Listed) fixture.coordinator.list().get();
+            assertEquals(5, listed.playlists().size(), "the sixth playlist is never stored");
+            assertFalse(listed.playlists().stream().anyMatch(p -> p.name().equals("overflow")));
+        }
+    }
+
+    @Test
+    void limitCountsDeletes() throws Exception {
+        try (Fixture fixture = new Fixture(1)) {
+            for (int i = 1; i <= 5; i++) {
+                fixture.coordinator.create("p" + i).get();
+            }
+            assertInstanceOf(PlaylistResult.LimitReached.class, fixture.coordinator.create("p6").get());
+
+            fixture.coordinator.delete("p5").get();
+            assertInstanceOf(PlaylistResult.Created.class, fixture.coordinator.create("p6").get(),
+                    "deleting a playlist frees a slot");
+        }
+    }
+
+    @Test
+    void setSongsReplacesAtomicallyAndPreservesOrder() throws Exception {
+        try (Fixture fixture = new Fixture(4)) {
+            seedPlaylist(fixture, "p", "song0", "song1", "song2");
+
+            assertInstanceOf(PlaylistResult.Updated.class,
+                    fixture.coordinator.setSongs("p", List.of("song3", "song0", "song2")).get());
+
+            PlaylistResult.Shown shown = (PlaylistResult.Shown) fixture.coordinator.show("p").get();
+            assertEquals(List.of("song3", "song0", "song2"), shown.snapshot().getEffectiveOrder(),
+                    "the new set replaces the old set, order preserved");
+            assertEquals(3, shown.snapshot().getEffectiveOrder().size());
+        }
+    }
+
+    @Test
+    void setSongsPersistsAcrossReload() throws Exception {
+        try (Fixture fixture = new Fixture(4)) {
+            seedPlaylist(fixture, "p", "song0", "song1", "song2");
+            fixture.coordinator.setSongs("p", List.of("song2", "song0")).get();
+            fixture.store.flush();
+
+            PlaylistStore reloaded = new PlaylistStore(playlistsDir, LOGGER);
+            reloaded.loadAll();
+            Playlist reloadedPlaylist = reloaded.get("p").orElseThrow();
+            assertEquals(List.of("song2", "song0"), reloadedPlaylist.getSongIds(),
+                    "one atomic persist, so the reloaded file matches exactly");
+        }
+    }
+
+    @Test
+    void setSongsRejectsUnknownSongWithoutPartialState() throws Exception {
+        try (Fixture fixture = new Fixture(2)) {
+            seedPlaylist(fixture, "p", "song0");
+
+            PlaylistResult result = fixture.coordinator.setSongs("p", List.of("song1", "ghost")).get();
+            assertInstanceOf(PlaylistResult.MissingSong.class, result, "a missing song aborts the whole call");
+
+            PlaylistResult.Shown shown = (PlaylistResult.Shown) fixture.coordinator.show("p").get();
+            assertEquals(List.of("song0"), shown.snapshot().getEffectiveOrder(),
+                    "no partial state: the playlist keeps its old songs");
+        }
+    }
+
+    @Test
+    void setSongsOnMissingPlaylistReturnsNotFound() throws Exception {
+        try (Fixture fixture = new Fixture(2)) {
+            assertInstanceOf(PlaylistResult.NotFound.class,
+                    fixture.coordinator.setSongs("missing", List.of("song0")).get());
+        }
+    }
+
+    @Test
+    void setSongsNormalizesAndDeduplicatesNotRequired() throws Exception {
+        try (Fixture fixture = new Fixture(2)) {
+            assertInstanceOf(PlaylistResult.Created.class, fixture.coordinator.create("p").get());
+            assertInstanceOf(PlaylistResult.Updated.class,
+                    fixture.coordinator.setSongs("p", List.of("SONG0.nbs", "song0", "song0")).get());
+            PlaylistResult.Shown shown = (PlaylistResult.Shown) fixture.coordinator.show("p").get();
+            assertEquals(List.of("song0", "song0", "song0"), shown.snapshot().getEffectiveOrder(),
+                    "ids are normalized and the given order/duplicates are preserved");
+        }
+    }
+
+    @Test
+    void autoPlayNextOffStopsAfterCurrentSong() throws Exception {
+        SettingsAPI settingsApi = new SettingsAPI() {
+            @Override public PlayerSettings getSettings(UUID id) { return settings(false, false); }
+            @Override public PlayerSettings getSnapshot(UUID id) { return getSettings(id); }
+            @Override public PlayerSettings next(UUID id, SettingKey k) { return getSettings(id); }
+            @Override public PlayerSettings previous(UUID id, SettingKey k) { return getSettings(id); }
+        };
+        try (FixtureWithSettings f = new FixtureWithSettings(3, settingsApi)) {
+            f.seedPlaylist("p", "song0", "song1", "song2");
+            f.coordinator.start(PID, "p").get();
+            awaitTrue(() -> {
+                try {
+                    PlaylistResult r = f.coordinator.getActive(PID).get();
+                    if (!(r instanceof PlaylistResult.Active(var s))) return false;
+                    return "song0".equals(s.getCurrentSongId())
+                            && f.api.getSession(PID).isPresent()
+                            && f.api.getSession(PID).get().getState() == PlaybackState.PLAYING;
+                } catch (Exception e) {
+                    return false;
+                }
+            }, "starts on song0");
+
+            f.advance(1.2);
+
+            PlaylistResult result = f.coordinator.getActive(PID).get(5, TimeUnit.SECONDS);
+            assertInstanceOf(PlaylistResult.NoActive.class, result, "playlist stopped when autoPlayNext=OFF");
+            assertTrue(f.api.getSession(PID).isEmpty(), "engine session cleared");
+        }
+    }
+
+    @Test
+    void autoPlayNextOnContinuesPlaylist() throws Exception {
+        SettingsAPI settingsApi = new SettingsAPI() {
+            @Override public PlayerSettings getSettings(UUID id) { return settings(true, false); }
+            @Override public PlayerSettings getSnapshot(UUID id) { return getSettings(id); }
+            @Override public PlayerSettings next(UUID id, SettingKey k) { return getSettings(id); }
+            @Override public PlayerSettings previous(UUID id, SettingKey k) { return getSettings(id); }
+        };
+        try (FixtureWithSettings f = new FixtureWithSettings(3, settingsApi)) {
+            f.seedPlaylist("p", "song0", "song1", "song2");
+            f.coordinator.start(PID, "p").get();
+            awaitTrue(() -> {
+                try {
+                    PlaylistResult r = f.coordinator.getActive(PID).get();
+                    if (!(r instanceof PlaylistResult.Active(var s))) return false;
+                    return "song0".equals(s.getCurrentSongId());
+                } catch (Exception e) {
+                    return false;
+                }
+            }, "starts on song0");
+
+            f.advance(1.2);
+            awaitTrue(() -> {
+                try {
+                    PlaylistResult r = f.coordinator.getActive(PID).get();
+                    if (!(r instanceof PlaylistResult.Active(var s))) return false;
+                    return "song1".equals(s.getCurrentSongId());
+                } catch (Exception e) {
+                    return false;
+                }
+            }, "advances to song1 because autoPlayNext=ON");
+        }
+    }
+
+    @Test
+    void playerShuffleEnabledActivatesShuffleAtStart() throws Exception {
+        SettingsAPI settingsApi = new SettingsAPI() {
+            @Override public PlayerSettings getSettings(UUID id) { return settings(true, true); }
+            @Override public PlayerSettings getSnapshot(UUID id) { return getSettings(id); }
+            @Override public PlayerSettings next(UUID id, SettingKey k) { return getSettings(id); }
+            @Override public PlayerSettings previous(UUID id, SettingKey k) { return getSettings(id); }
+        };
+        try (FixtureWithSettings f = new FixtureWithSettings(3, settingsApi)) {
+            f.seedPlaylist("p", "song0", "song1", "song2");
+            f.coordinator.start(PID, "p").get();
+            awaitTrue(() -> {
+                try {
+                    PlaylistResult r = f.coordinator.getActive(PID).get();
+                    if (!(r instanceof PlaylistResult.Active(var s))) return false;
+                    return s.isShuffle() && s.getEffectiveOrder().size() == 3;
+                } catch (Exception e) {
+                    return false;
+                }
+            }, "shuffle active because player setting enabled it");
+        }
+    }
+
+    @Test
+    void deterministicShuffleProducesConsistentOrder() throws Exception {
+        long seed = 12345;
+        Random randomA = new Random(seed);
+        Random randomB = new Random(seed);
+        List<String> songIds = List.of("song0", "song1", "song2", "song3", "song4");
+
+        ActivePlaylist playlistA = new ActivePlaylist(PID, "test", songIds,
+                PlaylistRepeat.NONE, true, randomA);
+        ActivePlaylist playlistB = new ActivePlaylist(PID, "test", songIds,
+                PlaylistRepeat.NONE, true, randomB);
+
+        assertEquals(playlistA.snapshot(0).getEffectiveOrder(),
+                playlistB.snapshot(0).getEffectiveOrder(),
+                "same seed produces same shuffle order");
+    }
+
+    private final class FixtureWithSettings implements AutoCloseable {
+
+        final TestSongs.FakePlatform platform = new TestSongs.FakePlatform();
+        final TestSongs.CountingNotePlayer player = new TestSongs.CountingNotePlayer();
+        final PlaybackDispatcher dispatcher;
+        final TofeMusicApi api;
+        final PlaylistStore store;
+        final PlaylistCoordinator coordinator;
+
+        FixtureWithSettings(int songCount, SettingsAPI settingsApi) throws IOException {
+            for (int i = 0; i < songCount; i++) {
+                Path file = songsDir.resolve("song" + i + ".nbs");
+                try (OutputStream out = Files.newOutputStream(file)) {
+                    TestSongs.writeNbs(out, spec("song" + i, 10, 10.0));
+                }
+            }
+            SongLibrary library = new SongLibrary(songsDir, new SongCache(100),
+                    List.of(new NbsSongParser()), LOGGER);
+            PlaybackEngine engine = new PlaybackEngine(player);
+            dispatcher = new PlaybackDispatcher(engine, platform, 1);
+            dispatcher.start();
+            api = new TofeMusicApi(dispatcher, library, new com.tofemusic.engine.SessionRepeat(), settingsApi);
+            store = new PlaylistStore(playlistsDir, LOGGER);
+            store.loadAll();
+            coordinator = new PlaylistCoordinator(api, store, LOGGER, settingsApi);
+            api.addListener(coordinator);
+        }
+
+        void seedPlaylist(String name, String... songIds) throws Exception {
+            assertInstanceOf(PlaylistResult.Created.class, coordinator.create(name).get());
+            for (String songId : songIds) {
+                assertInstanceOf(PlaylistResult.Added.class, coordinator.addSong(name, songId).get());
+            }
+        }
+
+        void advance(double seconds) {
+            dispatcher.advance(seconds);
+        }
+
+        @Override
+        public void close() {
+            coordinator.shutdown();
+            api.shutdown();
+        }
+    }
+
+    private static PlayerSettings settings(boolean autoPlayNext, boolean shuffle) {
+        return new PlayerSettings(100, 1.0, com.tofemusic.model.RepeatMode.NONE, shuffle, true,
+                com.tofemusic.settings.OverlayStyle.ACTIONBAR, false, autoPlayNext, 24);
     }
 }

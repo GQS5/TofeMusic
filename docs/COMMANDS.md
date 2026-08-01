@@ -153,6 +153,10 @@ Behavior notes:
   as a duplicate (`playlist.errors.duplicate`), compared by normalized id so
   case and `.nbs`-extension differences count as the same song. Deleting a song
   file afterwards is fine — it is skipped when the playlist reaches it.
+- **Limit:** the playlist system caps stored playlists at **5** (enforced by
+  the coordinator for both the command layer and the GUI). A sixth `create` is
+  rejected with `playlist.errors.limit-reached`; deleting a playlist frees a
+  slot.
 - **Permission:** `tofemusic.playlist` · **Player only:** see table
 - **Examples:** `/music playlist create Roadtrip`, `/music playlist add Roadtrip Bad Apple`,
   `/music playlist repeat Roadtrip all`, `/music playlist play Roadtrip`
@@ -235,15 +239,62 @@ reload:      complete, songs, songs-unchanged, cache, cache-refreshed, playing,
 playlist:    created, deleted, renamed, added, removed, cleared, updated, started,
              stopped, paused, resumed, advanced, none-active,
              status.{playing,paused,stopped}, list.{header,entry,empty},
-             show.{header,entry,footer,empty}, repeat.{none,all,one},
-             value.{on,off}, errors.{not-found,empty,no-playable,invalid-position,
-             missing-song,duplicate,exists,name-blank,name-too-long,name-invalid,
-             usage,shuffle-value,repeat-value,start-failed},
+              show.{header,entry,footer,empty}, repeat.{none,all,one},
+              value.{on,off}, errors.{not-found,empty,no-playable,invalid-position,
+              missing-song,duplicate,exists,name-blank,name-too-long,name-invalid,
+              usage,shuffle-value,repeat-value,start-failed,limit-reached},
              help.{header,line,desc.{status,create,delete,rename,list,show,add,
              remove,clear,play,stop,pause,resume,next,previous,shuffle,repeat,help}}
 help:        header, subheader, line, footer, no-such-command,
              detail.description, detail.syntax, detail.permission,
              desc.{play,stop,pause,resume,list,info,reload,playlist,help}
+gui:         title, disabled, loading, error.retry,
+             main.{breadcrumb,songs,songs.lore,favorites,favorites.lore,
+             playlists,playlists.lore,statistics,statistics.lore,
+             settings,settings.lore,coming-soon,hints,hints.lore},
+             nav.{back,back.lore,close,close.lore,page,next-page,prev-page},
+             songs.{breadcrumb,empty,empty.lore,error,error.lore,
+             repeat,repeat.lore,repeat.mode.{none,one,all},
+             favorites.{breadcrumb,empty,empty.lore},
+             shuffle,shuffle.lore,search,search.lore,
+             search.breadcrumb,search.empty,search.empty.lore,
+             clear-search,clear-search.lore,
+             row.{playing-marker,playing,favorite-marker,favorite,
+             not-favorite,duration,notes,author,play-hint}},
+              now-playing.title,
+              search.{title,hint},
+              playlists.{breadcrumb,empty,empty.lore,error,error.lore,
+              create,create.lore,create.breadcrumb,create.title,create.hint,
+              create.intro,create.intro.lore,create.enter-name,create.enter-name.lore,
+              row.{count,repeat,shuffle,playing,play-hint},
+              repeat.mode.{none,one,all}},
+              playlist.{breadcrumb,empty,empty.lore,error,error.lore,
+              play,play.lore,stop,stop.lore,edit,edit.lore,rename,rename.lore,
+              rename.title,rename.hint,delete,delete.lore,
+              status.{title,playing,paused,stopped},
+              row.{playing-marker,playing,position,duration,notes}},
+              editor.{breadcrumb,breadcrumb.create,empty,empty.lore,
+              selected,selected.lore,current,clear-selection,clear-selection.lore,
+              clear-playlist,clear-playlist.lore,select-all,select-all.lore,
+              clear-all,confirm,confirm.lore,
+              row.{selected-marker,selected,select-hint}},
+              confirm.{breadcrumb,cancel,cancel.lore,confirm,confirm.lore,
+              delete.{title,lore},clear.{title,lore},
+              save.{create.title,overwrite.title,lore}},
+              stats.{breadcrumb,error,error.lore,listening,played,
+              most-played-song,most-played-artist,current-state,playlist-count,
+              progress,countdown,
+              value.{plays,single-play,never,unknown-artist,none},
+              state.{playing,paused,stopped,finished},
+              time.{long,short}},
+              settings.{breadcrumb,error,error.lore,
+              section.{playback,overlay,player,gui},
+              volume,volume.lore,speed,speed.lore,repeat,repeat.lore,
+              repeat.mode.{none,one,all},shuffle,shuffle.lore,
+              overlay-enabled,overlay-enabled.lore,overlay-style,overlay-style.lore,
+              auto-resume,auto-resume.lore,auto-play-next,auto-play-next.lore,
+              page-size,page-size.lore,hint},
+             value.{actionbar,bossbar,off,on,seconds,percent,speed,enabled,disabled,highlight}
 ```
 
 Every message key also has a code-side fallback, so even an empty or partially
@@ -282,3 +333,59 @@ commands:
   is likewise per-player.
 - Playlists survive restarts and reloads (`/music reload` keeps playlists
   intact; only the song index is rebuilt).
+- **Favorites** are per-player and persist across restarts as YAML under
+  `plugins/TofeMusic/favorites/`. In the Songs menu, right-click a song to
+  toggle its favorite state; the Favorites card on the Main Menu opens the
+  Songs menu filtered to favorites.
+- **Session repeat** (the Repeat control in the Songs menu) is a per-player,
+  in-memory toggle that cycles Off → One → All and applies to the next song
+  played from the menu. It is independent of playlist repeat modes.
+- **Playlist GUI** — the Playlists card on the Main Menu opens a full in-game
+  management flow: a browser (one row per playlist with count and
+  repeat/shuffle badges, left-click to open, right-click to play), a
+  single-playlist view (Repeat/Shuffle/Status context strip plus a Play/Stop
+  primary and Edit/Rename/Delete), a create wizard (anvil name prompt → empty
+  editor → confirm), and a playlist editor where left-click builds an ordered
+  selection that is committed atomically through `setSongs` only when you
+  confirm. Delete, clear and overwrite all go through a shared confirmation
+  dialog; cancelling anywhere never calls the API. The five-playlist cap
+  applies to the GUI exactly as it does to the command layer.
+- **Statistics GUI** — the Statistics card on the Main Menu opens a read-only
+  statistics menu: listening time, songs played, most-played song and artist,
+  the current playback state, and the playlist count, one statistic per item.
+  The now-playing progress bar and countdown timer are live and refreshed by
+  the same single global ticker while the menu is open. Data is tracked
+  per-player by a `PlaybackListener` consumer (`com.tofemusic.stats`) and
+  persisted under `plugins/TofeMusic/stats/<uuid>.yml` on a daemon I/O thread;
+  the GUI only renders immutable snapshots and never queries the store
+  directly.
+- **Settings GUI** — the Settings card on the Main Menu opens the player's
+  per-player control center. Rows are grouped into Playback (Volume,
+  Playback speed, Repeat, Shuffle), Overlay (Overlay, Overlay style), Player
+  (Auto resume, Auto play next) and GUI (Page size). Each row shows the
+  current value; **left-click advances to the next value and right-click moves
+  to the previous value** (booleans toggle either way), and every change is
+  applied, persisted automatically, and the menu re-rendered — there is no
+  Apply button. Volume is clamped at 0%–100% in 10% steps; speed cycles
+  {0.5, 0.75, 1.0, 1.25, 1.5, 2.0}; repeat cycles Off→One→All; overlay style
+  cycles ActionBar→BossBar→Off; page size cycles {12, 18, 24, 36} with new
+  players defaulting to the server's configured `gui.page-size`. Preferences
+  are stored per-player under `plugins/TofeMusic/settings/<uuid>.yml` on a
+   daemon I/O thread (atomic writes); the GUI only ever talks to `SettingsAPI`
+   and never touches YAML.
+- **GUI polish (Phase 9)** — the GUI refreshes inventories partially instead of
+  rebuilding the whole screen: only slots whose content actually changed are
+  rewritten (live statistics rows, a settings value, a favorite marker), so a
+  re-render never rebuilds the full 36-slot inventory. Every menu follows the
+  same navigation language — Back is the bottom-left slot only on child menus,
+  the breadcrumb sits in the header slot, the primary action is center, and the
+  page indicator band is shared — and the loading/empty/error states keep that
+  band too. Active values (settings, repeat/shuffle badges) are highlighted in
+  gold for readability. Closing a menu or leaving clears all per-player GUI
+  state so nothing is retained between sessions.
+- **Now-playing overlay** — when a song starts, changes, is resumed, paused, or
+  stopped, a transient toast appears in the player's action bar (or a boss bar)
+  with a fade-in, an animated gradient, and a fade-out. Channel and duration are
+  `gui.overlay-style` and `gui.now-playing-timeout-seconds` in `config.yml`; the
+  animated palette is `gui.overlay-gradient` (a list of hex RGB colors, cycled
+  in order). It is driven by a single global ticker with no per-player tasks.

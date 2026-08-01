@@ -12,8 +12,9 @@ class MusicTabCompleterTest {
     @Test
     void emptyArgsCompletesAllAllowedSubcommands() {
         List<String> result = MusicTabCompleter.complete(new String[0], perm -> true, List.of());
-        assertEquals(9, result.size());
+        assertEquals(10, result.size());
         assertTrue(result.contains("play"));
+        assertTrue(result.contains("gui"));
         assertTrue(result.contains("help"));
         assertTrue(result.contains("playlist"));
     }

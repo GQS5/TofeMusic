@@ -5,6 +5,9 @@ import com.tofemusic.model.LoopPolicy;
 import com.tofemusic.model.PlaybackSession;
 import com.tofemusic.model.PlaybackState;
 import com.tofemusic.model.Song;
+import com.tofemusic.settings.PlayerSettings;
+import com.tofemusic.settings.SettingKey;
+import com.tofemusic.settings.SettingsAPI;
 import com.tofemusic.test.TestSongs;
 import org.junit.jupiter.api.Test;
 
@@ -206,5 +209,148 @@ class PlaybackEngineTest {
         assertTrue(session.get().getNotesPlayed() > 0, "tick processed before blocking read returns");
 
         dispatcher.shutdown();
+    }
+
+    // --- Speed integration tests (Phase 12) ---
+
+    @Test
+    void speedDoubleAdvancesFasterWithSettingsAPI() {
+        double speedValue = 2.0;
+        SettingsAPI settingsApi = fixedSpeed(PID, speedValue);
+        PlaybackEngine engine = new PlaybackEngine(player, settingsApi);
+        engine.start();
+        Song song = TestSongs.syntheticSong("speed2x", 10, 10.0);
+        engine.play(PID, song, LoopPolicy.disabled());
+
+        engine.advanceAll(0.25);
+        assertEquals(6, player.count.getOrDefault(PID, 0),
+                "2.5 ticks × 2.0 speed = 5 ticks, notes 0..5 = 6 notes");
+    }
+
+    @Test
+    void speedHalfAdvancesSlowerWithSettingsAPI() {
+        double speedValue = 0.5;
+        SettingsAPI settingsApi = fixedSpeed(PID, speedValue);
+        PlaybackEngine engine = new PlaybackEngine(player, settingsApi);
+        engine.start();
+        Song song = TestSongs.syntheticSong("speed0.5x", 10, 10.0);
+        engine.play(PID, song, LoopPolicy.disabled());
+
+        engine.advanceAll(0.5);
+        assertEquals(3, player.count.getOrDefault(PID, 0),
+                "5 ticks × 0.5 speed = 2.5 ticks, notes 0..2 = 3 notes");
+    }
+
+    @Test
+    void speedOneXAdvancesNormallyWithSettingsAPI() {
+        SettingsAPI settingsApi = fixedSpeed(PID, 1.0);
+        PlaybackEngine engine = new PlaybackEngine(player, settingsApi);
+        engine.start();
+        Song song = TestSongs.syntheticSong("speed1x", 10, 10.0);
+        engine.play(PID, song, LoopPolicy.disabled());
+
+        engine.advanceAll(0.25);
+        assertEquals(3, player.count.getOrDefault(PID, 0), "2.5 ticks = notes 0..2 = 3 notes");
+    }
+
+    @Test
+    void speedChangeDuringPlaybackTakesEffectImmediately() {
+        SettingsAPI settingsApi = fixedSpeed(PID, 2.0);
+        PlaybackEngine engine = new PlaybackEngine(player, settingsApi);
+        engine.start();
+        Song song = TestSongs.syntheticSong("speed-change", 20, 10.0);
+        engine.play(PID, song, LoopPolicy.disabled());
+
+        engine.advanceAll(0.25);
+        int after2x = player.count.getOrDefault(PID, 0);
+        assertEquals(6, after2x, "at 2× speed, 0.25s → 5 ticks");
+
+        ((TestSpeedApi) settingsApi).setSpeed(0.5);
+
+        engine.advanceAll(0.5);
+        int afterHalf = player.count.getOrDefault(PID, 0);
+        assertEquals(8, afterHalf, "at 0.5× speed, +0.5s → +2.5 ticks, collects notes 6-7 = 8 total");
+    }
+
+    @Test
+    void pauseResumePreservesSpeedSetting() {
+        SettingsAPI settingsApi = fixedSpeed(PID, 2.0);
+        PlaybackEngine engine = new PlaybackEngine(player, settingsApi);
+        engine.start();
+        Song song = TestSongs.syntheticSong("pause-speed", 20, 10.0);
+        engine.play(PID, song, LoopPolicy.disabled());
+
+        engine.advanceAll(0.25);
+        int notesBefore = player.count.getOrDefault(PID, 0);
+        assertEquals(6, notesBefore);
+
+        engine.pause(PID);
+        engine.advanceAll(1.0);
+        assertEquals(notesBefore, player.count.getOrDefault(PID, 0), "paused");
+        engine.resume(PID);
+
+        engine.advanceAll(0.25);
+        assertEquals(11, player.count.getOrDefault(PID, 0), "resumed at 2×, +5 ticks → notes 6-10");
+    }
+
+    @Test
+    void playlistTransitionKeepsSpeedSetting() {
+        SettingsAPI settingsApi = fixedSpeed(PID, 2.0);
+        PlaybackEngine engine = new PlaybackEngine(player, settingsApi);
+        engine.start();
+        Song song1 = TestSongs.syntheticSong("s1", 10, 10.0);
+        Song song2 = TestSongs.syntheticSong("s2", 10, 10.0);
+        engine.play(PID, song1, LoopPolicy.disabled());
+
+        engine.advanceAll(1.0);
+        assertTrue(engine.getSession(PID).isEmpty(), "song1 finished");
+
+        player.count.clear();
+        engine.play(PID, song2, LoopPolicy.disabled());
+        engine.advanceAll(0.25);
+        assertEquals(6, player.count.getOrDefault(PID, 0), "song2 plays at same 2× speed");
+    }
+
+    // --- Helpers ---
+
+    private static SettingsAPI fixedSpeed(UUID playerId, double speed) {
+        return new TestSpeedApi(playerId, speed);
+    }
+
+    private static class TestSpeedApi implements SettingsAPI {
+        private final UUID playerId;
+        private volatile double speed;
+
+        TestSpeedApi(UUID playerId, double speed) {
+            this.playerId = playerId;
+            this.speed = speed;
+        }
+
+        void setSpeed(double speed) {
+            this.speed = speed;
+        }
+
+        @Override
+        public PlayerSettings getSettings(UUID playerId) {
+            if (this.playerId.equals(playerId)) {
+                return new PlayerSettings(100, speed, null, false, true, null, false, false, 24);
+            }
+            return PlayerSettings.defaults();
+        }
+
+        @Override
+        public PlayerSettings getSnapshot(UUID playerId) {
+            return getSettings(playerId);
+        }
+
+        @Override
+        public PlayerSettings next(UUID playerId, SettingKey key) {
+            return getSettings(playerId).next(key);
+        }
+
+        @Override
+        public PlayerSettings previous(UUID playerId, SettingKey key) {
+            return getSettings(playerId).previous(key);
+        }
     }
 }

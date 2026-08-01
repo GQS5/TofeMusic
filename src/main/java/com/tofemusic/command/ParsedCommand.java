@@ -8,8 +8,8 @@ import java.util.Map;
  * to render a friendly failure.
  */
 public sealed interface ParsedCommand permits ParsedCommand.Play, ParsedCommand.Stop, ParsedCommand.Pause,
-        ParsedCommand.Resume, ParsedCommand.List, ParsedCommand.Info, ParsedCommand.Reload, ParsedCommand.Help,
-        ParsedCommand.Playlist, ParsedCommand.Error {
+        ParsedCommand.Resume, ParsedCommand.List, ParsedCommand.Info, ParsedCommand.Reload, ParsedCommand.Gui,
+        ParsedCommand.Help, ParsedCommand.Playlist, ParsedCommand.Error {
 
     record Play(String song) implements ParsedCommand {
     }
@@ -30,6 +30,9 @@ public sealed interface ParsedCommand permits ParsedCommand.Play, ParsedCommand.
     }
 
     record Reload(String scope) implements ParsedCommand {
+    }
+
+    record Gui() implements ParsedCommand {
     }
 
     record Help(String topic) implements ParsedCommand {
@@ -71,6 +74,10 @@ public sealed interface ParsedCommand permits ParsedCommand.Play, ParsedCommand.
 
     static Reload reload(String scope) {
         return new Reload(scope);
+    }
+
+    static Gui gui() {
+        return new Gui();
     }
 
     static Help help() {

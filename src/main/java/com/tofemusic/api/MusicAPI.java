@@ -2,6 +2,7 @@ package com.tofemusic.api;
 
 import com.tofemusic.model.LoopPolicy;
 import com.tofemusic.model.PlaybackSession;
+import com.tofemusic.model.RepeatMode;
 import com.tofemusic.model.Song;
 
 import java.util.Collection;
@@ -54,6 +55,15 @@ public interface MusicAPI extends PlaybackOwner {
     void stopAll();
 
     Optional<PlaybackSession> getSession(UUID playerId);
+
+    /** The player's session-level repeat mode (defaults to {@link RepeatMode#NONE}). */
+    RepeatMode getRepeat(UUID playerId);
+
+    /** Stores a session-level repeat mode; returns the stored mode. */
+    RepeatMode setRepeat(UUID playerId, RepeatMode mode);
+
+    /** Advances the player's repeat mode through NONE -> ONE -> ALL -> NONE. */
+    RepeatMode cycleRepeat(UUID playerId);
 
     Set<UUID> getActivePlayers();
 

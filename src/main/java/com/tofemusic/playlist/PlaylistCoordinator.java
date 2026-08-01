@@ -15,6 +15,7 @@ import com.tofemusic.model.PlaylistEntry;
 import com.tofemusic.model.PlaylistRepeat;
 import com.tofemusic.model.PlaylistSnapshot;
 import com.tofemusic.model.Song;
+import com.tofemusic.settings.SettingsAPI;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,9 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -46,23 +50,50 @@ import java.util.logging.Logger;
  */
 public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener {
 
+    /** Server-wide cap on stored playlists, enforced by {@link #create}. */
+    public static final int MAX_PLAYLISTS = 5;
+
     private final PlaybackOwner engine;
     private final PlaylistStore store;
     private final Logger logger;
     private final Random random;
+    private final SettingsAPI settingsApi;
+    private final long fadeDelayMillis;
+    private final ScheduledExecutorService delayScheduler;
     private final Map<UUID, ActivePlaylist> active = new ConcurrentHashMap<>();
     private final List<PlaylistListener> listeners = new CopyOnWriteArrayList<>();
     private final Object crudLock = new Object();
 
     public PlaylistCoordinator(PlaybackOwner engine, PlaylistStore store, Logger logger) {
-        this(engine, store, logger, new Random());
+        this(engine, store, logger, new Random(), null, 0);
     }
 
     PlaylistCoordinator(PlaybackOwner engine, PlaylistStore store, Logger logger, Random random) {
+        this(engine, store, logger, random, null, 0);
+    }
+
+    public PlaylistCoordinator(PlaybackOwner engine, PlaylistStore store, Logger logger, SettingsAPI settingsApi) {
+        this(engine, store, logger, new Random(), settingsApi, 0);
+    }
+
+    public PlaylistCoordinator(PlaybackOwner engine, PlaylistStore store, Logger logger, SettingsAPI settingsApi,
+                               long fadeDelayMillis) {
+        this(engine, store, logger, new Random(), settingsApi, fadeDelayMillis);
+    }
+
+    PlaylistCoordinator(PlaybackOwner engine, PlaylistStore store, Logger logger, Random random,
+                        SettingsAPI settingsApi, long fadeDelayMillis) {
         this.engine = engine;
         this.store = store;
         this.logger = logger;
         this.random = random;
+        this.settingsApi = settingsApi;
+        this.fadeDelayMillis = fadeDelayMillis;
+        this.delayScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "TofeMusic-PlaylistDelay");
+            t.setDaemon(true);
+            return t;
+        });
     }
 
     // ------------------------------------------------------------------
@@ -74,6 +105,9 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
         try {
             String valid = PlaylistNames.validateName(name);
             synchronized (crudLock) {
+                if (store.size() >= MAX_PLAYLISTS) {
+                    return CompletableFuture.completedFuture(new PlaylistResult.LimitReached(MAX_PLAYLISTS));
+                }
                 Playlist playlist = new Playlist(valid, List.of(), PlaylistRepeat.NONE, false);
                 return store.createIfAbsent(playlist)
                         ? CompletableFuture.completedFuture(new PlaylistResult.Created(playlist))
@@ -178,6 +212,27 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
     }
 
     @Override
+    public CompletableFuture<PlaylistResult> setSongs(String name, List<String> orderedIds) {
+        synchronized (crudLock) {
+            Optional<Playlist> current = store.get(name);
+            if (current.isEmpty()) {
+                return completed(new PlaylistResult.NotFound(name));
+            }
+            List<PlaylistEntry> entries = new ArrayList<>(orderedIds == null ? 0 : orderedIds.size());
+            for (String songId : orderedIds == null ? List.<String>of() : orderedIds) {
+                String normalized = resolveSongId(songId);
+                if (normalized == null) {
+                    return completed(new PlaylistResult.MissingSong(songId));
+                }
+                entries.add(PlaylistEntry.of(normalized));
+            }
+            Playlist updated = current.get().withEntries(entries);
+            store.save(updated);
+            return completed(new PlaylistResult.Updated(updated));
+        }
+    }
+
+    @Override
     public CompletableFuture<PlaylistResult> setRepeat(String name, PlaylistRepeat repeat) {
         PlaylistRepeat mode = repeat == null ? PlaylistRepeat.NONE : repeat;
         synchronized (crudLock) {
@@ -277,8 +332,10 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
         if (playlist.isEmpty()) {
             return completed(new PlaylistResult.EmptyPlaylist(name));
         }
+        boolean effectiveShuffle = playlist.isShuffle()
+                || (settingsApi != null && settingsApi.getSettings(playerId).shuffle());
         ActivePlaylist activePlaylist = new ActivePlaylist(playerId, playlist.getName(),
-                playlist.getSongIds(), playlist.getRepeat(), playlist.isShuffle(), random);
+                playlist.getSongIds(), playlist.getRepeat(), effectiveShuffle, random);
         ActivePlaylist replaced = active.put(playerId, activePlaylist);
         if (replaced != null) {
             engine.stopAsync(playerId);
@@ -365,6 +422,7 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
     /** Flushes pending playlist writes and shuts down the persistence I/O thread. */
     public void shutdown() {
         store.shutdown();
+        delayScheduler.shutdownNow();
     }
 
     // ------------------------------------------------------------------
@@ -382,6 +440,7 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
             activePlaylist.setState(PlaybackState.PLAYING);
             boolean started = activePlaylist.isFreshStart();
             activePlaylist.markStarted();
+            preloadNextSong(playerId, activePlaylist);
             PlaylistSnapshot snapshot = activePlaylist.snapshot(0.0);
             if (started) {
                 fireStarted(snapshot);
@@ -428,6 +487,31 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
         if (activePlaylist == null || !activePlaylist.isCurrent(session.getSong().id())) {
             return;
         }
+        if (!isAutoPlayNextEnabled(playerId)) {
+            active.remove(playerId, activePlaylist);
+            fireStopped(activePlaylist.snapshot(0.0));
+            return;
+        }
+        if (fadeDelayMillis > 0) {
+            delayScheduler.schedule(() -> advancePlaylist(playerId, activePlaylist),
+                    fadeDelayMillis, TimeUnit.MILLISECONDS);
+        } else {
+            advancePlaylist(playerId, activePlaylist);
+        }
+    }
+
+    private boolean isAutoPlayNextEnabled(UUID playerId) {
+        if (settingsApi == null) {
+            return true;
+        }
+        return settingsApi.getSettings(playerId).autoPlayNext();
+    }
+
+    private void advancePlaylist(UUID playerId, ActivePlaylist activePlaylist) {
+        ActivePlaylist current = active.get(playerId);
+        if (current != activePlaylist || !activePlaylist.isActive()) {
+            return;
+        }
         int next = activePlaylist.nextIndex();
         if (next < 0) {
             active.remove(playerId, activePlaylist);
@@ -441,6 +525,24 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
     // ------------------------------------------------------------------
     // Internals
     // ------------------------------------------------------------------
+
+    /**
+     * Fire-and-forget preload of the predicted next song so the loader thread
+     * can parse it in the background while the current song plays. Uses the
+     * same single-flight dedup as {@link #playAt}, so a future real request
+     * for the same song shares the in-flight parse. Never blocks the playback
+     * owner thread.
+     */
+    private void preloadNextSong(UUID playerId, ActivePlaylist activePlaylist) {
+        int next = activePlaylist.nextIndex();
+        if (next < 0) {
+            return;
+        }
+        String songId = activePlaylist.songAt(next);
+        if (songId != null) {
+            engine.loadSong(songId);
+        }
+    }
 
     /**
      * Plays the song at {@code index}, skipping missing songs forward. The

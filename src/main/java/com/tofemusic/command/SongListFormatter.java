@@ -32,10 +32,16 @@ public final class SongListFormatter {
             lines.add(messages.format("list.entry", "song", songs.get(i)));
         }
         if (pages > 1) {
-            lines.add(messages.format("list.page",
-                    "page", Integer.toString(current),
-                    "pages", Integer.toString(pages),
-                    "next", Integer.toString(current + 1)));
+            if (current < pages) {
+                lines.add(messages.format("list.page",
+                        "page", Integer.toString(current),
+                        "pages", Integer.toString(pages),
+                        "next", Integer.toString(current + 1)));
+            } else {
+                lines.add(messages.format("list.page-last",
+                        "page", Integer.toString(current),
+                        "pages", Integer.toString(pages)));
+            }
         }
         return lines;
     }

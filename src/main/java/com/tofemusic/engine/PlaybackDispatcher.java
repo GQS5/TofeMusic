@@ -1,6 +1,7 @@
 package com.tofemusic.engine;
 
 import com.tofemusic.api.PlaybackListener;
+import com.tofemusic.engine.debug.PlaybackProfiler;
 import com.tofemusic.model.LoopPolicy;
 import com.tofemusic.model.PlaybackSession;
 import com.tofemusic.model.Song;
@@ -34,6 +35,7 @@ public final class PlaybackDispatcher {
     private final ExecutorService executor;
     private final AtomicBoolean tickPending = new AtomicBoolean();
     private final Logger logger = Logger.getLogger("TofeMusic");
+    private PlaybackProfiler profiler = PlaybackProfiler.noop();
 
     public PlaybackDispatcher(PlaybackEngine engine, PlatformScheduler platform, long periodTicks) {
         this.engine = engine;
@@ -43,6 +45,10 @@ public final class PlaybackDispatcher {
             return thread;
         });
         this.scheduler = new PlaybackScheduler(platform, this::submitTick, periodTicks);
+    }
+
+    public void setProfiler(PlaybackProfiler profiler) {
+        this.profiler = profiler == null ? PlaybackProfiler.noop() : profiler;
     }
 
     public void start() {
@@ -64,6 +70,7 @@ public final class PlaybackDispatcher {
     }
 
     void submitTick() {
+        profiler.markTickScheduled();
         if (tickPending.compareAndSet(false, true)) {
             executor.execute(() -> {
                 tickPending.set(false);

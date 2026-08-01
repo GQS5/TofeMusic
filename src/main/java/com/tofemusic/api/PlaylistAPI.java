@@ -26,6 +26,14 @@ public interface PlaylistAPI {
 
     CompletableFuture<PlaylistResult> clear(String name);
 
+    /**
+     * Atomically replaces the playlist's songs with {@code orderedIds},
+     * preserving the given order and persisting exactly once. The update
+     * either fully lands or leaves the playlist untouched (a missing song
+     * aborts the whole call before anything is written).
+     */
+    CompletableFuture<PlaylistResult> setSongs(String name, java.util.List<String> orderedIds);
+
     CompletableFuture<PlaylistResult> setRepeat(String name, PlaylistRepeat repeat);
 
     CompletableFuture<PlaylistResult> setShuffle(String name, boolean shuffle);

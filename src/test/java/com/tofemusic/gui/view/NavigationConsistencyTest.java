@@ -1,0 +1,206 @@
+package com.tofemusic.gui.view;
+
+import com.tofemusic.api.PlaylistInfo;
+import com.tofemusic.gui.menu.MenuAction;
+import com.tofemusic.gui.menu.MenuPage;
+import com.tofemusic.gui.menu.MenuSlot;
+import com.tofemusic.gui.menu.Slots;
+import com.tofemusic.messages.Messages;
+import com.tofemusic.model.PlaybackState;
+import com.tofemusic.model.PlaylistRepeat;
+import com.tofemusic.settings.PlayerSettings;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Cross-view navigation and slot-layout consistency: every menu, no matter its
+ * data, must follow the same navigation rules — Back at the bottom-left only
+ * when the view has a parent, the breadcrumb in the header slot, the primary
+ * action in the center band, and all 36 slots always populated. This locks the
+ * shared "one navigation language" contract across every view.
+ */
+class NavigationConsistencyTest {
+
+    private static final int ACCENT = 0xFF55FFFF;
+
+    private final Messages messages = Messages.defaults();
+
+    @Test
+    void everyChildViewHasBackAtSlot27AndHeaderBreadcrumbAtSlot30() {
+        for (MenuPage page : allContentPages()) {
+            String viewId = page.id();
+            if (page.hasBack()) {
+                MenuAction back = page.actionAt(Slots.BACK);
+                assertNotNull(back, viewId + " has a parent but no Back action");
+                assertTrue(back instanceof MenuAction.Back || back instanceof MenuAction.Cancel
+                                || back instanceof MenuAction.ClearSearch,
+                        viewId + " back action is a navigation action, was " + back.getClass().getSimpleName());
+            } else {
+                assertNull(page.actionAt(Slots.BACK),
+                        viewId + " is a root view and must not offer a Back action");
+            }
+            MenuSlot header = page.slots().get(Slots.HEADER);
+            assertNotNull(header.item(), viewId + " header slot must be populated");
+            assertEquals(page.breadcrumb(), header.item().name(),
+                    viewId + " header breadcrumb matches the page breadcrumb");
+            assertNull(header.action(), viewId + " header is display-only");
+            assertEquals(page.hasBack(), page.parentId() != null,
+                    viewId + " hasBack mirrors parentId");
+        }
+    }
+
+    @Test
+    void everyPageFillsAll36SlotsWithItems() {
+        for (MenuPage page : allContentPages()) {
+            List<MenuSlot> slots = page.slots();
+            assertEquals(Slots.SIZE, slots.size(), page.id() + " must have one entry per slot");
+            for (int i = 0; i < Slots.SIZE; i++) {
+                assertNotNull(slots.get(i).item(), page.id() + " slot " + i + " must have an item");
+            }
+        }
+    }
+
+    @Test
+    void primaryActionIsPresentOnEveryContentPage() {
+        for (MenuPage page : allContentPages()) {
+            assertNotNull(page.actionAt(Slots.PRIMARY),
+                    page.id() + " content page must offer a primary action");
+        }
+    }
+
+    @Test
+    void pagedViewsCarryTheSharedPagingBand() {
+        List<String> names = new java.util.ArrayList<>();
+        for (int i = 0; i < 25; i++) {
+            names.add("song-" + i);
+        }
+        SongsView songs = new SongsView();
+        MenuPage page = songs.render(messages, new ViewRequest("songs", 1, null, 0L, ACCENT, 24,
+                Set.of(), SongsData.of(names, Map.of(), null), PlaylistData.empty(), null));
+
+        assertEquals(2, page.pages(), "25 songs with page size 24 spans two pages");
+        assertInstanceOf(MenuAction.PreviousPage.class, page.actionAt(Slots.PREV),
+                "prev slot carries the shared PreviousPage action");
+        assertInstanceOf(MenuAction.NextPage.class, page.actionAt(Slots.NEXT),
+                "next slot carries the shared NextPage action");
+        assertNotNull(page.slots().get(Slots.PAGE_INDICATOR).item(),
+                "page indicator is populated");
+    }
+
+    @Test
+    void loadingEmptyAndErrorStatesKeepTheNavigationBand() {
+        List<MenuPage> pages = new java.util.ArrayList<>();
+        Set<String> perms = Set.of();
+
+        pages.add(new SongsView().render(messages, request("songs", perms, SongsData.provisioning())));
+        pages.add(new SongsView().render(messages, request("songs", perms, SongsData.empty())));
+        pages.add(new SongsView().render(messages, request("songs", perms, SongsData.error("boom"))));
+
+        pages.add(new PlaylistBrowserView().render(messages, request("playlists", perms,
+                PlaylistData.browserLoading())));
+        pages.add(new PlaylistBrowserView().render(messages, request("playlists", perms,
+                PlaylistData.browser(List.of(), null))));
+        pages.add(new PlaylistBrowserView().render(messages, request("playlists", perms,
+                PlaylistData.browserError("boom"))));
+
+        pages.add(new PlaylistView().render(messages, request("playlist", perms,
+                PlaylistData.playlistLoading("Roadtrip"))));
+        pages.add(new PlaylistView().render(messages, request("playlist", perms,
+                PlaylistData.playlist("Roadtrip", List.of(), PlaylistRepeat.NONE, false,
+                        Map.of(), null, false, -1))));
+        pages.add(new PlaylistView().render(messages, request("playlist", perms,
+                PlaylistData.playlistError("Roadtrip", "boom"))));
+
+        pages.add(new PlaylistEditorView().render(messages, request("playlist-editor", perms,
+                SongsData.provisioning(), PlaylistData.editor("Roadtrip", false, List.of()))));
+        pages.add(new PlaylistEditorView().render(messages, request("playlist-editor", perms,
+                SongsData.empty(), PlaylistData.editor("Roadtrip", false, List.of()))));
+        pages.add(new PlaylistEditorView().render(messages, request("playlist-editor", perms,
+                SongsData.error("boom"), PlaylistData.editor("Roadtrip", false, List.of()))));
+
+        pages.add(new StatsView().render(messages, request("stats", perms, StatsData.loadingState())));
+        pages.add(new StatsView().render(messages, request("stats", perms, StatsData.error("boom"))));
+
+        pages.add(new SettingsView().render(messages, request("settings", perms, SettingsData.loadingState())));
+        pages.add(new SettingsView().render(messages, request("settings", perms, SettingsData.error("boom"))));
+
+        for (MenuPage page : pages) {
+            String viewId = page.id();
+            assertNotNull(page.actionAt(Slots.BACK), viewId + " non-content state keeps a back action");
+            assertTrue(page.actionAt(Slots.BACK) instanceof MenuAction.Back
+                            || page.actionAt(Slots.BACK) instanceof MenuAction.Cancel,
+                    viewId + " non-content back is a navigation action");
+            assertNotNull(page.slots().get(Slots.HEADER).item(), viewId + " non-content state keeps the header");
+            assertNotNull(page.slots().get(0).item(), viewId + " non-content state explains itself in slot 0");
+        }
+    }
+
+    /** Renders every view in its CONTENT state and returns the pages. */
+    private List<MenuPage> allContentPages() {
+        List<String> names = List.of("song-a", "song-b", "song-c");
+        Set<String> perms = Set.of("tofemusic.play", "tofemusic.playlist");
+
+        List<MenuPage> pages = new java.util.ArrayList<>();
+        pages.add(new MainMenuView().render(messages, request("main", perms)));
+        pages.add(new SongsView().render(messages, request("songs", perms,
+                SongsData.of(names, Map.of(), "song-b"))));
+        pages.add(new SettingsView().render(messages, request("settings", perms,
+                SettingsData.of(PlayerSettings.defaults()))));
+        pages.add(new PlaylistBrowserView().render(messages, request("playlists", perms,
+                PlaylistData.browser(List.of(new PlaylistInfo("Roadtrip", 3, PlaylistRepeat.ALL, true)), null))));
+        pages.add(new PlaylistView().render(messages, request("playlist", perms,
+                PlaylistData.playlist("Roadtrip", names, PlaylistRepeat.ALL, true, Map.of(), "song-b", true, 1))));
+        pages.add(new PlaylistEditorView().render(messages, request("playlist-editor", perms,
+                SongsData.of(names, Map.of(), null),
+                PlaylistData.editor("Roadtrip", false, List.of("song-a"), names))));
+        pages.add(new CreatePlaylistView().render(messages, request("create-playlist", perms)));
+        pages.add(new ConfirmView().render(messages, request("confirm", perms,
+                new ConfirmData("Delete playlist?", "Confirm", "Cancel", List.of("line")))));
+        pages.add(new StatsView().render(messages, request("stats", perms,
+                StatsData.of(com.tofemusic.stats.PlayerStats.empty(), null, null, PlaybackState.STOPPED,
+                        0, 0, 0, 0))));
+        return pages;
+    }
+
+    private static ViewRequest request(String viewId, Set<String> perms) {
+        return new ViewRequest(viewId, 1, null, 0L, ACCENT, 24, perms);
+    }
+
+    private static ViewRequest request(String viewId, Set<String> perms, SongsData songs) {
+        return new ViewRequest(viewId, 1, null, 0L, ACCENT, 24, perms, songs);
+    }
+
+    private static ViewRequest request(String viewId, Set<String> perms, SettingsData settings) {
+        return new ViewRequest(viewId, 1, null, 0L, ACCENT, 24, perms,
+                SongsData.empty(), PlaylistData.empty(), null, StatsData.empty(), settings);
+    }
+
+    private static ViewRequest request(String viewId, Set<String> perms, PlaylistData playlist) {
+        return new ViewRequest(viewId, 1, null, 0L, ACCENT, 24, perms,
+                SongsData.empty(), playlist, null);
+    }
+
+    private static ViewRequest request(String viewId, Set<String> perms, SongsData songs,
+                                       PlaylistData playlist) {
+        return new ViewRequest(viewId, 1, null, 0L, ACCENT, 24, perms, songs, playlist, null);
+    }
+
+    private static ViewRequest request(String viewId, Set<String> perms, ConfirmData confirm) {
+        return new ViewRequest(viewId, 1, null, 0L, ACCENT, 24, perms,
+                SongsData.empty(), PlaylistData.empty(), confirm);
+    }
+
+    private static ViewRequest request(String viewId, Set<String> perms, StatsData stats) {
+        return new ViewRequest(viewId, 1, null, 0L, ACCENT, 24, perms,
+                SongsData.empty(), PlaylistData.empty(), null, stats, SettingsData.empty());
+    }
+}

@@ -1,0 +1,179 @@
+package com.tofemusic.gui;
+
+import com.tofemusic.gui.menu.MenuAction;
+import com.tofemusic.api.MusicAPI;
+import com.tofemusic.api.PlaybackListener;
+import com.tofemusic.api.PlaylistAPI;
+import com.tofemusic.api.PlaylistListener;
+import com.tofemusic.favorites.FavoritesAPI;
+import com.tofemusic.gui.input.AnvilPrompt;
+import com.tofemusic.gui.render.IconFactory;
+import com.tofemusic.gui.render.InventoryRenderer;
+import com.tofemusic.gui.render.ItemActionMap;
+import com.tofemusic.gui.view.ConfirmView;
+import com.tofemusic.gui.view.CreatePlaylistView;
+import com.tofemusic.gui.view.MainMenuView;
+import com.tofemusic.gui.view.MenuView;
+import com.tofemusic.gui.view.PlaylistBrowserView;
+import com.tofemusic.gui.view.PlaylistEditorView;
+import com.tofemusic.gui.view.PlaylistView;
+import com.tofemusic.gui.view.SettingsView;
+import com.tofemusic.gui.view.SongsView;
+import com.tofemusic.gui.view.StatsView;
+import com.tofemusic.messages.Messages;
+import com.tofemusic.platform.PlatformScheduler;
+import com.tofemusic.settings.SettingsAPI;
+import com.tofemusic.stats.StatsAPI;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+public final class GuiManager implements PlaybackListener, PlaylistListener, GuiLauncher {
+
+    private final PlatformScheduler platform;
+    private final Messages messages;
+    private final GuiSettings settings;
+    private final Logger logger;
+    private final GuiController controller;
+    private final AnvilPrompt anvilPrompt;
+    private final MusicAPI musicAPI;
+    private final PlaylistAPI playlistAPI;
+    private final Map<UUID, PlayerGui> guis = new ConcurrentHashMap<>();
+    private long lastStatsTick;
+
+    public GuiManager(MusicAPI musicAPI, PlaylistAPI playlistAPI, PlatformScheduler platform,
+                      Messages messages, GuiSettings settings, Logger logger, AnvilPrompt anvilPrompt,
+                      FavoritesAPI favoritesAPI, StatsAPI statsAPI, SettingsAPI settingsAPI) {
+        this.platform = platform;
+        this.messages = messages;
+        this.settings = settings;
+        this.logger = logger;
+        this.anvilPrompt = anvilPrompt;
+        this.musicAPI = musicAPI;
+        this.playlistAPI = playlistAPI;
+
+        Map<String, MenuView> views = new LinkedHashMap<>();
+        views.put("main", new MainMenuView());
+        views.put("songs", new SongsView());
+        views.put("settings", new SettingsView());
+        views.put("playlists", new PlaylistBrowserView());
+        views.put("playlist", new PlaylistView());
+        views.put("create-playlist", new CreatePlaylistView());
+        views.put("playlist-editor", new PlaylistEditorView());
+        views.put("confirm", new ConfirmView());
+        views.put("stats", new StatsView());
+
+        IconFactory iconFactory = new IconFactory();
+        InventoryRenderer renderer = new InventoryRenderer(iconFactory);
+        ItemActionMap itemActions = new ItemActionMap();
+        this.controller = new GuiController(views, renderer, itemActions, messages, settings, musicAPI,
+                playlistAPI, platform, anvilPrompt, favoritesAPI, statsAPI, settingsAPI);
+
+        musicAPI.addListener(this);
+        playlistAPI.addListener(this);
+    }
+
+    @Override
+    public boolean open(Player player) {
+        if (!settings.enabled()) {
+            return false;
+        }
+        platform.runOnEntity(player, () -> doOpen(player));
+        return true;
+    }
+
+    private void doOpen(Player player) {
+        try {
+            anvilPrompt.close(player.getUniqueId());
+            PlayerGui gui = new PlayerGui(player);
+            guis.put(player.getUniqueId(), gui);
+            controller.open(player, gui, "main");
+        } catch (Exception e) {
+            logger.log(Level.SEVERE, "TofeMusic: failed to open GUI for " + player.getName(), e);
+        }
+    }
+
+    public void close(Player player) {
+        UUID id = player.getUniqueId();
+        anvilPrompt.close(id);
+        PlayerGui gui = guis.remove(id);
+        if (gui != null) {
+            controller.close(player, gui);
+        }
+    }
+
+    /** True while the player has an anvil search prompt open. */
+    public boolean isPromptOpen(UUID playerId) {
+        return anvilPrompt.isOpen(playerId);
+    }
+
+    public PlayerGui gui(UUID playerId) {
+        return guis.get(playerId);
+    }
+
+    public void dispatch(Player player, PlayerGui gui, int slot, boolean rightClick) {
+        if (gui.currentPage() == null) {
+            return;
+        }
+        MenuAction action = gui.currentPage().actionAt(slot);
+        if (action instanceof MenuAction.Close) {
+            player.closeInventory();
+            return;
+        }
+        if (rightClick && action instanceof MenuAction.PlaySong(var songName)) {
+            action = new MenuAction.ToggleFavorite(songName);
+        } else if (rightClick && action instanceof MenuAction.OpenPlaylist(var playlistName)) {
+            action = new MenuAction.PlayPlaylist(playlistName);
+        } else if (rightClick && action instanceof MenuAction.NextSetting(var key)) {
+            action = new MenuAction.PreviousSetting(key);
+        }
+        if (action != null) {
+            controller.handle(player, gui, action);
+        }
+    }
+
+    public void shutdown() {
+        musicAPI.removeListener(this);
+        playlistAPI.removeListener(this);
+        guis.clear();
+    }
+
+    /**
+     * Advances live statistics rows (progress bar, countdown) for every player
+     * whose Statistics menu is open. Called by the single global {@code GuiTicker}
+     * from the main/global thread and throttled to ~1 Hz; each affected player is
+     * refreshed on its own entity thread via {@code runOnEntity}. No per-player
+     * tasks are ever created.
+     */
+    public void tickLiveStats() {
+        long now = System.currentTimeMillis();
+        if (now - lastStatsTick < 1000) {
+            return;
+        }
+        lastStatsTick = now;
+        if (guis.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<UUID, PlayerGui> entry : guis.entrySet()) {
+            PlayerGui gui = entry.getValue();
+            if (gui == null || !"stats".equals(gui.view())) {
+                continue;
+            }
+            Player player = Bukkit.getPlayer(entry.getKey());
+            if (player == null || !player.isOnline()) {
+                continue;
+            }
+            platform.runOnEntity(player, () -> {
+                if ("stats".equals(gui.view())) {
+                    controller.refreshStatsLive(player, gui);
+                }
+            });
+        }
+    }
+}
