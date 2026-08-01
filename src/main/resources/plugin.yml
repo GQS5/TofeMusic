@@ -7,12 +7,52 @@ description: Format-agnostic music engine for Paper and Folia.
 author: Tofe
 
 commands:
+  music:
+    description: TofeMusic player commands.
+    usage: /<command> <play|stop|pause|resume|list|info|reload|help>
+    permission: tofemusic.use
   musicdev:
     description: TofeMusic development and testing commands.
     usage: /<command> <play|stop|pause|resume|info|reload> [song]
     permission: tofemusic.dev
 
 permissions:
+  tofemusic.use:
+    description: Access to the base /music command and help.
+    default: true
+  tofemusic.play:
+    description: Play a song.
+    default: true
+  tofemusic.stop:
+    description: Stop playback.
+    default: true
+  tofemusic.pause:
+    description: Pause playback.
+    default: true
+  tofemusic.resume:
+    description: Resume playback.
+    default: true
+  tofemusic.list:
+    description: List available songs.
+    default: true
+  tofemusic.info:
+    description: View song information.
+    default: true
+  tofemusic.reload:
+    description: Reload the song library from disk.
+    default: op
+  tofemusic.admin:
+    description: Grants access to every TofeMusic command.
+    default: op
+    children:
+      tofemusic.use: true
+      tofemusic.play: true
+      tofemusic.stop: true
+      tofemusic.pause: true
+      tofemusic.resume: true
+      tofemusic.list: true
+      tofemusic.info: true
+      tofemusic.reload: true
   tofemusic.dev:
     description: Access to TofeMusic development commands.
     default: op

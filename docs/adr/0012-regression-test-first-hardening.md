@@ -45,7 +45,7 @@ truncation and version rejection, tempo integration, and instrument-table drift.
   in CI.
 - Refactors are safe because the behavioral contract is pinned.
 - Cost: test-authoring discipline and a modest maintenance surface (currently
-  29 tests, 0 failures, 2 runtime-gated skips).
+  74 tests, 0 failures, 2 runtime-gated skips).
 
 ## Rationale
 A commercial plugin's value rests on reliability, and the architecture's

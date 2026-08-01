@@ -1,0 +1,104 @@
+# TofeMusic messages
+#
+# All user-visible text lives here so it can be localized without touching code.
+# Placeholders use {name} syntax; the following are substituted automatically:
+#
+#   {prefix}      - the global prefix string below (already colored)
+#   {song}        - a song name
+#   {count}       - a number (songs, pages, loops, ...)
+#   {page}        - current page
+#   {pages}       - total pages
+#   {next}        - next page number
+#   {value}       - the field value for /music info lines
+#   {max}         - maximum loop count
+#   {version}     - plugin version
+#   {permission}  - a permission node
+#   {reason}      - an error reason
+#   {sub}         - an unknown subcommand name
+#
+# Colors use the '&' character (e.g. &a green, &c red, &f white, &e yellow).
+
+prefix: "&8[&bTofeMusic&8]&r "
+
+errors:
+  no-permission: "&cYou do not have permission to use this command. &7({permission})"
+  player-only: "&cThis command can only be used by players."
+  unknown-subcommand: "&cUnknown subcommand &f{sub}&c. Type &f/music help&c."
+  invalid-page: "&cInvalid page number &f{value}&c."
+  internal: "&cAn internal error occurred. Check the server console."
+
+play:
+  started: "&aNow playing &f{song}&a."
+  already-playing: "&cYou are already listening to music. Use &f/music stop&c first."
+  not-found: "&cUnknown song &f{song}&c. Use &f/music list&c to see available songs."
+  parse-failed: "&cCould not load &f{song}&c: &f{reason}"
+  usage: "&cUsage: &f/music play <song>"
+
+stop:
+  stopped: "&aPlayback stopped."
+  nothing-playing: "&cNothing is playing."
+  usage: "&cUsage: &f/music stop"
+
+pause:
+  paused: "&aPlayback paused. Use &f/music resume&a to continue."
+  already-paused: "&cPlayback is already paused."
+  nothing-playing: "&cNothing is playing."
+  usage: "&cUsage: &f/music pause"
+
+resume:
+  resumed: "&aPlayback resumed."
+  already-playing: "&cPlayback is not paused. Use &f/music pause&c first."
+  nothing-playing: "&cNothing is playing."
+  usage: "&cUsage: &f/music resume"
+
+list:
+  header: "&6Available songs &7({count})&6:"
+  entry: "&7- &f{song}"
+  empty: "&cNo songs available. Drop .nbs files into the &fsongs&f folder."
+  page: "&7Page &f{page}&7/&f{pages}&7. Use &f/music list {next}&7 for more."
+  usage: "&cUsage: &f/music list [page]"
+
+info:
+  header: "&6Song &f{song}&6:"
+  title: "&7Title: &f{value}"
+  author: "&7Author: &f{value}"
+  unknown-author: "Unknown"
+  length: "&7Length: &f{value}"
+  length.minutes: "{m}m {s}s"
+  length.seconds: "{s}s"
+  tempo: "&7Tempo: &f{value}"
+  notes: "&7Notes: &f{value}"
+  loop: "&7Loop: &f{value}"
+  loop.off: "Off"
+  loop.infinite: "Infinite"
+  loop.count: "On (max {max} times)"
+  format: "&7Format: &f{value}"
+  cache: "&7Cache: &f{value}"
+  cache.cached: "cached"
+  cache.not-cached: "not cached"
+  not-found: "&cUnknown song &f{song}&c. Use &f/music list&c to see available songs."
+  parse-failed: "&cCould not load &f{song}&c: &f{reason}"
+  usage: "&cUsage: &f/music info <song>"
+
+reload:
+  reloaded: "&aSongs reloaded. &f{count}&a song(s) available."
+  usage: "&cUsage: &f/music reload"
+
+help:
+  header: "&6&lTofeMusic &f&lv{version}&r&6:"
+  subheader: "&7Available commands:"
+  line: "&f{syntax}&7 - {description} &8({permission})"
+  footer: "&7Drop &f.nbs&7 files into the &fsongs&7 folder, then use &f/music list&7."
+  no-such-command: "&cUnknown command &f{command}&c. Type &f/music help&c."
+  detail.description: "&6{description}"
+  detail.syntax: "&7Example: &f{value}"
+  detail.permission: "&7Permission: &f{value}"
+  desc:
+    play: "Play a song"
+    stop: "Stop the current song"
+    pause: "Pause the current song"
+    resume: "Resume the current song"
+    list: "List available songs"
+    info: "Show details for a song"
+    reload: "Reload the song library from disk"
+    help: "Show command help"

@@ -37,11 +37,12 @@ Two hard rules:
 | Tier | What it covers | Where | Runtime |
 | --- | --- | --- | --- |
 | Unit | Engine, library, cache, parser, model, mapper logic | `src/test/java` | JUnit 5, no server |
+| Unit (commands) | Command parser, tab completion, formatters, messages | `src/test/java/com/tofemusic/{command,messages}` | JUnit 5, no server |
 | Integration | Composition of engine + dispatcher + fake platform | `PlaybackEngineTest.listenersFireOnPlaybackOwnerThread` | JUnit 5, no server |
 | Smoke | Real plugin on a live server | `/tmp/folia-test/run_smoke.sh` (out-of-repo harness) | Real Folia JVM |
 | Runtime-gated | Assertions needing `org.bukkit.Sound` | `SoundMapperTest` (skipped via `assumeTrue`) | Needs server runtime |
 
-Current suite: **29 tests, 0 failures, 2 skipped** (the two Sound-enum
+Current suite: **74 tests, 0 failures, 2 skipped** (the two Sound-enum
 assertions, skipped only where no server runtime is present).
 
 ---
@@ -54,6 +55,10 @@ src/test/java/com/tofemusic/
   parser/nbs/   NbsSongParserTest
   engine/       PlaybackEngineTest, SongLibraryTest, SongCacheTest
   engine/sound/ SoundMapperTest
+  command/      MusicCommandParserTest, MusicTabCompleterTest,
+                MusicHelpFormatterTest, SongListFormatterTest,
+                SongInfoFormatterTest
+  messages/     MessagesTest
   test/         TestSongs (shared fakes + NBS writer)
 ```
 
@@ -128,6 +133,32 @@ with `assumeTrue(hasBukkitSounds())`:
 - Vanilla ids 0..15 map to real, distinct sounds; custom ids fall back to harp.
 - The sound table's keyset matches the display-name table (drift guard between
   `SoundMapper.INSTRUMENTS` and `Instruments.VANILLA_NAMES`).
+
+### 4.7 Unit tests — commands and messages (45 tests)
+
+The v0.3.0 command layer is pure where it can be, so the entire command logic
+surface is tested headless — no Bukkit mocks, no server:
+
+- **`MusicCommandParserTest`** — subcommand dispatch (case-insensitive), song
+  argument capture, page-argument validation (`list 0`, `list abc` → friendly
+  error), empty input → help, unknown subcommand → error, permission wiring via
+  `MusicSubcommand.permission()`.
+- **`MusicTabCompleterTest`** — empty/`/music` completes all permitted
+  subcommands, a typed prefix filters them, songs complete for `play`/`info`,
+  and permission-denied subcommands are excluded from completion.
+- **`MusicHelpFormatterTest`** — full help includes every subcommand's syntax
+  and description; per-command help matches the requested topic; unknown topics
+  degrade to the error message.
+- **`SongListFormatterTest`** — pagination with page clamping, header/footer,
+  correct entries per page, empty-song-list message, and color-code stripping in
+  assertions.
+- **`SongInfoFormatterTest`** — title/author/length/tempo/notes/loop/format/
+  cache lines, loop and no-loop variants, empty-title fallback, and duration
+  formatting for whole and fractional seconds.
+- **`MessagesTest`** — defaults load, `{placeholder}` substitution, missing-key
+  fallback to the code-side default, unknown placeholders pass through, custom
+  `messages.yml` overlays the defaults, `&` color translation, and prefix
+  prepending.
 
 ---
 
@@ -276,7 +307,9 @@ server with the built jar and exercises:
 2. `/musicdev play` on a large song (40k+ notes) — async parse completes while
    the tick loop keeps running.
 3. `/musicdev info` / `reload` / unknown-song behavior.
-4. Clean shutdown (`stop` stops sessions; disable drains the dispatcher).
+4. `/music play`/`list`/`info` end-to-end (tab completion, permissions, message
+   delivery on the entity thread).
+5. Clean shutdown (`stop` stops sessions; disable drains the dispatcher).
 
 This is the **final gate** before releasing a change that touches lifecycle,
 scheduling, or platform code. It is manual today; automating it into CI

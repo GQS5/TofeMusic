@@ -2,6 +2,7 @@ package com.tofemusic;
 
 import com.tofemusic.api.MusicAPI;
 import com.tofemusic.api.TofeMusicApi;
+import com.tofemusic.command.MusicCommand;
 import com.tofemusic.command.MusicDevCommand;
 import com.tofemusic.config.TofeMusicConfig;
 import com.tofemusic.engine.PlaybackDispatcher;
@@ -11,12 +12,15 @@ import com.tofemusic.engine.SongLibrary;
 import com.tofemusic.engine.sound.BukkitNotePlayer;
 import com.tofemusic.engine.sound.NotePlayer;
 import com.tofemusic.listener.PlayerQuitListener;
+import com.tofemusic.messages.Messages;
 import com.tofemusic.parser.nbs.NbsSongParser;
 import com.tofemusic.platform.PlatformScheduler;
 import com.tofemusic.platform.Platforms;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -66,8 +70,25 @@ public final class TofeMusicPlugin extends JavaPlugin {
             pluginCommand.setTabCompleter(command);
         }
 
+        Messages messages = loadMessages();
+        MusicCommand musicCommand = new MusicCommand(musicAPI, platform, messages,
+                getPluginMeta().getVersion(), config.getListPageSize(), getLogger());
+        PluginCommand musicPluginCommand = getCommand("music");
+        if (musicPluginCommand != null) {
+            musicPluginCommand.setExecutor(musicCommand);
+            musicPluginCommand.setTabCompleter(musicCommand);
+        }
+
         getLogger().info("TofeMusic " + getPluginMeta().getVersion() + " enabled on "
                 + (Platforms.isFolia() ? "Folia" : "Paper") + ". Songs: " + songsDirectory);
+    }
+
+    private Messages loadMessages() {
+        File messagesFile = new File(getDataFolder(), "messages.yml");
+        if (!messagesFile.isFile()) {
+            saveResource("messages.yml", false);
+        }
+        return Messages.load(YamlConfiguration.loadConfiguration(messagesFile));
     }
 
     @Override

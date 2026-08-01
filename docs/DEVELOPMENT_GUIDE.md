@@ -46,7 +46,8 @@ Order matters:
    `PlaybackDispatcher(engine, platform, periodTicks)` → `dispatcher.start()`
    (starts the single repeating task).
 6. **API** — `TofeMusicApi(dispatcher, songLibrary)`.
-7. **Listeners/commands** — register `PlayerQuitListener`; wire `/musicdev`.
+7. **Listeners/commands** — register `PlayerQuitListener`; wire `/musicdev`
+   (dev) and `/music` (user command surface, via `MusicCommand`).
 
 On `onDisable`: `musicAPI.shutdown()` → dispatcher cancels the task, drains
 `stopAll()` on the owner thread, then shuts the executor down; the library's
@@ -172,12 +173,15 @@ src/main/java/com/tofemusic/
   api/                        Public contract: MusicAPI, TofeMusicApi,
                               SongLoadResult, PlaybackStartResult, CacheStats,
                               PlaybackListener
-  command/                    /musicdev executor + tab completer
+  command/                    /music (user commands: MusicCommand, parser,
+                              formatters, tab completer, Permissions) and
+                              /musicdev executor + tab completer
   config/                     TofeMusicConfig (typed config view)
   engine/                     PlaybackDispatcher, PlaybackEngine, SessionState,
                               PlaybackScheduler, SongLibrary, SongCache, Metrics
   engine/sound/               NotePlayer, BukkitNotePlayer, SoundMapper
   listener/                   PlayerQuitListener
+  messages/                   Messages (messages.yml loading + formatting)
   model/                      Song, SongMetadata, TempoMap, Note, Layer,
                               Instrument, Instruments, PlaybackSession,
                               PlaybackState, LoopPolicy
@@ -185,8 +189,9 @@ src/main/java/com/tofemusic/
   parser/nbs/                 NbsSongParser, NbsBinaryReader, LimitedInputStream
   platform/                   PlatformScheduler, Paper/Folia impls, Platforms
 src/main/resources/
-  plugin.yml                  folia-supported: true, /musicdev registration
-  config.yml                  cache.*, scheduler.*, parser.* defaults
+  plugin.yml                  folia-supported: true, /music and /musicdev registration
+  config.yml                  cache.*, scheduler.*, parser.*, commands.* defaults
+  messages.yml                all user-facing text (prefix, errors, help, ...)
 src/test/java/com/tofemusic/  tests mirroring the main packages
 build.gradle                  Java 21 toolchain, folia-api + JUnit 5
 ```

@@ -236,10 +236,17 @@ derivations.
 - `PlaybackListener` — observer callbacks (`onStart`, `onPause`, `onResume`,
   `onStop`, `onFinish`, `onLoop`), fired on the owner thread.
 
-### `com.tofemusic.command` / `com.tofemusic.listener` — Bukkit entry points
+### `com.tofemusic.command` / `com.tofemusic.listener` / `com.tofemusic.messages` — Bukkit entry points
 
+- `MusicCommand` — the `/music` user command surface: executor + tab completer,
+  the only Bukkit-glue class. Parsing (`MusicCommandParser`), completion
+  (`MusicTabCompleter`), and rendering (`MusicHelpFormatter`,
+  `SongListFormatter`, `SongInfoFormatter`) are pure and unit-tested. Delegates
+  playback to `MusicAPI`; never touches the engine. See ADR-0013.
 - `MusicDevCommand` — `/musicdev` executor + tab completer. Async, uses sealed
   results, delivers messages on the entity thread.
+- `Messages` — loads `messages.yml`, applies `{placeholder}` substitution and
+  `&` color codes, with code-side fallbacks.
 - `PlayerQuitListener` — stops a player's session on disconnect.
 
 ### `com.tofemusic.platform` — Server abstraction
@@ -252,7 +259,7 @@ derivations.
 ### `com.tofemusic.config` — Configuration
 
 - `TofeMusicConfig` — typed view over `config.yml` (`cache.*`, `scheduler.*`,
-  `parser.*`), producing a `ParserLimits` instance.
+  `parser.*`, `commands.*`), producing a `ParserLimits` instance.
 
 ### `com.tofemusic.TofeMusicPlugin` — Composition root
 
@@ -266,7 +273,7 @@ listeners → command. Owns lifecycle (`onEnable`/`onDisable`).
 ```mermaid
 flowchart LR
     subgraph RegionThreads["Server region / main threads (Paper main or Folia entity/region)"]
-        CMD["/musicdev commands"]
+        CMD["/music and /musicdev commands"]
         EVT["PlayerQuitEvent"]
         PLY["sound emission (runOnEntity)"]
         REP["one repeating task → submitTick()"]

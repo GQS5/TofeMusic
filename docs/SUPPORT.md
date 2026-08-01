@@ -1,6 +1,6 @@
 # Support
 
-TofeMusic is pre-1.0 (v0.2.0) and primarily developer/early-tester facing.
+TofeMusic is pre-1.0 (v0.3.0) and primarily developer/early-tester facing.
 Please use the right channel for each kind of request.
 
 ## Where to ask

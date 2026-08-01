@@ -13,3 +13,7 @@ parser:
   max-notes: 500000
   max-layers: 512
   max-ticks: 1000000
+
+commands:
+  # Number of songs shown per page in /music list.
+  list-page-size: 10

@@ -3,21 +3,20 @@
 A format-agnostic, thread-safe music engine for Minecraft servers built on
 **Paper** and **Folia**.
 
-> **Status: pre-1.0 (v0.2.0).** This README is written for developers and early
-> testers. The public, end-user facing README (install guide, user commands,
-> screenshots, support flow) will arrive with **v1.0.0**.
+> **Status: v0.3.0.** Install the plugin, drop `.nbs` files into the `songs`
+> folder, and use `/music` — no configuration or source code needed.
 
 ## Current version
 
 | Field | Value |
 | --- | --- |
-| Version | **v0.2.0** |
-| Development status | Early development / pre-1.0 |
+| Version | **v0.3.0** |
+| Development status | First user-facing release |
 | Minecraft | 1.21.x (`api-version: '1.21'`) |
 | Java | **21** (JDK 21 toolchain) |
 | Platforms | **Paper and Folia** (`folia-supported: true`) |
 | Build | Gradle 8.8 (wrapper included) |
-| Tests | 29 tests, 0 failures (2 runtime-gated skips) |
+| Tests | 74 tests, 0 failures (2 runtime-gated skips) |
 
 ## What it does today
 
@@ -29,10 +28,33 @@ A format-agnostic, thread-safe music engine for Minecraft servers built on
 - A clean **public API** (`MusicAPI`) with typed, sealed results and immutable
   session snapshots — the surface future integrations will build on.
 - Paper/Folia support selected at runtime through a scheduling abstraction.
+- A complete **player command surface** (`/music`) with permissions, tab
+  completion, and fully localizable messages (`messages.yml`).
 
-This is an early milestone: there are no user-facing commands yet beyond the
-internal `/musicdev` dev command. Playlists, a GUI, and integrations are
-planned for later phases — see [ROADMAP.md](docs/ROADMAP.md).
+## Quick start (server owners)
+
+1. Drop the `TofeMusic-0.3.0.jar` into your `plugins` folder.
+2. Start the server once, then put `.nbs` files into `plugins/TofeMusic/songs/`.
+3. Run `/music reload` (or restart), then `/music list`.
+4. Use `/music play <song>` to play. Everything else is in `/music help`.
+
+## Commands
+
+| Command | What it does | Permission |
+| --- | --- | --- |
+| `/music play <song>` | Play a song | `tofemusic.play` |
+| `/music stop` | Stop the current song | `tofemusic.stop` |
+| `/music pause` | Pause the current song | `tofemusic.pause` |
+| `/music resume` | Resume the paused song | `tofemusic.resume` |
+| `/music list [page]` | List available songs (paginated) | `tofemusic.list` |
+| `/music info <song>` | Show song details | `tofemusic.info` |
+| `/music reload` | Reload songs from disk | `tofemusic.reload` |
+| `/music help [command]` | Show command help | `tofemusic.use` |
+
+All player commands default to `true` for everyone; `tofemusic.reload` defaults
+to operators only. `tofemusic.admin` implies every node. See
+[`docs/COMMANDS.md`](docs/COMMANDS.md) for full permission and message
+documentation.
 
 ## Requirements
 
@@ -82,12 +104,13 @@ straight to [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Documentation
 
+- [COMMANDS.md](docs/COMMANDS.md) — full command, permission, and message reference
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) — why the structure is the way it is
 - [DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) — lifecycles, thread model, folder layout
 - [TESTING.md](docs/TESTING.md) — testing strategy and coverage
 - [CONTRIBUTING.md](docs/CONTRIBUTING.md) — engineering contract and invariants
 - [ROADMAP.md](docs/ROADMAP.md) — planned phases toward v1.0.0
-- [docs/adr/](docs/adr/) — Architecture Decision Records (12 decisions)
+- [docs/adr/](docs/adr/) — Architecture Decision Records (13 decisions)
 
 ## License
 

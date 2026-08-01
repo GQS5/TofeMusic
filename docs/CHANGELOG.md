@@ -9,8 +9,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Planned
 
-- End-user command surface (play/stop/pause/resume from chat).
 - Polished end-user README for v1.0.0.
+
+## [0.3.0] - 2026-08-01
+
+### Added
+
+- **User-facing command surface** — `/music play|stop|pause|resume|list|info|
+  reload|help` built as a thin consumer of `MusicAPI` (see ADR-0013). The engine
+  is untouched.
+- **Permissions** — `tofemusic.use` plus per-subcommand nodes
+  (`tofemusic.play`, `tofemusic.stop`, `tofemusic.pause`, `tofemusic.resume`,
+  `tofemusic.list`, `tofemusic.info`, `tofemusic.reload`) and an all-inclusive
+  `tofemusic.admin`. Player-facing nodes default to `true`; `reload` and `admin`
+  default to operators only. `tofemusic.dev` still gates `/musicdev`.
+- **Localizable messages** — `messages.yml` with `{placeholder}` substitution,
+  code-side fallbacks, and `&` color codes, so all user-facing text is editable
+  without recompiling.
+- **Tab completion** — permission-filtered subcommand completion plus song-name
+  completion for `play`/`info`.
+- **Paginated song list** — `/music list [page]`, page size configurable via
+  `commands.list-page-size` (default 10).
+- **Per-song info** — `/music info <song>` shows title, author, length, tempo,
+  note count, loop metadata, format, and cache status.
+- **Help system** — `/music help` and `/music help <command>` with a footer.
+- **Friendly error handling** — invalid subcommands, unknown songs, parse
+  failures, and permission denials all produce localized messages; runtime
+  failures are caught and logged, never thrown to players.
+- **Command test suite** — 45 new headless JUnit tests for the parser, tab
+  completion, formatters, and message localization (74 total, 0 failures, 2
+  runtime-gated skips).
+- **Documentation** — `docs/COMMANDS.md` (command/permission/message reference)
+  and ADR-0013 (user-facing command surface); README updated for v0.3.0.
 
 ## [0.2.0] - 2026-08-01
 
@@ -65,6 +95,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - NBS parser and song model.
 
 <!-- Update these URLs once the remote repository URL is known. -->
-[Unreleased]: https://example.com/TofeMusic/compare/v0.2.0...HEAD
-[0.2.0]: https://example.com/TofeMusic/compare/v0.1.0...v0.2.0
-[0.1.0]: https://example.com/TofeMusic/releases/tag/v0.1.0
+[Unreleased]: https://github.com/GQS5/TofeMusic/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/GQS5/TofeMusic/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/GQS5/TofeMusic/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/GQS5/TofeMusic/releases/tag/v0.1.0

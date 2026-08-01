@@ -49,13 +49,13 @@ The hardened, tested playback core described by ARCHITECTURE.md.
 
 ---
 
-## Phase 2 — User Commands 🚧
+## Phase 2 — User Commands ✅ *(Completed)*
 
 Turn the `musicdev` dev command into a real player-facing command surface.
 
 ### Goals
-- A stable player command set (e.g. `/music <play|stop|pause|resume|list|now>`)
-  with permissions, tab completion, and localized/helpful output.
+- A stable player command set (`/music play|stop|pause|resume|list|info|reload|
+  help`) with permissions, tab completion, and localized/helpful output.
 - Per-player song search (by name, partial match), correct async delivery on
   the entity thread.
 - Nice-to-have: configurable default loop policy per command call.
@@ -71,10 +71,18 @@ Turn the `musicdev` dev command into a real player-facing command surface.
 
 ### Acceptance criteria
 - Every new command is thin: delegates to `MusicAPI`, delivers via
-  `platform.runOnEntity`, uses sealed result types.
-- Tab completion filters by available songs.
-- Unit tests cover command logic factored into pure helpers.
-- Paper and Folia both compile; smoke test exercises `/music` end-to-end.
+  `platform.runOnEntity`, uses sealed result types. ✅
+- Tab completion filters by available songs. ✅
+- Unit tests cover command logic factored into pure helpers. ✅
+- Paper and Folia both compile; smoke test exercises `/music` end-to-end. ⬜ *(code review + `clean build` green; live smoke pending)*
+
+### Notes
+- The player command surface landed in **v0.3.0** and is fully documented in
+  [COMMANDS.md](COMMANDS.md). See ADR-0013 for the design rationale.
+- Remaining Phase 3+ goal: a configurable default loop policy per `/music play`
+  call is a candidate follow-up (currently a non-goal until playlists land).
+- Phase 2 is code-complete and tested; a live `/music` smoke test on Folia is the
+  remaining verification before the phase is fully closed.
 
 ---
 

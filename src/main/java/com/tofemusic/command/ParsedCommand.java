@@ -1,0 +1,88 @@
+package com.tofemusic.command;
+
+import java.util.Map;
+
+/**
+ * A parsed {@code /music} invocation. A sealed result so every branch is
+ * exhaustive; {@code Error} carries the message key (and optional placeholders)
+ * to render a friendly failure.
+ */
+public sealed interface ParsedCommand permits ParsedCommand.Play, ParsedCommand.Stop, ParsedCommand.Pause,
+        ParsedCommand.Resume, ParsedCommand.List, ParsedCommand.Info, ParsedCommand.Reload, ParsedCommand.Help,
+        ParsedCommand.Error {
+
+    record Play(String song) implements ParsedCommand {
+    }
+
+    record Stop() implements ParsedCommand {
+    }
+
+    record Pause() implements ParsedCommand {
+    }
+
+    record Resume() implements ParsedCommand {
+    }
+
+    record List(int page) implements ParsedCommand {
+    }
+
+    record Info(String song) implements ParsedCommand {
+    }
+
+    record Reload() implements ParsedCommand {
+    }
+
+    record Help(String topic) implements ParsedCommand {
+    }
+
+    record Error(String messageKey, Map<String, String> placeholders) implements ParsedCommand {
+
+        Error(String messageKey) {
+            this(messageKey, Map.of());
+        }
+    }
+
+    static Play play(String song) {
+        return new Play(song);
+    }
+
+    static Stop stop() {
+        return new Stop();
+    }
+
+    static Pause pause() {
+        return new Pause();
+    }
+
+    static Resume resume() {
+        return new Resume();
+    }
+
+    static List list(int page) {
+        return new List(page);
+    }
+
+    static Info info(String song) {
+        return new Info(song);
+    }
+
+    static Reload reload() {
+        return new Reload();
+    }
+
+    static Help help() {
+        return new Help(null);
+    }
+
+    static Help help(String topic) {
+        return new Help(topic);
+    }
+
+    static Error error(String messageKey) {
+        return new Error(messageKey, Map.of());
+    }
+
+    static Error error(String messageKey, Map<String, String> placeholders) {
+        return new Error(messageKey, placeholders);
+    }
+}
