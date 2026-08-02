@@ -1,0 +1,112 @@
+package com.tofemusic.gui.ux;
+
+import com.tofemusic.api.MusicAPI;
+import com.tofemusic.api.PlaybackListener;
+import com.tofemusic.model.PlaybackSession;
+import com.tofemusic.platform.PlatformScheduler;
+
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Persistent action bar shown to every listener for the whole song. It
+ * listens to the playback lifecycle ({@link PlaybackListener}) and owns a
+ * single shared repeating task that refreshes all active sessions once per
+ * second (every 20 ticks) — not every tick — to minimize overhead.
+ *
+ * <p>Threading (Paper and Folia): lifecycle callbacks and the ticker run on
+ * the scheduler while session snapshots and the actual {@code sendActionBar}
+ * go through {@link ActionBarDisplay}, which dispatches to the player's
+ * owning thread, so players are never touched off-thread.
+ *
+ * <p>One updater is shared for every active session; there is never a task
+ * per player. The ticker is started when the first session becomes active and
+ * stopped as soon as the last one ends, so no scheduled task or reference is
+ * ever leaked after playback stops.
+ */
+public final class PersistentActionBar implements PlaybackListener {
+
+    /** Refresh cadence: once per second. */
+    static final long REFRESH_TICKS = 20;
+
+    private final MusicAPI musicApi;
+    private final ActionBarDisplay display;
+    private final GuiTicker ticker;
+    private final Set<UUID> active = ConcurrentHashMap.newKeySet();
+
+    public PersistentActionBar(PlatformScheduler platform, MusicAPI musicApi, ActionBarDisplay display) {
+        this.musicApi = musicApi;
+        this.display = display;
+        this.ticker = new GuiTicker(platform, this::refresh, REFRESH_TICKS);
+    }
+
+    @Override
+    public void onStart(PlaybackSession session) {
+        if (session == null || session.getPlayerId() == null) {
+            return;
+        }
+        active.add(session.getPlayerId());
+        ticker.start();
+    }
+
+    @Override
+    public void onResume(PlaybackSession session) {
+        onStart(session);
+    }
+
+    @Override
+    public void onPause(PlaybackSession session) {
+        logout(session);
+    }
+
+    @Override
+    public void onStop(PlaybackSession session) {
+        logout(session);
+    }
+
+    @Override
+    public void onFinish(PlaybackSession session) {
+        logout(session);
+    }
+
+    private void logout(PlaybackSession session) {
+        if (session == null || session.getPlayerId() == null) {
+            return;
+        }
+        UUID id = session.getPlayerId();
+        active.remove(id);
+        display.clear(id);
+        if (active.isEmpty()) {
+            ticker.stop();
+        }
+    }
+
+    void refresh() {
+        for (UUID playerId : active) {
+            musicApi.getSessionAsync(playerId).whenComplete((session, error) -> {
+                if (error != null || !active.contains(playerId)) {
+                    return;
+                }
+                session.ifPresent(s -> display.show(playerId, ActionBarText.render(s)));
+            });
+        }
+    }
+
+    boolean isActive(UUID playerId) {
+        return active.contains(playerId);
+    }
+
+    int activeSessionCount() {
+        return active.size();
+    }
+
+    /** Stops the ticker and clears every player; safe to call from shutdown. */
+    public void closeAll() {
+        ticker.stop();
+        for (UUID playerId : active) {
+            display.clear(playerId);
+        }
+        active.clear();
+    }
+}

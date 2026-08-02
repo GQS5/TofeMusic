@@ -19,10 +19,13 @@ import com.tofemusic.gui.GuiOverlayStyle;
 import com.tofemusic.gui.GuiSettings;
 import com.tofemusic.gui.input.BukkitAnvilPrompt;
 import com.tofemusic.gui.input.GuiEventListener;
+import com.tofemusic.gui.ux.ActionBarDisplay;
+import com.tofemusic.gui.ux.BukkitActionBarDisplay;
 import com.tofemusic.gui.ux.BukkitOverlayDisplay;
 import com.tofemusic.gui.ux.GradientAnimator;
 import com.tofemusic.gui.ux.GuiTicker;
 import com.tofemusic.gui.ux.NowPlayingOverlay;
+import com.tofemusic.gui.ux.PersistentActionBar;
 import com.tofemusic.listener.PlayerQuitListener;
 import com.tofemusic.messages.Messages;
 import com.tofemusic.parser.nbs.NbsSongParser;
@@ -62,6 +65,7 @@ public final class TofeMusicPlugin extends JavaPlugin {
     private NowPlayingOverlay nowPlayingOverlay;
     private GuiTicker overlayTicker;
     private FadeManager fadeManager;
+    private PersistentActionBar persistentActionBar;
 
     @Override
     public void onEnable() {
@@ -164,6 +168,10 @@ public final class TofeMusicPlugin extends JavaPlugin {
             overlayTicker.start();
         }
 
+        ActionBarDisplay actionBarDisplay = new BukkitActionBarDisplay(platform);
+        persistentActionBar = new PersistentActionBar(platform, musicAPI, actionBarDisplay);
+        musicAPI.addListener(persistentActionBar);
+
         MusicCommand musicCommand = new MusicCommand(musicAPI, playlistCoordinator, platform, messages,
                 getPluginMeta().getVersion(), config.getListPageSize(), getLogger(), guiManager, fadeManager);
         PluginCommand musicPluginCommand = getCommand("music");
@@ -206,6 +214,10 @@ public final class TofeMusicPlugin extends JavaPlugin {
         if (nowPlayingOverlay != null) {
             musicAPI.removeListener(nowPlayingOverlay);
             nowPlayingOverlay.closeAll();
+        }
+        if (persistentActionBar != null) {
+            musicAPI.removeListener(persistentActionBar);
+            persistentActionBar.closeAll();
         }
         if (guiManager != null) {
             guiManager.shutdown();

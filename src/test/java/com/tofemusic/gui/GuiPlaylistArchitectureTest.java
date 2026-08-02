@@ -68,7 +68,7 @@ class GuiPlaylistArchitectureTest {
             }
             for (Path file : files) {
                 String name = file.getFileName().toString();
-                if (name.equals("BukkitOverlayDisplay.java")) {
+                if (name.equals("BukkitOverlayDisplay.java") || name.equals("BukkitActionBarDisplay.java")) {
                     continue;
                 }
                 assertFalse(content(file).contains("import org.bukkit"),

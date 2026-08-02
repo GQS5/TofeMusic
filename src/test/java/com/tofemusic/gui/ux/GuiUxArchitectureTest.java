@@ -65,9 +65,9 @@ class GuiUxArchitectureTest {
         for (Path file : files) {
             String name = file.getFileName().toString();
             String content = Files.readString(file);
-            if (name.equals("BukkitOverlayDisplay.java")) {
+            if (name.equals("BukkitOverlayDisplay.java") || name.equals("BukkitActionBarDisplay.java")) {
                 assertTrue(content.contains("import org.bukkit"),
-                        "BukkitOverlayDisplay is the display adapter and must hold the Bukkit imports");
+                        name + " is the display adapter and must hold the Bukkit imports");
             } else {
                 assertFalse(content.contains("import org.bukkit"), name + " is a pure class but imports Bukkit");
                 assertFalse(content.contains("import com.tofemusic.engine"),
