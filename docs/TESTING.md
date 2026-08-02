@@ -42,7 +42,7 @@ Two hard rules:
 | Smoke | Real plugin on a live server | `/tmp/folia-test/run_smoke.sh` (out-of-repo harness) | Real Folia JVM |
 | Runtime-gated | Assertions needing `org.bukkit.Sound` | `SoundMapperTest` (skipped via `assumeTrue`) | Needs server runtime |
 
-Current suite: **733 tests, 0 failures, 0 errors, 9 skipped** (skipped only
+Current suite: **757 tests, 0 failures, 0 errors, 9 skipped** (skipped only
 where no server runtime is present: the two `org.bukkit.Sound` assertions in
 `SoundMapperTest`, five in `MappedSoundCacheTest`, and two in
 `IconFactoryTest`, all gated via `assumeTrue`).
@@ -63,6 +63,19 @@ src/test/java/com/tofemusic/
                 SongInfoFormatterTest, PlaylistCommandParserTest,
                 PlaylistFormatterTest
   messages/     MessagesTest
+  gui/          GuiPartialRefreshTest, GuiPlaylistArchitectureTest,
+                GuiSettingsArchitectureTest, GuiStatsArchitectureTest,
+                LiveTransportRefreshTest, PlayerGuiCleanupTest,
+                PlaylistGuiFlowTest, RenderTokenSafetyTest,
+                SettingsGuiFlowTest, StatsGuiFlowTest
+    menu/       MenuPageStateTest, MenuPageTest, PagingTest,
+                TransportBarTest, ViewStackNavigationTest, ViewStackTest
+    view/       ConfirmViewTest, CreatePlaylistViewTest, GuiNavigationTest,
+                MainMenuViewTest, NavigationConsistencyTest,
+                PlaylistBrowserViewTest, PlaylistEditorViewTest,
+                PlaylistViewTest, SettingsViewTest, SongsViewTest,
+                StatsViewTest (plus SongsViewTestHelper)
+    render/     IconFactoryTest, MenuPageDiffTest
   test/         TestSongs (shared fakes + NBS writer)
 ```
 
@@ -192,6 +205,28 @@ end-to-end coordinator tests that run the real engine stack headless:
 - **`MusicTabCompleterTest`** — playlist actions, playlist names for the
   relevant actions, `on`/`off` and `none`/`all`/`one` values, song completion
   for `add`, and permission gating of playlist completion.
+
+### 4.9 Unit tests — GUI (Phase 10 / v0.6.0)
+
+GUI tests live under `gui/` (page machinery, state), `gui/menu/` (the
+`MenuPage`/view-stack/paging model), `gui/view/` (per-view rendering and slot
+contracts), and `gui/render/` (diff and icon rendering). Highlights:
+
+- **`MenuPageTest` / `MenuPageStateTest` / `ViewStackTest` /
+  `ViewStackNavigationTest` / `PagingTest`** — the 54-slot `MenuPage` model,
+  state transitions, view-stack push/pop, and pagination clamping.
+- **`TransportBarTest`** — the permanent player bar: fixed slot map, per-state
+  glyphs, and the enforced bar construction rules.
+- **`LiveTransportRefreshTest`** (13 tests, Phase 15.1) — the live-refresh
+  pipeline: per-state diff slot sets (playing/paused/progress tick), no
+  inventory reopen, page/filter/scroll preservation across refreshes, and a
+  sub-100 µs refresh budget that does not scale with library size.
+- **`*GuiFlowTest` / `*ArchitectureTest`** — Playlist/Settings/Stats flows plus
+  the non-blocking-read architecture contract for each GUI.
+- **`PlayerGuiCleanupTest` / `GuiPartialRefreshTest`** — session teardown and
+  diff-driven partial refresh behavior.
+- **`MenuPageDiffTest` / `IconFactoryTest`** — diff computation (all four
+  operations) and symbolic icon rendering (2 runtime-gated, skipped offline).
 
 ---
 

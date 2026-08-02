@@ -20,6 +20,10 @@ the Architecture Decision Records.
 - [GUI_ARCHITECTURE.md](GUI_ARCHITECTURE.md) — the in-game GUI design, its
   presentation-layer contract, and the non-blocking integration rules every
   view follows.
+- [PHASE15_GUI_REDESIGN.md](PHASE15_GUI_REDESIGN.md) — the v0.6.0 6-row layout
+  / permanent transport bar design (Phase 15 & 15.1).
+- [PHASE16_PLAYBACK_EXPERIENCE.md](PHASE16_PLAYBACK_EXPERIENCE.md) — the planned
+  queue + Now Playing design (Phase 16, not yet implemented).
 
 ## ADRs
 

@@ -1,12 +1,22 @@
-# TofeMusic GUI Architecture — v0.5.0, Phase 0 (Design)
+# TofeMusic GUI Architecture — v0.6.0
 
-**Status:** Proposal for design review · **Version:** 0.1.0 of this document ·
-**Applies to:** TofeMusic v0.5.0 (current v0.4.2) · **Platforms:** Paper and Folia
+**Status:** Historical design + live integration contract · **Version:** 0.1.0
+of this document · **Applies to:** TofeMusic v0.6.0-alpha · **Platforms:**
+Paper and Folia
 
-This document is the complete architecture for TofeMusic's in-game GUI. It is
-**design only**: no implementation code exists for it yet, and nothing in this
-document requires changing `PlaybackEngine`, `PlaybackDispatcher`,
-`SessionState`, `SongLibrary`, or the scheduler. The GUI is a *presentation
+> **Reading guide.** This document was written before the GUI was implemented
+> and predates the v0.6.0 UX redesign. The **integration contract** (the two
+> rules at the top — the GUI never owns playback, and the GUI never violates
+> the threading model) is still authoritative and unchanged. The **slot
+> layout** it describes (the old 36-slot nav-band / context-strip arrangement,
+> page size, etc.) is **superseded** by the Phase 15 redesign — see
+> [PHASE15_GUI_REDESIGN.md](PHASE15_GUI_REDESIGN.md) for the current unified
+> 6-row / 54-slot layout with the permanent transport bar.
+
+This document is the complete architecture for TofeMusic's in-game GUI. It was
+originally written as **design only**: nothing in it requires changing
+`PlaybackEngine`, `PlaybackDispatcher`, `SessionState`, `SongLibrary`, or the
+scheduler — and that constraint still holds. The GUI is a *presentation
 layer* — another consumer of the same public APIs the command layer already
 consumes.
 

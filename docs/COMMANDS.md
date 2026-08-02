@@ -312,11 +312,20 @@ play:
 
 ## 4. Config
 
-The only addition in v0.3.0 is pagination size:
+`config.yml` is generated on first run with full defaults and comments. Key
+knobs referenced in this document:
 
 ```yaml
 commands:
-  list-page-size: 10   # songs per page for /music list
+  list-page-size: 10            # songs per page for /music list
+gui:
+  enabled: true                 # master switch for /music gui
+  overlay-style: actionbar      # now-playing toast: actionbar | bossbar | off
+  now-playing-timeout-seconds: 5
+  page-size: 21                 # fixed content-grid size in the GUI (7x3)
+  mini-player: false            # future persistent mini-player (not active yet)
+  accent-color: "55ffff"        # GUI accent (hex RGB, no # prefix)
+  frame-material: "accent"      # border material, or a Bukkit material name
 ```
 
 ---
@@ -343,13 +352,14 @@ commands:
 - **Playlist GUI** — the Playlists card on the Main Menu opens a full in-game
   management flow: a browser (one row per playlist with count and
   repeat/shuffle badges, left-click to open, right-click to play), a
-  single-playlist view (Repeat/Shuffle/Status context strip plus a Play/Stop
-  primary and Edit/Rename/Delete), a create wizard (anvil name prompt → empty
-  editor → confirm), and a playlist editor where left-click builds an ordered
-  selection that is committed atomically through `setSongs` only when you
-  confirm. Delete, clear and overwrite all go through a shared confirmation
-  dialog; cancelling anywhere never calls the API. The five-playlist cap
-  applies to the GUI exactly as it does to the command layer.
+  single-playlist view (Repeat/Shuffle/Status live in the permanent player bar,
+  with Play/Stop as the row-4 primary and Edit/Rename/Delete to the right), a
+  create wizard (anvil name prompt → empty editor → confirm), and a playlist
+  editor where left-click builds an ordered selection that is committed
+  atomically through `setSongs` only when you confirm. Delete, clear and
+  overwrite all go through a shared confirmation dialog; cancelling anywhere
+  never calls the API. The five-playlist cap applies to the GUI exactly as it
+  does to the command layer.
 - **Statistics GUI** — the Statistics card on the Main Menu opens a read-only
   statistics menu: listening time, songs played, most-played song and artist,
   the current playback state, and the playlist count, one statistic per item.
@@ -361,28 +371,31 @@ commands:
   directly.
 - **Settings GUI** — the Settings card on the Main Menu opens the player's
   per-player control center. Rows are grouped into Playback (Volume,
-  Playback speed, Repeat, Shuffle), Overlay (Overlay, Overlay style), Player
-  (Auto resume, Auto play next) and GUI (Page size). Each row shows the
-  current value; **left-click advances to the next value and right-click moves
-  to the previous value** (booleans toggle either way), and every change is
-  applied, persisted automatically, and the menu re-rendered — there is no
-  Apply button. Volume is clamped at 0%–100% in 10% steps; speed cycles
+  Playback speed, Repeat, Shuffle), Overlay (Overlay, Overlay style), and
+  Player (Auto resume, Auto play next). Each row shows the current value;
+  **left-click advances to the next value and right-click moves to the
+  previous value** (booleans toggle either way), and every change is applied,
+  persisted automatically, and the menu re-rendered — there is no Apply
+  button. Volume is clamped at 0%–100% in 10% steps; speed cycles
   {0.5, 0.75, 1.0, 1.25, 1.5, 2.0}; repeat cycles Off→One→All; overlay style
-  cycles ActionBar→BossBar→Off; page size cycles {12, 18, 24, 36} with new
-  players defaulting to the server's configured `gui.page-size`. Preferences
-  are stored per-player under `plugins/TofeMusic/settings/<uuid>.yml` on a
-   daemon I/O thread (atomic writes); the GUI only ever talks to `SettingsAPI`
-   and never touches YAML.
-- **GUI polish (Phase 9)** — the GUI refreshes inventories partially instead of
-  rebuilding the whole screen: only slots whose content actually changed are
-  rewritten (live statistics rows, a settings value, a favorite marker), so a
-  re-render never rebuilds the full 36-slot inventory. Every menu follows the
-  same navigation language — Back is the bottom-left slot only on child menus,
-  the breadcrumb sits in the header slot, the primary action is center, and the
-  page indicator band is shared — and the loading/empty/error states keep that
-  band too. Active values (settings, repeat/shuffle badges) are highlighted in
-  gold for readability. Closing a menu or leaving clears all per-player GUI
-  state so nothing is retained between sessions.
+  cycles ActionBar→BossBar→Off. Preferences are stored per-player under
+  `plugins/TofeMusic/settings/<uuid>.yml` on a daemon I/O thread (atomic
+  writes); the GUI only ever talks to `SettingsAPI` and never touches YAML.
+- **GUI redesign (Phase 15 / v0.6.0)** — every screen now shares one unified
+  **6-row (54-slot)** layout: a header row (back / breadcrumb / page / primary
+  / arrows), a fixed 21-slot content grid, a dynamic context row, and a
+  **permanent player transport bar** in the bottom row (Close, Repeat, Prev,
+  Play/Pause, Next, Favorite, Shuffle, Status). The bar never moves between
+  screens and stays visible even in loading/empty/error/confirm states. Its
+  state is **live**: it refreshes from playback and playlist events plus a 1 Hz
+  global ticker, so the play/pause glyph, repeat, shuffle, favorite, and the
+  status line (song + `m:ss / m:ss` progress) always reflect reality. Rendering
+  is **diff-based** — only changed slots are rewritten, so live bar updates
+  never rebuild the screen. Every menu follows the same navigation language
+  (Back bottom-left on child menus, breadcrumb in the header, primary center);
+  active values are highlighted in the accent color, and the now-playing song
+  row glows. Closing a menu or leaving clears all per-player GUI state so
+  nothing is retained between sessions.
 - **Now-playing overlay** — when a song starts, changes, is resumed, paused, or
   stopped, a transient toast appears in the player's action bar (or a boss bar)
   with a fade-in, an animated gradient, and a fade-out. Channel and duration are

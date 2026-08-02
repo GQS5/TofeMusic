@@ -7,7 +7,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.5.0] - 2026-08-02
+## [0.6.0-alpha] - 2026-08-02
+
+### Added
+
+- **Complete UX redesign foundation (Phase 15 — GUI/UX Redesign)** — the first
+  full rework of the in-game interface into a modern music-player layout, with
+  the playback engine, APIs, and storage untouched:
+  - **Unified 6-row (54-slot) layout** — every screen now shares one chrome:
+    a header row (back / breadcrumb / page / primary / arrows), a fixed
+    21-slot content grid in the middle 7 columns of rows 2–4, a dynamic
+    context row (36–44), and a **permanent player bar** (45–52).
+  - **Permanent transport bar on every screen** — Close, Repeat, Prev,
+    Play/Pause, Next, Favorite, Shuffle, and Status are fixed in position on
+    every view (including loading/empty/error/confirm states); the bar is
+    enforced by the `MenuPage` builder (a page cannot be built without it).
+  - **Live transport state** — the bar is refreshed in real time from
+    playback events (`onStart`/`onPause`/`onResume`/`onStop`/`onFinish`),
+    playlist events, and a 1 Hz global ticker; status shows the playing song
+    plus live progress (`m:ss / m:ss`).
+  - **Zero-flicker partial rendering** — `MenuPageDiff` + `InventoryRenderer`
+    rewrite only changed slots, so live bar updates never rebuild the screen.
+  - **Unified visual theme** — shared accent system (`request.accentArgb`),
+    neutral frame materials, `IconRegistry` symbolic icon keys, glowing
+    playing row, `▶`/`⏸`/`❤` state markers instead of lore walls.
+  - **Reworked views** — Songs (search + favorites modes), Playlist browser,
+    single-playlist view, Playlist editor, Create wizard, Stats, Settings
+    (page-size row removed — grid is a fixed 21), Confirm, and Main.
+  - **Phase 15.1 — Live refresh verification** — `LiveTransportRefreshTest`
+    (13 tests) proving the refresh pipeline: per-state diff slot sets, no
+    inventory reopen, page/filter/scroll preservation, and a sub-100 µs
+    refresh budget that does not scale with library size.
+
+### Changed
+
+- `Slots` redefined for the 54-slot grid (`BAR_FIRST`–`BAR_LAST` 45–52,
+  `PAGE_SIZE` 21); legacy aliases kept during migration.
+- `GuiManager.tickLiveStats` → `tickLiveGui` (refreshes the bar for every open
+  GUI, not just Statistics).
+- `TransportContext`/`TransportBar` centralize the transport state machine.
+
+### Fixed
+
+- Bar refresh exceptions in the async chain were silently swallowed; the
+  Phase 15.1 suite now asserts the diff decision the renderer executes.
 
 ### Added
 
@@ -723,7 +766,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - NBS parser and song model.
 
 <!-- Update these URLs once the remote repository URL is known. -->
-[Unreleased]: https://github.com/GQS5/TofeMusic/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/GQS5/TofeMusic/compare/v0.6.0-alpha...HEAD
+[0.6.0-alpha]: https://github.com/GQS5/TofeMusic/compare/v0.5.0...v0.6.0-alpha
 [0.5.0]: https://github.com/GQS5/TofeMusic/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/GQS5/TofeMusic/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/GQS5/TofeMusic/compare/v0.3.1...v0.3.2

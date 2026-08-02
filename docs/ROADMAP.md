@@ -304,6 +304,64 @@ fixed without changing the architecture or the public API.
 
 ---
 
+## Phase 10 — GUI/UX Redesign Foundation ✅ *(Completed in v0.6.0-alpha)*
+
+The first complete user-experience redesign, tracked as **Phase 15 & 15.1** in
+[PHASE15_GUI_REDESIGN.md](PHASE15_GUI_REDESIGN.md).
+
+### Goals
+- Unified **6-row (54-slot)** layout: header row, fixed 21-slot content grid,
+  dynamic context row, and a **permanent player bar** (45–52) on every screen.
+- **Live transport state** — bar refreshed in real time from playback/playlist
+  events plus a 1 Hz global ticker (status shows song + live progress).
+- **Zero-flicker partial rendering** — `MenuPageDiff` rewrites only changed
+  slots; live updates never rebuild the screen.
+- Unified theme: shared accent, neutral frame materials, `IconRegistry`.
+- Reworked Songs / Playlists / Playlist / Editor / Stats / Settings / Confirm
+  views; page-size row removed (fixed 21-slot grid).
+- **Phase 15.1 verification** — 13-test `LiveTransportRefreshTest` proving the
+  refresh pipeline (per-state diff slots, no inventory reopen, sub-100 µs
+  budget, no library-size scaling).
+
+### Non-goals
+- No playback engine changes, no API breaking changes, no new features.
+
+### Dependencies
+- Phase 9 (release stabilization) and the Phase 15 design doc.
+
+### Acceptance criteria
+- Full suite green: **757 tests, 0 failures, 0 errors, 9 skipped**. ✅
+- Live transport verified across all states and multiple open GUIs. ✅
+- Published as **v0.6.0-alpha**. ✅
+
+---
+
+## Phase 11 — Playback Experience: Queue & Now Playing ⬜ *(designed)*
+
+The next-generation playback experience, designed in
+[PHASE16_PLAYBACK_EXPERIENCE.md](PHASE16_PLAYBACK_EXPERIENCE.md) — design only,
+not yet implemented.
+
+### Goals (designed)
+- A per-player **queue** (`QueueAPI`) as the single runtime sequencing model;
+  playlists become templates that seed the queue.
+- **Click grammar** — left / right / shift+left (play next) / shift+right (add
+  to queue) consistent on every song-bearing row.
+- Live **Now Playing** screen with the queue ("Up Next") rendered inside it.
+- Better playlist workflow: add-to-playlist picker, save queue as playlist,
+  in-place reorder in the Playlist view.
+- Queue intentionally non-persistent; no engine or `MusicAPI`/`PlaylistAPI`
+  breaking changes.
+
+### Dependencies
+- Phase 10 (the redesigned GUI this builds on) and the Phase 16 design doc.
+
+### Acceptance criteria
+- `QueueAPI` additive; `MusicAPI`/`PlaylistAPI`/`PlaylistListener` unchanged.
+- Full suite green at every migration step.
+
+---
+
 ## Cross-Phase Commitments
 
 No phase may regress these invariants (from CONTRIBUTING.md §2):
