@@ -2,6 +2,7 @@ package com.tofemusic.gui.ux;
 
 import com.tofemusic.model.Layer;
 import com.tofemusic.model.Note;
+import com.tofemusic.model.RepeatMode;
 import com.tofemusic.model.Song;
 import com.tofemusic.model.SongMetadata;
 import com.tofemusic.model.TempoMap;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -72,7 +74,7 @@ class ActionBarTextTest {
     @Test
     void renderIncludesSongTitleAndTime() {
         Song song = song("Bad Apple", 300, 10.0);
-        String line = ActionBarText.render(song, 102, 219);
+        String line = ActionBarText.render(song, 102, 219, RepeatMode.NONE);
         assertTrue(line.contains("Bad Apple"));
         assertTrue(line.contains("01:42"));
         assertTrue(line.contains("03:39"));
@@ -81,7 +83,7 @@ class ActionBarTextTest {
     @Test
     void renderStripsAngleBracketsFromTitle() {
         Song song = song("<malicious> title", 10, 10.0);
-        String line = ActionBarText.render(song, 5, 10);
+        String line = ActionBarText.render(song, 5, 10, RepeatMode.NONE);
         assertTrue(!line.contains("<malicious>"), "tags in the title must be removed, got: " + line);
     }
 
@@ -89,7 +91,28 @@ class ActionBarTextTest {
     void renderFallsBackToSongIdWhenTitleBlank() {
         SongMetadata meta = new SongMetadata("", "a", "", "", 10, 4, false, 0, 0, 5);
         Song song = new Song("my-id", meta, TempoMap.constant(10), 10, List.of(), List.of());
-        String line = ActionBarText.render(song, 5, 10);
+        String line = ActionBarText.render(song, 5, 10, RepeatMode.NONE);
         assertTrue(line.contains("my-id"));
+    }
+
+    @Test
+    void repeatMarkerIsEmptyWhenRepeatIsNone() {
+        assertEquals("", ActionBarText.repeatMarker(RepeatMode.NONE));
+        assertEquals("", ActionBarText.repeatMarker(null));
+    }
+
+    @Test
+    void repeatMarkerAppearsForNonNoneModes() {
+        assertFalse(ActionBarText.repeatMarker(RepeatMode.ONE).isEmpty(), "ONE must show a marker");
+        assertFalse(ActionBarText.repeatMarker(RepeatMode.ALL).isEmpty(), "ALL must show a marker");
+    }
+
+    @Test
+    void renderAppendsLoopMarkerWhenRepeating() {
+        Song song = song("Bad Apple", 300, 10.0);
+        String line = ActionBarText.render(song, 102, 219, RepeatMode.ONE);
+        assertTrue(line.contains("\u21ba"), "loop marker glyph must be present, got: " + line);
+        String plain = ActionBarText.render(song, 102, 219, RepeatMode.NONE);
+        assertTrue(!plain.contains("\u21ba"), "no loop marker when repeat is off, got: " + plain);
     }
 }

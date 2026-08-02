@@ -1,6 +1,7 @@
 package com.tofemusic.gui.ux;
 
 import com.tofemusic.model.PlaybackSession;
+import com.tofemusic.model.RepeatMode;
 import com.tofemusic.model.Song;
 
 /**
@@ -53,6 +54,14 @@ final class ActionBarText {
         return String.valueOf(EMPTY).repeat(BAR_LENGTH - filled);
     }
 
+    /** A dimmed loop marker, empty when the repeat mode is {@link RepeatMode#NONE}. */
+    static String repeatMarker(RepeatMode mode) {
+        if (mode == null || mode == RepeatMode.NONE) {
+            return "";
+        }
+        return " <#888888>\u21ba</#888888>";
+    }
+
     /** Formats a duration in seconds as {@code mm:ss} (e.g. {@code 01:42}). */
     static String formatDuration(double seconds) {
         long total = Math.max(0, Math.round(seconds));
@@ -75,8 +84,9 @@ final class ActionBarText {
      * Builds the full MiniMessage line for a session. {@code currentSeconds} is
      * the real playback position in seconds (see
      * {@code TempoMap#secondsFor}) and {@code totalSeconds} the song duration.
+     * A non-{@code NONE} {@code repeat} appends a dimmed loop marker.
      */
-    static String render(Song song, double currentSeconds, double totalSeconds) {
+    static String render(Song song, double currentSeconds, double totalSeconds, RepeatMode repeat) {
         double total = Math.max(1.0, totalSeconds);
         double progress = total <= 0.0 ? 0.0 : Math.max(0.0, Math.min(1.0, currentSeconds / total));
         int filled = filledBlocks(progress);
@@ -87,17 +97,23 @@ final class ActionBarText {
         return "<#00E5FF>\u266a " + safeTitle + "</#00E5FF> "
                 + "<#7CFF6B>" + filledBar(filled) + "</#7CFF6B>"
                 + "<#555555>" + emptyBar(filled) + "</#555555> "
-                + "<#FFD93D>" + formatDuration(currentSeconds) + " / " + formatDuration(total) + "</#FFD93D>";
+                + "<#FFD93D>" + formatDuration(currentSeconds) + " / " + formatDuration(total) + "</#FFD93D>"
+                + repeatMarker(repeat);
     }
 
     /** Builds the line for a session, deriving timing from the session snapshot. */
     static String render(PlaybackSession session) {
+        return render(session, RepeatMode.NONE);
+    }
+
+    /** As {@link #render(PlaybackSession)}, but with an explicit repeat mode. */
+    static String render(PlaybackSession session, RepeatMode repeat) {
         if (session == null || session.getSong() == null) {
             return "";
         }
         Song song = session.getSong();
         double total = song.durationSeconds();
         double current = song.tempoMap().secondsFor(session.getPositionTicks());
-        return render(song, current, total);
+        return render(song, current, total, repeat);
     }
 }

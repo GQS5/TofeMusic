@@ -3,6 +3,7 @@ package com.tofemusic.gui.ux;
 import com.tofemusic.api.MusicAPI;
 import com.tofemusic.api.PlaybackListener;
 import com.tofemusic.model.PlaybackSession;
+import com.tofemusic.model.RepeatMode;
 import com.tofemusic.platform.PlatformScheduler;
 
 import java.util.Set;
@@ -92,7 +93,10 @@ public final class PersistentActionBar implements PlaybackListener {
                 if (error != null || !active.contains(playerId)) {
                     return;
                 }
-                session.ifPresent(s -> display.show(playerId, ActionBarText.render(s)));
+                session.ifPresent(s -> {
+                    RepeatMode repeat = musicApi.getRepeat(playerId);
+                    display.show(playerId, ActionBarText.render(s, repeat));
+                });
             });
         }
     }
