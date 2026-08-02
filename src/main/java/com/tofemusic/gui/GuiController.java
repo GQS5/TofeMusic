@@ -111,7 +111,7 @@ final class GuiController {
         gui.setCurrentPage(pageModel);
 
         String title = IconFactory_color(messages.format("gui.title"));
-        Inventory inv = player.getServer().createInventory(player, 36, title);
+        Inventory inv = player.getServer().createInventory(player, Slots.SIZE, title);
         gui.setInventory(inv);
         player.openInventory(inv);
 
