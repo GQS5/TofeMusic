@@ -136,7 +136,7 @@ straight to [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [TESTING.md](docs/TESTING.md) — testing strategy and coverage
 - [CONTRIBUTING.md](docs/CONTRIBUTING.md) — engineering contract and invariants
 - [ROADMAP.md](docs/ROADMAP.md) — planned phases toward v1.0.0
-- [docs/adr/](docs/adr/) — Architecture Decision Records (14 decisions)
+- [docs/adr/](docs/adr/) — Architecture Decision Records (15 decisions)
 
 ## License
 

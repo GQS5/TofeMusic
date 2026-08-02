@@ -103,3 +103,16 @@ concurrent `stop`/`next` never plays a stale song.
 See `docs/COMMANDS.md` (playlist commands, permission, messages), the
 `com.tofemusic.playlist` section of ARCHITECTURE.md, and
 `docs/ROADMAP.md` Phase 4.
+
+### Amendment (v0.5.0, release stabilization)
+"Foreign-song interruption" must not fire for the coordinator's **own** restart:
+starting a playlist whose first song equals the currently playing song (and
+manual `next`/`previous` on a single-song playlist) used to clear the
+just-started `ActivePlaylist`, because the engine's internal stop was reported
+as an `onStop` whose song id matched the cursor. `start` and `playAt` now mark
+the playlist as restarting via the existing `markRestarting()` flag (the same
+mechanism repeat-toggle already used), `playAt`'s early return consumes it, and
+`onStart` consumes it so a start with no prior session leaves no stale
+suppression. The distinction is now explicit: an `onStop` is foreign only when
+the coordinator did not trigger the restart. See ADR-0015 for the sibling
+non-blocking-read decision.
