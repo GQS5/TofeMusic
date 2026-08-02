@@ -81,7 +81,7 @@ class PersistentActionBarTest {
     }
 
     @Test
-    void finishAndPauseAlsoTerminateSession() {
+    void finishTerminatesSession() {
         RecordingScheduler scheduler = new RecordingScheduler();
         RecordingDisplay display = new RecordingDisplay();
         PersistentActionBar bar = new PersistentActionBar(scheduler, new MemoryBarMusicApi().api(), display);
@@ -91,11 +91,42 @@ class PersistentActionBarTest {
         bar.onFinish(playing(id, "bad apple", 100));
         assertTrue(display.cleared.contains(id));
         assertEquals(0, bar.activeSessionCount());
+    }
 
+    @Test
+    void pauseKeepsTheBarVisibleForTheRemainingSong() {
+        RecordingScheduler scheduler = new RecordingScheduler();
+        RecordingDisplay display = new RecordingDisplay();
+        MemoryBarMusicApi api = new MemoryBarMusicApi();
+        PersistentActionBar bar = new PersistentActionBar(scheduler, api.api(), display);
+
+        UUID id = UUID.randomUUID();
+        api.sessions.put(id, playing(id, "bad apple", 10));
         bar.onStart(playing(id, "bad apple", 0));
         bar.onPause(playing(id, "bad apple", 10));
-        assertTrue(display.cleared.contains(id));
-        assertEquals(0, bar.activeSessionCount());
+
+        assertTrue(bar.isActive(id), "pause must not tear down the bar");
+        assertEquals(1, bar.activeSessionCount());
+        scheduler.repeatingTask.run();
+        assertFalse(display.shown.isEmpty(), "the frozen bar should still be rendered on pause");
+        assertTrue(display.shown.get(0).contains("bad apple"));
+    }
+
+    @Test
+    void resumeAfterPauseRestartsRefreshingTheBar() {
+        RecordingScheduler scheduler = new RecordingScheduler();
+        RecordingDisplay display = new RecordingDisplay();
+        MemoryBarMusicApi api = new MemoryBarMusicApi();
+        PersistentActionBar bar = new PersistentActionBar(scheduler, api.api(), display);
+
+        UUID id = UUID.randomUUID();
+        api.sessions.put(id, playing(id, "bad apple", 0));
+        bar.onStart(playing(id, "bad apple", 0));
+        bar.onPause(playing(id, "bad apple", 10));
+        bar.onResume(playing(id, "bad apple", 10));
+        assertTrue(bar.isActive(id), "resume keeps the session active");
+        scheduler.repeatingTask.run();
+        assertFalse(display.shown.isEmpty(), "bar refreshes again after resume");
     }
 
     @Test

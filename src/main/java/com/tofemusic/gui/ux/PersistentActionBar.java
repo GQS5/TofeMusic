@@ -13,7 +13,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * Persistent action bar shown to every listener for the whole song. It
  * listens to the playback lifecycle ({@link PlaybackListener}) and owns a
  * single shared repeating task that refreshes all active sessions once per
- * second (every 20 ticks) — not every tick — to minimize overhead.
+ * second (every 20 ticks) — not every tick — to minimize overhead. The bar
+ * stays visible across pause (its content freezes) and is torn down only when
+ * a session actually ends (stop, finish, or the player leaves).
  *
  * <p>Threading (Paper and Folia): lifecycle callbacks and the ticker run on
  * the scheduler while session snapshots and the actual {@code sendActionBar}
@@ -57,7 +59,9 @@ public final class PersistentActionBar implements PlaybackListener {
 
     @Override
     public void onPause(PlaybackSession session) {
-        logout(session);
+        // Keep the bar visible (frozen) during a pause so it reads as "the song
+        // is here, just paused" rather than disappearing. It is only torn down
+        // when playback actually stops via onStop/onFinish/logout.
     }
 
     @Override

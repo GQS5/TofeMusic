@@ -21,6 +21,9 @@ commands:
 gui:
   # Master switch. When false, /music gui reports the GUI is disabled.
   enabled: true
+  # Persistent action bar showing the current song and progress to every
+  # listener for the whole song duration. Set false to disable it.
+  action-bar: true
   # Now-playing notification channel: actionbar, bossbar, or off.
   overlay-style: actionbar
   # How long the now-playing toast stays visible (seconds).

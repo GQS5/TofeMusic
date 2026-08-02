@@ -13,6 +13,7 @@ public final class TofeMusicConfig {
     private ParserLimits parserLimits = ParserLimits.DEFAULT;
 
     private boolean guiEnabled = true;
+    private boolean guiActionBarEnabled = true;
     private String guiOverlayStyle = "actionbar";
     private int guiNowPlayingTimeoutSeconds = 5;
     private List<String> guiOverlayGradient = List.of("ff0000", "00ff00", "0000ff");
@@ -36,6 +37,7 @@ public final class TofeMusicConfig {
         parserLimits = new ParserLimits(maxFileBytes, maxNotes, maxLayers, maxTicks);
 
         guiEnabled = config.getBoolean("gui.enabled", true);
+        guiActionBarEnabled = config.getBoolean("gui.action-bar", true);
         guiOverlayStyle = config.getString("gui.overlay-style", "actionbar");
         guiNowPlayingTimeoutSeconds = Math.max(1, config.getInt("gui.now-playing-timeout-seconds", 5));
         List<String> gradient = config.getStringList("gui.overlay-gradient");
@@ -86,6 +88,11 @@ public final class TofeMusicConfig {
 
     public boolean isGuiEnabled() {
         return guiEnabled;
+    }
+
+    /** Persistent progress action bar shown to every listener while playing. */
+    public boolean isGuiActionBarEnabled() {
+        return guiActionBarEnabled;
     }
 
     public String getGuiOverlayStyle() {

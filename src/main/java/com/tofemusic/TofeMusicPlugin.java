@@ -169,8 +169,10 @@ public final class TofeMusicPlugin extends JavaPlugin {
         }
 
         ActionBarDisplay actionBarDisplay = new BukkitActionBarDisplay(platform);
-        persistentActionBar = new PersistentActionBar(platform, musicAPI, actionBarDisplay);
-        musicAPI.addListener(persistentActionBar);
+        if (config.isGuiActionBarEnabled()) {
+            persistentActionBar = new PersistentActionBar(platform, musicAPI, actionBarDisplay);
+            musicAPI.addListener(persistentActionBar);
+        }
 
         MusicCommand musicCommand = new MusicCommand(musicAPI, playlistCoordinator, platform, messages,
                 getPluginMeta().getVersion(), config.getListPageSize(), getLogger(), guiManager, fadeManager);
