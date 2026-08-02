@@ -77,4 +77,5 @@ public final class IconRegistry {
     public static final String FILTER = "filter";
     public static final String SORT = "sort";
     public static final String VIEW_MODE = "view-mode";
+    public static final String ACTION_BAR = "actionbar";
 }

@@ -13,6 +13,9 @@ import com.tofemusic.model.PlaybackState;
 import com.tofemusic.model.Song;
 import com.tofemusic.platform.PlatformScheduler;
 import com.tofemusic.playback.FadeManager;
+import com.tofemusic.settings.SettingKey;
+import com.tofemusic.settings.PlayerSettings;
+import com.tofemusic.settings.SettingsService;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -44,16 +47,12 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
     private final Logger logger;
     private final GuiLauncher guiLauncher;
     private final FadeManager fadeManager;
+    private final SettingsService settingsService;
 
     public MusicCommand(MusicAPI api, PlaylistAPI playlistAPI, PlatformScheduler platform,
                         Messages messages, String version, int pageSize, Logger logger,
-                        GuiLauncher guiLauncher) {
-        this(api, playlistAPI, platform, messages, version, pageSize, logger, guiLauncher, null);
-    }
-
-    public MusicCommand(MusicAPI api, PlaylistAPI playlistAPI, PlatformScheduler platform,
-                        Messages messages, String version, int pageSize, Logger logger,
-                        GuiLauncher guiLauncher, FadeManager fadeManager) {
+                        GuiLauncher guiLauncher, FadeManager fadeManager,
+                        SettingsService settingsService) {
         this.api = api;
         this.playlistAPI = playlistAPI;
         this.platform = platform;
@@ -63,6 +62,7 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         this.logger = logger;
         this.guiLauncher = guiLauncher;
         this.fadeManager = fadeManager;
+        this.settingsService = settingsService;
     }
 
     @Override
@@ -88,12 +88,13 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
             case ParsedCommand.Gui() -> openGui(sender);
             case ParsedCommand.Playlist(PlaylistAction action, List<String> playlistArgs) ->
                     playlist(sender, action, playlistArgs);
-            case ParsedCommand.Help(String topic) -> {
-                guard(sender, MusicSubcommand.HELP);
-                help(sender, topic);
-            }
-            case ParsedCommand.Error(String key, var placeholders) -> deliver(sender, messages.prefixed(key, placeholders));
+        case ParsedCommand.Help(String topic) -> {
+            guard(sender, MusicSubcommand.HELP);
+            help(sender, topic);
         }
+        case ParsedCommand.Toggle(String target) -> toggle(sender, target);
+        case ParsedCommand.Error(String key, var placeholders) -> deliver(sender, messages.prefixed(key, placeholders));
+    }
     }
 
     private void play(CommandSender sender, String song) {
@@ -232,6 +233,27 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         Player player = (Player) sender;
         if (!guiLauncher.open(player)) {
             deliver(player, messages.prefixed("gui.disabled"));
+        }
+    }
+
+    private void toggle(CommandSender sender, String target) {
+        if (!guard(sender, MusicSubcommand.TOGGLE) || !requirePlayer(sender)) {
+            return;
+        }
+        Player player = (Player) sender;
+        UUID playerId = player.getUniqueId();
+        switch (target) {
+            case "actionbar" -> {
+                PlayerSettings current = settingsService.getSettings(playerId);
+                PlayerSettings toggled = current.next(SettingKey.ACTION_BAR);
+                settingsService.next(playerId, SettingKey.ACTION_BAR);
+                deliver(player, messages.prefixed("toggle.actionbar.toggled",
+                        "player", player.getName(),
+                        "status", messages.get("gui.value.actionbar"),
+                        "off", messages.get("gui.value.off"),
+                        "on", messages.get("gui.value.on")));
+            }
+            default -> deliver(player, messages.prefixed("errors.unknown-subcommand", "sub", target));
         }
     }
 

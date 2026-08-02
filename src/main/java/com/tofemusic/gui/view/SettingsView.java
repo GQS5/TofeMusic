@@ -81,6 +81,11 @@ public final class SettingsView implements MenuView {
                 onOff(messages, s.autoPlayNext()), "gui.settings.auto-play-next.lore",
                 SettingKey.AUTO_PLAY_NEXT);
 
+        rows.add(section(messages, "gui.settings.section.gui"));
+        addSetting(rows, actions, messages, "gui.settings.action-bar",
+                onOff(messages, s.actionBarEnabled()), "gui.settings.action-bar.lore",
+                SettingKey.ACTION_BAR);
+
         MenuItem back = new MenuItem(Icon.of(IconRegistry.BACK), messages.format("gui.nav.back"),
                 List.of(messages.format("gui.nav.back.lore")));
         MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.settings.breadcrumb"));
@@ -188,6 +193,7 @@ public final class SettingsView implements MenuView {
             case AUTO_RESUME -> IconRegistry.AUTO_RESUME;
             case AUTO_PLAY_NEXT -> IconRegistry.AUTO_PLAY;
             case PAGE_SIZE -> IconRegistry.PAGE;
+            case ACTION_BAR -> IconRegistry.ACTION_BAR;
         };
     }
 

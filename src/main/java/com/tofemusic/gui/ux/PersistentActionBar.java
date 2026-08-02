@@ -5,6 +5,8 @@ import com.tofemusic.api.PlaybackListener;
 import com.tofemusic.model.PlaybackSession;
 import com.tofemusic.model.RepeatMode;
 import com.tofemusic.platform.PlatformScheduler;
+import com.tofemusic.settings.SettingsAPI;
+import com.tofemusic.settings.PlayerSettings;
 
 import java.util.Set;
 import java.util.UUID;
@@ -16,7 +18,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * single shared repeating task that refreshes all active sessions once per
  * second (every 20 ticks) — not every tick — to minimize overhead. The bar
  * stays visible across pause (its content freezes) and is torn down only when
- * a session actually ends (stop, finish, or the player leaves).
+ * a session actually ends (stop, finish, or the player leaves). If the bar is
+ * disabled via per-player settings, the listener is not registered and the
+ * bar never appears.
  *
  * <p>Threading (Paper and Folia): lifecycle callbacks and the ticker run on
  * the scheduler while session snapshots and the actual {@code sendActionBar}
@@ -35,12 +39,14 @@ public final class PersistentActionBar implements PlaybackListener {
 
     private final MusicAPI musicApi;
     private final ActionBarDisplay display;
+    private final SettingsAPI settingsApi;
     private final GuiTicker ticker;
     private final Set<UUID> active = ConcurrentHashMap.newKeySet();
 
-    public PersistentActionBar(PlatformScheduler platform, MusicAPI musicApi, ActionBarDisplay display) {
+    public PersistentActionBar(PlatformScheduler platform, MusicAPI musicApi, ActionBarDisplay display, SettingsAPI settingsApi) {
         this.musicApi = musicApi;
         this.display = display;
+        this.settingsApi = settingsApi;
         this.ticker = new GuiTicker(platform, this::refresh, REFRESH_TICKS);
     }
 
@@ -49,7 +55,11 @@ public final class PersistentActionBar implements PlaybackListener {
         if (session == null || session.getPlayerId() == null) {
             return;
         }
-        active.add(session.getPlayerId());
+        UUID playerId = session.getPlayerId();
+        if (!isBarEnabledForPlayer(playerId)) {
+            return;
+        }
+        active.add(playerId);
         ticker.start();
     }
 
@@ -75,6 +85,12 @@ public final class PersistentActionBar implements PlaybackListener {
         logout(session);
     }
 
+    private boolean isBarEnabledForPlayer(UUID playerId) {
+        if (playerId == null) return false;
+        PlayerSettings settings = settingsApi.getSettings(playerId);
+        return settings != null && settings.actionBarEnabled();
+    }
+
     private void logout(PlaybackSession session) {
         if (session == null || session.getPlayerId() == null) {
             return;
@@ -91,6 +107,14 @@ public final class PersistentActionBar implements PlaybackListener {
         for (UUID playerId : active) {
             musicApi.getSessionAsync(playerId).whenComplete((session, error) -> {
                 if (error != null || !active.contains(playerId)) {
+                    return;
+                }
+                if (!isBarEnabledForPlayer(playerId)) {
+                    active.remove(playerId);
+                    display.clear(playerId);
+                    if (active.isEmpty()) {
+                        ticker.stop();
+                    }
                     return;
                 }
                 session.ifPresent(s -> {
