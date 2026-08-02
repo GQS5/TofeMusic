@@ -136,7 +136,10 @@ public final class IconFactory {
         ItemStack stack = new ItemStack(material, 1);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
-            meta.setDisplayName(color(item.name()));
+            String name = color(item.name());
+            if (name != null && !name.isEmpty()) {
+                meta.setDisplayName(name);
+            }
             if (!item.lore().isEmpty()) {
                 List<String> colored = new ArrayList<>(item.lore().size());
                 for (String line : item.lore()) {
