@@ -9,7 +9,7 @@ import java.util.Map;
  */
 public sealed interface ParsedCommand permits ParsedCommand.Play, ParsedCommand.Stop, ParsedCommand.Pause,
         ParsedCommand.Resume, ParsedCommand.List, ParsedCommand.Info, ParsedCommand.Reload, ParsedCommand.Gui,
-        ParsedCommand.Help, ParsedCommand.Playlist, ParsedCommand.Error {
+        ParsedCommand.Help, ParsedCommand.Playlist, ParsedCommand.Error, ParsedCommand.Toggle {
 
     record Play(String song) implements ParsedCommand {
     }
@@ -41,11 +41,14 @@ public sealed interface ParsedCommand permits ParsedCommand.Play, ParsedCommand.
     record Playlist(PlaylistAction action, java.util.List<String> args) implements ParsedCommand {
     }
 
-    record Error(String messageKey, Map<String, String> placeholders) implements ParsedCommand {
+    record Error(String messageKey, java.util.Map<String, String> placeholders) implements ParsedCommand {
 
         Error(String messageKey) {
-            this(messageKey, Map.of());
+            this(messageKey, java.util.Map.of());
         }
+    }
+
+    record Toggle(String target) implements ParsedCommand {
     }
 
     static Play play(String song) {
@@ -98,5 +101,9 @@ public sealed interface ParsedCommand permits ParsedCommand.Play, ParsedCommand.
 
     static Error error(String messageKey, Map<String, String> placeholders) {
         return new Error(messageKey, placeholders);
+    }
+
+    static Toggle toggle(String target) {
+        return new Toggle(target);
     }
 }

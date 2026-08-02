@@ -33,5 +33,8 @@ public enum SettingKey {
     AUTO_PLAY_NEXT,
 
     /** Songs per page in the library browser. */
-    PAGE_SIZE
+    PAGE_SIZE,
+
+    /** Whether the persistent progress action bar is shown. */
+    ACTION_BAR
 }

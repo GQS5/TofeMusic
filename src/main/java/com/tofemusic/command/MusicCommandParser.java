@@ -28,6 +28,7 @@ public final class MusicCommandParser {
             case "gui" -> ParsedCommand.gui();
             case "playlist" -> PlaylistCommandParser.parse(args);
             case "help" -> ParsedCommand.help(args.length >= 2 ? args[1] : null);
+            case "toggle" -> parseToggle(args);
             default -> ParsedCommand.error("errors.unknown-subcommand", Map.of("sub", args[0]));
         };
     }
@@ -60,12 +61,6 @@ public final class MusicCommandParser {
         return ParsedCommand.info(song);
     }
 
-    /**
-     * Parses the optional reload scope. Every scope currently reloads the song
-     * library (the only runtime-reloadable resource): no scope and {@code songs}
-     * are the default; {@code all} means "every reloadable scope". Anything else
-     * is rejected with a friendly usage error.
-     */
     private static ParsedCommand parseReload(String[] args) {
         if (args.length < 2) {
             return ParsedCommand.reload("songs");
@@ -77,13 +72,16 @@ public final class MusicCommandParser {
         return ParsedCommand.error("reload.unknown-scope", Map.of("value", args[1]));
     }
 
-    /**
-     * Joins every argument after the subcommand into a single song name so
-     * names with spaces survive Bukkit's space-delimited argument splitting.
-     * One pair of surrounding double quotes is stripped when present; quotes
-     * are optional. Returns {@code null} when nothing usable follows the
-     * subcommand.
-     */
+    private static ParsedCommand parseToggle(String[] args) {
+        if (args.length < 2) {
+            return ParsedCommand.error("toggle.usage");
+        }
+        return switch (args[1].toLowerCase(Locale.ROOT)) {
+            case "actionbar" -> ParsedCommand.toggle("actionbar");
+            default -> ParsedCommand.error("toggle.unknown-target", Map.of("value", args[1]));
+        };
+    }
+
     private static String joinSongName(String[] args) {
         if (args == null || args.length < 2) {
             return null;

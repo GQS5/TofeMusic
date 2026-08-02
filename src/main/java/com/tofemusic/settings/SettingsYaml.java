@@ -28,6 +28,7 @@ public final class SettingsYaml {
         out.append("auto-resume: ").append(s.autoResume()).append('\n');
         out.append("auto-play-next: ").append(s.autoPlayNext()).append('\n');
         out.append("page-size: ").append(s.pageSize()).append('\n');
+        out.append("action-bar: ").append(s.actionBarEnabled()).append('\n');
         return out.toString();
     }
 
@@ -44,6 +45,7 @@ public final class SettingsYaml {
         boolean autoResume = false;
         boolean autoPlayNext = false;
         int pageSize = 24;
+        boolean actionBarEnabled = true;
 
         for (String rawLine : content.split("\\R")) {
             String line = stripComment(rawLine);
@@ -67,11 +69,12 @@ public final class SettingsYaml {
                 case "auto-resume" -> autoResume = parseBoolean(value);
                 case "auto-play-next" -> autoPlayNext = parseBoolean(value);
                 case "page-size" -> pageSize = parseInt(value);
+                case "action-bar" -> actionBarEnabled = parseBoolean(value);
                 default -> throw new SettingsFormatException("settings.errors.corrupt");
             }
         }
         return new PlayerSettings(volume, speed, repeat, shuffle, overlayEnabled, overlayStyle,
-                autoResume, autoPlayNext, pageSize);
+                autoResume, autoPlayNext, pageSize, actionBarEnabled);
     }
 
     private static int parseInt(String value) {

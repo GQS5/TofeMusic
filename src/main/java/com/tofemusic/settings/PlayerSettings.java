@@ -24,7 +24,8 @@ public record PlayerSettings(
         OverlayStyle overlayStyle,
         boolean autoResume,
         boolean autoPlayNext,
-        int pageSize) {
+        int pageSize,
+        boolean actionBarEnabled) {
 
     public static final int VOLUME_MIN = 0;
     public static final int VOLUME_MAX = 100;
@@ -54,7 +55,7 @@ public record PlayerSettings(
     /** Defaults with the server-configured page size for new players. */
     public static PlayerSettings defaults(int pageSize) {
         return new PlayerSettings(VOLUME_MAX, 1.0, RepeatMode.NONE, false, true,
-                OverlayStyle.ACTIONBAR, false, false, pageSize);
+                OverlayStyle.ACTIONBAR, false, false, pageSize, true);
     }
 
     /** The next snapshot when the given setting is advanced (left-click). */
@@ -69,6 +70,7 @@ public record PlayerSettings(
             case AUTO_RESUME -> withAutoResume(!autoResume);
             case AUTO_PLAY_NEXT -> withAutoPlayNext(!autoPlayNext);
             case PAGE_SIZE -> withPageSize(cycleForward(pageSize, PAGE_SIZES));
+            case ACTION_BAR -> withActionBarEnabled(!actionBarEnabled);
         };
     }
 
@@ -87,52 +89,58 @@ public record PlayerSettings(
             case AUTO_RESUME -> withAutoResume(!autoResume);
             case AUTO_PLAY_NEXT -> withAutoPlayNext(!autoPlayNext);
             case PAGE_SIZE -> withPageSize(cycleBackward(pageSize, PAGE_SIZES));
+            case ACTION_BAR -> withActionBarEnabled(!actionBarEnabled);
         };
     }
 
     private PlayerSettings withVolume(int volume) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
     }
 
     private PlayerSettings withSpeed(double playbackSpeed) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
     }
 
     private PlayerSettings withRepeat(RepeatMode repeatMode) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
     }
 
     private PlayerSettings withShuffle(boolean shuffle) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
     }
 
     private PlayerSettings withOverlayEnabled(boolean overlayEnabled) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
     }
 
     private PlayerSettings withOverlayStyle(OverlayStyle overlayStyle) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
     }
 
     private PlayerSettings withAutoResume(boolean autoResume) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
     }
 
     private PlayerSettings withAutoPlayNext(boolean autoPlayNext) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
     }
 
     private PlayerSettings withPageSize(int pageSize) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
+    }
+
+    private PlayerSettings withActionBarEnabled(boolean actionBarEnabled) {
+        return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
     }
 
     private static RepeatMode previousRepeat(RepeatMode mode) {

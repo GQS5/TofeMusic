@@ -15,7 +15,8 @@ public enum MusicSubcommand {
     PLAYLIST("playlist", Permissions.PLAYLIST, "playlist <action>", "help.desc.playlist", false),
     RELOAD("reload", Permissions.RELOAD, "reload [songs]", "help.desc.reload", false),
     GUI("gui", Permissions.GUI, "gui", "help.desc.gui", true),
-    HELP("help", Permissions.USE, "help [command]", "help.desc.help", false);
+    HELP("help", Permissions.USE, "help [command]", "help.desc.help", false),
+    TOGGLE("toggle", Permissions.USE, "toggle actionbar", "help.desc.toggle", true);
 
     private final String name;
     private final String permission;
