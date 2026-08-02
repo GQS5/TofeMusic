@@ -186,6 +186,8 @@ public final class Messages {
             Map.entry("gui.bar.status.idle", "&7Nothing playing"),
             Map.entry("gui.bar.status.playing-marker", "&a\u25B6"),
             Map.entry("gui.bar.status.paused-marker", "&e\u23F8"),
+            Map.entry("gui.main.brand", "&b&l\u266A TofeMusic"),
+            Map.entry("gui.main.brand.lore", "&7Open the music menu."),
             Map.entry("gui.main.breadcrumb", "&b&lMain Menu"),
             Map.entry("gui.main.songs", "&fSongs"),
             Map.entry("gui.main.songs.lore", "&7Browse the song library."),
