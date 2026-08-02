@@ -51,6 +51,13 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
 
     public MusicCommand(MusicAPI api, PlaylistAPI playlistAPI, PlatformScheduler platform,
                         Messages messages, String version, int pageSize, Logger logger,
+                        GuiLauncher guiLauncher, FadeManager fadeManager) {
+        this(api, playlistAPI, platform, messages, version, pageSize, logger, guiLauncher,
+                fadeManager, null);
+    }
+
+    public MusicCommand(MusicAPI api, PlaylistAPI playlistAPI, PlatformScheduler platform,
+                        Messages messages, String version, int pageSize, Logger logger,
                         GuiLauncher guiLauncher, FadeManager fadeManager,
                         SettingsService settingsService) {
         this.api = api;
@@ -88,13 +95,14 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
             case ParsedCommand.Gui() -> openGui(sender);
             case ParsedCommand.Playlist(PlaylistAction action, List<String> playlistArgs) ->
                     playlist(sender, action, playlistArgs);
-        case ParsedCommand.Help(String topic) -> {
-            guard(sender, MusicSubcommand.HELP);
-            help(sender, topic);
+            case ParsedCommand.Help(String topic) -> {
+                guard(sender, MusicSubcommand.HELP);
+                help(sender, topic);
+            }
+            case ParsedCommand.Toggle(String target) -> toggle(sender, target);
+            case ParsedCommand.Error(String key, var placeholders) ->
+                    deliver(sender, messages.prefixed(key, placeholders));
         }
-        case ParsedCommand.Toggle(String target) -> toggle(sender, target);
-        case ParsedCommand.Error(String key, var placeholders) -> deliver(sender, messages.prefixed(key, placeholders));
-    }
     }
 
     private void play(CommandSender sender, String song) {
@@ -244,14 +252,10 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         UUID playerId = player.getUniqueId();
         switch (target) {
             case "actionbar" -> {
-                PlayerSettings current = settingsService.getSettings(playerId);
-                PlayerSettings toggled = current.next(SettingKey.ACTION_BAR);
-                settingsService.next(playerId, SettingKey.ACTION_BAR);
+                PlayerSettings toggled = settingsService.next(playerId, SettingKey.ACTION_BAR);
                 deliver(player, messages.prefixed("toggle.actionbar.toggled",
                         "player", player.getName(),
-                        "status", messages.get("gui.value.actionbar"),
-                        "off", messages.get("gui.value.off"),
-                        "on", messages.get("gui.value.on")));
+                        "status", toggled.actionBarEnabled() ? messages.format("gui.value.on") : messages.format("gui.value.off")));
             }
             default -> deliver(player, messages.prefixed("errors.unknown-subcommand", "sub", target));
         }

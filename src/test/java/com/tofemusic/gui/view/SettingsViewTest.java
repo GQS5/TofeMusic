@@ -66,10 +66,10 @@ class SettingsViewTest {
             if (action instanceof MenuAction.NextSetting(String key)) {
                 actionCount++;
                 assertTrue(key.matches("VOLUME|SPEED|REPEAT|SHUFFLE|OVERLAY_ENABLED|OVERLAY_STYLE|"
-                        + "AUTO_RESUME|AUTO_PLAY_NEXT"), "known setting key: " + key);
+                        + "AUTO_RESUME|AUTO_PLAY_NEXT|ACTION_BAR"), "known setting key: " + key);
             }
         }
-        assertEquals(8, actionCount, "all eight settings are interactive rows");
+        assertEquals(9, actionCount, "all nine settings are interactive rows");
     }
 
     @Test
@@ -83,7 +83,7 @@ class SettingsViewTest {
                 headers++;
             }
         }
-        assertEquals(3, headers, "one header per section");
+        assertEquals(4, headers, "one header per section");
     }
 
     @Test

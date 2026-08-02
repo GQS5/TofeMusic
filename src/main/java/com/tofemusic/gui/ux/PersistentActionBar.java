@@ -43,6 +43,30 @@ public final class PersistentActionBar implements PlaybackListener {
     private final GuiTicker ticker;
     private final Set<UUID> active = ConcurrentHashMap.newKeySet();
 
+    public PersistentActionBar(PlatformScheduler platform, MusicAPI musicApi, ActionBarDisplay display) {
+        this(platform, musicApi, display, new SettingsAPI() {
+            @Override
+            public com.tofemusic.settings.PlayerSettings getSettings(UUID playerId) {
+                return com.tofemusic.settings.PlayerSettings.defaults();
+            }
+
+            @Override
+            public com.tofemusic.settings.PlayerSettings getSnapshot(UUID playerId) {
+                return getSettings(playerId);
+            }
+
+            @Override
+            public com.tofemusic.settings.PlayerSettings next(UUID playerId, com.tofemusic.settings.SettingKey key) {
+                return getSettings(playerId);
+            }
+
+            @Override
+            public com.tofemusic.settings.PlayerSettings previous(UUID playerId, com.tofemusic.settings.SettingKey key) {
+                return getSettings(playerId);
+            }
+        });
+    }
+
     public PersistentActionBar(PlatformScheduler platform, MusicAPI musicApi, ActionBarDisplay display, SettingsAPI settingsApi) {
         this.musicApi = musicApi;
         this.display = display;

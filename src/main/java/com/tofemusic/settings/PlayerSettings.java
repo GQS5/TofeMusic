@@ -45,6 +45,13 @@ public record PlayerSettings(
         pageSize = Math.max(1, pageSize);
     }
 
+    public PlayerSettings(int volume, double playbackSpeed, RepeatMode repeatMode, boolean shuffle,
+                          boolean overlayEnabled, OverlayStyle overlayStyle, boolean autoResume,
+                          boolean autoPlayNext, int pageSize) {
+        this(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled, overlayStyle,
+                autoResume, autoPlayNext, pageSize, true);
+    }
+
     /** Defaults used by {@code PlayerSettings.defaults()}. */
     private static final int DEFAULT_PAGE_SIZE = 24;
 

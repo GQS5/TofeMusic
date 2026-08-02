@@ -97,6 +97,7 @@ public final class Messages {
             Map.entry("toggle.actionbar.toggled", "&aAction bar for &f{player} is now {status}&a."),
             Map.entry("toggle.usage", "&cUsage: &f/music toggle <target>"),
             Map.entry("toggle.unknown-target", "&cUnknown toggle target &f{value}&c. Use &f/music toggle actionbar&c."),
+            Map.entry("playlist.created", "&aPlaylist &f{playlist}&a created."),
             Map.entry("playlist.deleted", "&aPlaylist &f{playlist}&a deleted."),
             Map.entry("playlist.renamed", "&aPlaylist renamed to &f{playlist}&a."),
             Map.entry("playlist.added", "&aAdded a song to &f{playlist}&a. Now &f{count}&a songs."),
