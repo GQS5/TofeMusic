@@ -10,7 +10,9 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -183,6 +185,50 @@ class NowPlayingOverlayTest {
     @Test
     void closeAllWithNoSessionsIsSafe() {
         overlay().closeAll();
+    }
+
+    @Test
+    void tickDoesNotBlockOnAsyncSessionRead() {
+        CompletableFuture<Optional<PlaybackSession>> pending = new CompletableFuture<>();
+        NowPlayingOverlay overlay = new NowPlayingOverlay(display, messages, gradient, DURATION,
+                stubMusicApi(pending), null);
+        UUID id = UUID.randomUUID();
+        overlay.onStart(playing(id, "bad apple"));
+        long start = overlay.session(id).startedAtMillis();
+
+        overlay.tick(start + 100);
+        assertEquals(0, display.shown.size(), "no render while the async session read is pending");
+
+        pending.complete(Optional.of(playing(id, "bad apple")));
+        assertEquals(1, display.shown.size(), "render happens once the session snapshot resolves");
+    }
+
+    private static com.tofemusic.api.MusicAPI stubMusicApi(CompletableFuture<Optional<PlaybackSession>> sessionFuture) {
+        return (com.tofemusic.api.MusicAPI) java.lang.reflect.Proxy.newProxyInstance(
+                com.tofemusic.api.MusicAPI.class.getClassLoader(),
+                new Class<?>[]{com.tofemusic.api.MusicAPI.class},
+                (target, method, args) -> {
+                    if (method.getName().equals("getSessionAsync")) {
+                        return sessionFuture;
+                    }
+                    if (method.getName().equals("getSession")) {
+                        return Optional.empty();
+                    }
+                    Class<?> type = method.getReturnType();
+                    if (type == boolean.class) {
+                        return false;
+                    }
+                    if (type == int.class) {
+                        return 0;
+                    }
+                    if (type == long.class) {
+                        return 0L;
+                    }
+                    if (type == double.class) {
+                        return 0.0;
+                    }
+                    return null;
+                });
     }
 
     private static final class RecordingDisplay implements OverlayDisplay {

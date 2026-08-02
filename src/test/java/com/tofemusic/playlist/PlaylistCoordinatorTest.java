@@ -610,6 +610,85 @@ class PlaylistCoordinatorTest {
     }
 
     // ------------------------------------------------------------------
+    // Playlist start race: an engine play of the same song id must not look
+    // like a foreign interruption that clears the just-started playlist.
+    // ------------------------------------------------------------------
+
+    @Test
+    void startPlaylistWithSameFirstSongAsCurrentKeepsPlaylistActive() throws Exception {
+        try (Fixture fixture = new Fixture(2)) {
+            seedPlaylist(fixture, "p", "song0", "song1");
+            fixture.api.play(PID, "song0").get();
+            awaitTrue(() -> fixture.api.getSession(PID).isPresent(), "song0 playing directly");
+
+            assertInstanceOf(PlaylistResult.Started.class, fixture.coordinator.start(PID, "p").get());
+            awaitTrue(() -> activeSongIs(fixture, "song0") != null,
+                    "playlist anchors on the already-playing song without losing tracking");
+            assertTrue(events.contains("started:song0"), "onStarted fired for the new playlist: " + events);
+
+            fixture.advance(1.2);
+            awaitTrue(() -> activeSongIs(fixture, "song1") != null,
+                    "auto-advance still works after starting over the same song");
+        }
+    }
+
+    @Test
+    void startOverActivePlaylistWithSameFirstSongKeepsNewPlaylist() throws Exception {
+        try (Fixture fixture = new Fixture(2)) {
+            seedPlaylist(fixture, "p1", "song0", "song1");
+            seedPlaylist(fixture, "p2", "song0");
+            fixture.coordinator.start(PID, "p1").get();
+            awaitTrue(() -> activeSongIs(fixture, "song0") != null, "p1 starts on song0");
+
+            assertInstanceOf(PlaylistResult.Started.class, fixture.coordinator.start(PID, "p2").get());
+            awaitTrue(() -> {
+                try {
+                    PlaylistResult r = fixture.coordinator.getActive(PID).get();
+                    if (!(r instanceof PlaylistResult.Active(var s))) {
+                        return false;
+                    }
+                    return "p2".equals(s.getPlaylistName()) && "song0".equals(s.getCurrentSongId());
+                } catch (Exception e) {
+                    return false;
+                }
+            }, "replacing playlist p1 with p2 (same first song) keeps p2 active");
+        }
+    }
+
+    @Test
+    void manualNextOnSingleSongPlaylistKeepsPlaylistActive() throws Exception {
+        try (Fixture fixture = new Fixture(1)) {
+            seedPlaylist(fixture, "p", "song0");
+            fixture.coordinator.start(PID, "p").get();
+            awaitTrue(() -> activeSongIs(fixture, "song0") != null, "starts on song0");
+
+            assertInstanceOf(PlaylistResult.Advanced.class, fixture.coordinator.next(PID).get());
+            awaitTrue(() -> activeSongIs(fixture, "song0") != null,
+                    "manual next on a single-song playlist re-plays the song and stays active");
+            assertInstanceOf(PlaylistResult.Active.class, fixture.coordinator.getActive(PID).get(),
+                    "playlist survives the same-song manual advance");
+        }
+    }
+
+    @Test
+    void foreignPlayOfSameSongAfterCleanStartStillInterruptsPlaylist() throws Exception {
+        try (Fixture fixture = new Fixture(2)) {
+            seedPlaylist(fixture, "p", "song0", "song1");
+            fixture.coordinator.start(PID, "p").get();
+            awaitTrue(() -> activeSongIs(fixture, "song0") != null, "starts on song0");
+
+            fixture.api.play(PID, "song0").get();
+            awaitTrue(() -> {
+                try {
+                    return fixture.coordinator.getActive(PID).get() instanceof PlaylistResult.NoActive;
+                } catch (Exception e) {
+                    return false;
+                }
+            }, "a genuine foreign play of the current song interrupts the playlist");
+        }
+    }
+
+    // ------------------------------------------------------------------
     // Phase 6: the 5-playlist limit and atomic setSongs
     // ------------------------------------------------------------------
 

@@ -56,6 +56,17 @@ public interface MusicAPI extends PlaybackOwner {
 
     Optional<PlaybackSession> getSession(UUID playerId);
 
+    /**
+     * Non-blocking read of the player's current session; the future completes on
+     * the playback owner thread. Unlike {@link #getSession(UUID)} it never waits
+     * on the owner thread, so it is safe to call from the server's main/global
+     * thread (GUI ticker, overlay). Implementations backed by the engine override
+     * this with a truly asynchronous read.
+     */
+    default CompletableFuture<Optional<PlaybackSession>> getSessionAsync(UUID playerId) {
+        return CompletableFuture.completedFuture(getSession(playerId));
+    }
+
     /** The player's session-level repeat mode (defaults to {@link RepeatMode#NONE}). */
     RepeatMode getRepeat(UUID playerId);
 

@@ -173,6 +173,26 @@ class StatsGuiFlowTest {
         assertEquals(before, gui.statsData(), "no refresh when the stats view is not open");
     }
 
+    @Test
+    void tickRefreshDoesNotBlockOnSessionRead() {
+        musicAPI.session = session(100);
+        openStatsFromMain();
+        StatsData initial = gui.statsData();
+        assertNotNull(initial);
+        assertEquals(10.0, initial.positionSeconds());
+
+        CompletableFuture<Optional<PlaybackSession>> pending = new CompletableFuture<>();
+        musicAPI.asyncSession = pending;
+        controller.refreshStatsLive(fakePlayer.player(), gui);
+        assertEquals(initial, gui.statsData(), "no refresh while the async session read is pending");
+
+        musicAPI.asyncSession = null;
+        pending.complete(Optional.of(session(500)));
+        StatsData refreshed = gui.statsData();
+        assertEquals(50.0, refreshed.positionSeconds(), "refresh lands once the session snapshot resolves");
+        assertEquals(7, refreshed.stats().songsPlayed(), "accumulated statistics still preserved");
+    }
+
     private static PlaybackSession session(double positionTicks) {
         Song song = new Song("bad-apple",
                 new SongMetadata("", "Zun", "", "", 10, 4, false, 0, 0, 5),
@@ -312,10 +332,19 @@ class StatsGuiFlowTest {
     private static final class FakeMusicAPI implements MusicAPI {
 
         PlaybackSession session;
+        CompletableFuture<Optional<PlaybackSession>> asyncSession;
 
         @Override
         public Optional<PlaybackSession> getSession(UUID playerId) {
             return Optional.ofNullable(session);
+        }
+
+        @Override
+        public CompletableFuture<Optional<PlaybackSession>> getSessionAsync(UUID playerId) {
+            if (asyncSession != null) {
+                return asyncSession;
+            }
+            return MusicAPI.super.getSessionAsync(playerId);
         }
 
         @Override

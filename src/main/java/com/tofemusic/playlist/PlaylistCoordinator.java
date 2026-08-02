@@ -336,6 +336,7 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
                 || (settingsApi != null && settingsApi.getSettings(playerId).shuffle());
         ActivePlaylist activePlaylist = new ActivePlaylist(playerId, playlist.getName(),
                 playlist.getSongIds(), playlist.getRepeat(), effectiveShuffle, random);
+        activePlaylist.markRestarting();
         ActivePlaylist replaced = active.put(playerId, activePlaylist);
         if (replaced != null) {
             engine.stopAsync(playerId);
@@ -438,6 +439,7 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
         }
         if (activePlaylist.isCurrent(session.getSong().id())) {
             activePlaylist.setState(PlaybackState.PLAYING);
+            activePlaylist.consumeRestartFlag();
             boolean started = activePlaylist.isFreshStart();
             activePlaylist.markStarted();
             preloadNextSong(playerId, activePlaylist);
@@ -566,10 +568,12 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
             return completed(new PlaylistResult.EmptyPlaylist(activePlaylist.playlistName()));
         }
         activePlaylist.beginAt(index);
+        activePlaylist.markRestarting();
         String expected = activePlaylist.currentSongId();
         return engine.loadSong(expected).thenCompose(result -> {
             ActivePlaylist current = active.get(playerId);
             if (current != activePlaylist || !activePlaylist.isCurrent(expected)) {
+                activePlaylist.consumeRestartFlag();
                 return completed(new PlaylistResult.NoActive());
             }
             return switch (result) {

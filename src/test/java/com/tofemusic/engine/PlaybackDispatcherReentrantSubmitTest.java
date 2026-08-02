@@ -86,4 +86,38 @@ class PlaybackDispatcherReentrantSubmitTest {
             dispatcher.shutdown();
         }
     }
+
+    @Test
+    void getSessionAsyncDoesNotBlockCallerWhileOwnerThreadBusy() throws Exception {
+        TestSongs.FakePlatform platform = new TestSongs.FakePlatform();
+        TestSongs.CountingNotePlayer player = new TestSongs.CountingNotePlayer();
+        PlaybackEngine engine = new PlaybackEngine(player);
+        PlaybackDispatcher dispatcher = new PlaybackDispatcher(engine, platform, 1);
+        dispatcher.start();
+        try {
+            Song song = TestSongs.syntheticSong("async-read", 10, 10.0);
+            engine.play(PID, song, LoopPolicy.disabled());
+
+            // Occupy the owner thread for a while without blocking this thread,
+            // so a blocking getSession() on the caller would stall.
+            dispatcher.execute(() -> {
+                try {
+                    Thread.sleep(400);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+
+            long start = System.nanoTime();
+            CompletableFuture<Optional<PlaybackSession>> future = dispatcher.getSessionAsync(PID);
+            long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+            assertTrue(elapsedMs < 200, "async read must not block the caller, took " + elapsedMs + " ms");
+
+            Optional<PlaybackSession> snapshot = future.get(5, TimeUnit.SECONDS);
+            assertTrue(snapshot.isPresent(), "async read eventually resolves the session");
+            assertEquals(song.id(), snapshot.get().getSong().id());
+        } finally {
+            dispatcher.shutdown();
+        }
+    }
 }

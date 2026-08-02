@@ -251,25 +251,33 @@ final class GuiController {
         RepeatMode repeat = musicAPI.getRepeat(player.getUniqueId());
         renderPlain(player, gui, view, token, SongsData.provisioning(query, favoritesOnly));
 
-        String currentSongId = musicAPI.getSession(player.getUniqueId())
-                .map(session -> session.getSong().id())
-                .orElse(null);
-        List<String> library;
-        try {
-            library = new ArrayList<>(musicAPI.listSongs());
-        } catch (RuntimeException e) {
-            renderPlain(player, gui, view, token, SongsData.error(messages.format("errors.internal")));
-            return;
-        }
-        Set<String> favorites = favoritesAPI.list(player.getUniqueId());
-        if (favoritesOnly) {
-            library.removeIf(name -> !favorites.contains(name));
-        }
-        List<String> names = (query == null || query.isBlank())
-                ? library
-                : SongFilter.search(library, query);
-        provisionSongs(player, gui, view, token, names, requestedPage, currentSongId, query, favoritesOnly,
-                repeat, favorites);
+        musicAPI.getSessionAsync(player.getUniqueId()).whenComplete((session, error) -> {
+            if (error != null) {
+                return;
+            }
+            String currentSongId = session.map(s -> s.getSong() == null ? null : s.getSong().id()).orElse(null);
+            platform.runOnEntity(player, () -> {
+                if (!gui.matchesToken(token)) {
+                    return;
+                }
+                List<String> library;
+                try {
+                    library = new ArrayList<>(musicAPI.listSongs());
+                } catch (RuntimeException e) {
+                    renderPlain(player, gui, view, token, SongsData.error(messages.format("errors.internal")));
+                    return;
+                }
+                Set<String> favorites = favoritesAPI.list(player.getUniqueId());
+                if (favoritesOnly) {
+                    library.removeIf(name -> !favorites.contains(name));
+                }
+                List<String> names = (query == null || query.isBlank())
+                        ? library
+                        : SongFilter.search(library, query);
+                provisionSongs(player, gui, view, token, names, requestedPage, currentSongId, query, favoritesOnly,
+                        repeat, favorites);
+            });
+        });
     }
 
     private void provisionSongs(Player player, PlayerGui gui, SongsView view, long token,
@@ -358,34 +366,38 @@ final class GuiController {
 
     private void playSong(Player player, String songName) {
         UUID playerId = player.getUniqueId();
-        Optional<PlaybackSession> current = musicAPI.getSession(playerId);
-        if (current.isPresent() && current.get().isActive()) {
-            platform.runOnEntity(player, () -> player.sendMessage(messages.prefixed("play.already-playing")));
-            return;
-        }
-        boolean loop = musicAPI.getRepeat(playerId) != RepeatMode.NONE;
-        musicAPI.play(playerId, songName, loop).whenComplete((result, error) -> {
+        musicAPI.getSessionAsync(playerId).whenComplete((current, error) -> {
             if (error != null) {
-                platform.runOnEntity(player, () -> {
-                    if (player.isOnline()) {
-                        player.sendMessage(messages.prefixed(
-                                "play.parse-failed", "song", songName, "reason", safeReason(error)));
-                    }
-                });
                 return;
             }
-            String feedback = switch (result) {
-                case PlaybackStartResult.Started(var session) ->
-                        messages.prefixed("play.started", "song", session.getSong().id());
-                case PlaybackStartResult.NotFound(String name) ->
-                        messages.prefixed("play.not-found", "song", name);
-                case PlaybackStartResult.ParseFailed(String songId, String message) ->
-                        messages.prefixed("play.parse-failed", "song", songId, "reason", message);
-            };
-            platform.runOnEntity(player, () -> {
-                if (player.isOnline()) {
-                    player.sendMessage(feedback);
+            if (current.isPresent() && current.get().isActive()) {
+                platform.runOnEntity(player, () -> player.sendMessage(messages.prefixed("play.already-playing")));
+                return;
+            }
+            boolean loop = musicAPI.getRepeat(playerId) != RepeatMode.NONE;
+            musicAPI.play(playerId, songName, loop).whenComplete((result, playError) -> {
+                if (playError != null) {
+                    platform.runOnEntity(player, () -> {
+                        if (player.isOnline()) {
+                            player.sendMessage(messages.prefixed(
+                                    "play.parse-failed", "song", songName, "reason", safeReason(playError)));
+                        }
+                    });
+                    return;
                 }
+                String feedback = switch (result) {
+                    case PlaybackStartResult.Started(var session) ->
+                            messages.prefixed("play.started", "song", session.getSong().id());
+                    case PlaybackStartResult.NotFound(String name) ->
+                            messages.prefixed("play.not-found", "song", name);
+                    case PlaybackStartResult.ParseFailed(String songId, String message) ->
+                            messages.prefixed("play.parse-failed", "song", songId, "reason", message);
+                };
+                platform.runOnEntity(player, () -> {
+                    if (player.isOnline()) {
+                        player.sendMessage(feedback);
+                    }
+                });
             });
         });
     }
@@ -725,20 +737,26 @@ final class GuiController {
                 return;
             }
             int playlistCount = listResult instanceof PlaylistResult.Listed(var listed) ? listed.size() : 0;
-            StatsData data = buildStatsData(player, gui, playlistCount);
-            onEntityIfOnline(player, () -> {
-                if (gui.matchesToken(token)) {
-                    gui.setStatsData(data);
-                    renderPage(player, gui, view, token, SongsData.empty(), PlaylistData.empty(), null, data,
-                            SettingsData.empty());
+            musicAPI.getSessionAsync(playerId).whenComplete((session, sessionError) -> {
+                if (!gui.matchesToken(token)) {
+                    return;
                 }
+                StatsData data = buildStatsData(player, gui, playlistCount, session);
+                onEntityIfOnline(player, () -> {
+                    if (gui.matchesToken(token)) {
+                        gui.setStatsData(data);
+                        renderPage(player, gui, view, token, SongsData.empty(), PlaylistData.empty(), null, data,
+                                SettingsData.empty());
+                    }
+                });
             });
         });
     }
 
     /** The full stats snapshot: immutable {@code StatsAPI} data + playlist count + live playback. */
-    private StatsData buildStatsData(Player player, PlayerGui gui, int playlistCount) {
-        LivePlayback live = livePlayback(player);
+    private StatsData buildStatsData(Player player, PlayerGui gui, int playlistCount,
+                                     Optional<PlaybackSession> session) {
+        LivePlayback live = livePlayback(session);
         return StatsData.of(statsAPI.getStats(player.getUniqueId()), live.songId, live.artist, live.state,
                 live.startedAtMillis, live.positionSeconds, live.lengthSeconds, playlistCount);
     }
@@ -746,7 +764,8 @@ final class GuiController {
     /**
      * Ticker path: recomputes only the live playback fields from the current
      * session and re-renders in place, keeping the accumulated statistics and
-     * playlist count untouched. Runs on the entity thread via the ticker.
+     * playlist count untouched. Runs on the entity thread via the ticker, and
+     * reads the session without blocking the main/global thread.
      */
     void refreshStatsLive(Player player, PlayerGui gui) {
         if (!"stats".equals(gui.view())) {
@@ -756,37 +775,46 @@ final class GuiController {
         if (current == null || current.isLoading() || current.hasError()) {
             return;
         }
-        LivePlayback live = livePlayback(player);
-        StatsData refreshed = StatsData.of(current.stats(), live.songId, live.artist, live.state,
-                live.startedAtMillis, live.positionSeconds, live.lengthSeconds, current.playlistCount());
-        gui.setStatsData(refreshed);
+        musicAPI.getSessionAsync(player.getUniqueId()).whenComplete((session, error) -> {
+            if (error != null) {
+                return;
+            }
+            platform.runOnEntity(player, () -> {
+                if (!player.isOnline() || !"stats".equals(gui.view())) {
+                    return;
+                }
+                LivePlayback live = livePlayback(session);
+                StatsData refreshed = StatsData.of(current.stats(), live.songId, live.artist, live.state,
+                        live.startedAtMillis, live.positionSeconds, live.lengthSeconds, current.playlistCount());
+                gui.setStatsData(refreshed);
 
-        MenuView view = views.get("stats");
-        if (view == null) {
-            return;
-        }
-        Inventory inv = gui.inventory();
-        if (inv == null) {
-            return;
-        }
-        ViewRequest request = new ViewRequest(view.id(), gui.page(), null, gui.renderToken(),
-                settings.accentArgb(), settings.pageSize(), permissionsOf(player),
-                SongsData.empty(), PlaylistData.empty(), null, refreshed, SettingsData.empty());
-        MenuPage pageModel = view.render(messages, request);
-        MenuPage previous = gui.currentPage();
-        boolean sameInventory = gui.renderedInventory() == inv;
-        gui.setCurrentPage(pageModel);
-        gui.setRenderedInventory(inv);
-        if (sameInventory) {
-            renderer.renderDiff(inv, previous, pageModel);
-        } else {
-            renderer.render(inv, pageModel);
-        }
+                MenuView view = views.get("stats");
+                if (view == null) {
+                    return;
+                }
+                Inventory inv = gui.inventory();
+                if (inv == null) {
+                    return;
+                }
+                ViewRequest request = new ViewRequest(view.id(), gui.page(), null, gui.renderToken(),
+                        settings.accentArgb(), settings.pageSize(), permissionsOf(player),
+                        SongsData.empty(), PlaylistData.empty(), null, refreshed, SettingsData.empty());
+                MenuPage pageModel = view.render(messages, request);
+                MenuPage previous = gui.currentPage();
+                boolean sameInventory = gui.renderedInventory() == inv;
+                gui.setCurrentPage(pageModel);
+                gui.setRenderedInventory(inv);
+                if (sameInventory) {
+                    renderer.renderDiff(inv, previous, pageModel);
+                } else {
+                    renderer.render(inv, pageModel);
+                }
+            });
+        });
     }
 
     /** Live playback fields derived from the player's current session. */
-    private LivePlayback livePlayback(Player player) {
-        Optional<PlaybackSession> session = musicAPI.getSession(player.getUniqueId());
+    private LivePlayback livePlayback(Optional<PlaybackSession> session) {
         if (session.isEmpty() || session.get().getSong() == null) {
             return LivePlayback.none();
         }

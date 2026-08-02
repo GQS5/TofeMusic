@@ -141,6 +141,11 @@ public final class TofeMusicApi implements MusicAPI {
     }
 
     @Override
+    public CompletableFuture<Optional<PlaybackSession>> getSessionAsync(UUID playerId) {
+        return dispatcher.getSessionAsync(playerId);
+    }
+
+    @Override
     public RepeatMode getRepeat(UUID playerId) {
         return repeat.get(playerId);
     }

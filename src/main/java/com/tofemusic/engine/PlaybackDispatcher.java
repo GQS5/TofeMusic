@@ -184,6 +184,15 @@ public final class PlaybackDispatcher {
         return result == null ? Optional.empty() : result;
     }
 
+    /**
+     * Non-blocking read of the current session; the future completes on the
+     * playback owner thread. Safe to call from the server's main/global thread
+     * (e.g. the GUI ticker or overlay), which {@link #getSession(UUID)} is not.
+     */
+    public CompletableFuture<Optional<PlaybackSession>> getSessionAsync(UUID playerId) {
+        return submitAsync(() -> engine.getSession(playerId));
+    }
+
     public Set<UUID> activePlayers() {
         Set<UUID> result = submit(engine::activePlayers);
         return result == null ? Set.of() : result;

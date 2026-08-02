@@ -133,7 +133,10 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         UUID playerId = player.getUniqueId();
         if (fadeManager != null) {
             fadeManager.startFadeOut(playerId);
-            fadeManager.scheduleAfterFade(playerId, () -> api.stop(playerId));
+            fadeManager.scheduleAfterFade(playerId, () -> {
+                api.stop(playerId);
+                playlistAPI.stop(playerId);
+            });
             deliver(player, messages.prefixed("stop.stopped"));
         } else if (api.stop(playerId)) {
             deliver(player, messages.prefixed("stop.stopped"));

@@ -108,14 +108,28 @@ public final class NowPlayingOverlay implements PlaybackListener {
             } else if (state.isActive()) {
                 double alpha = state.alphaAt(nowMillis);
                 if (alpha > 0.0) {
-                    String line = buildLine(id, state);
-                    display.show(id, OverlayText.colorize(line, gradient, nowMillis, alpha), alpha);
+                    tickShow(id, state, nowMillis, alpha);
                 }
             }
         }
     }
 
-    private String buildLine(UUID playerId, OverlaySession state) {
+    private void tickShow(UUID playerId, OverlaySession state, long nowMillis, double alpha) {
+        if (musicApi == null) {
+            display.show(playerId, OverlayText.colorize(buildLine(playerId, state, Optional.empty()),
+                    gradient, nowMillis, alpha), alpha);
+            return;
+        }
+        musicApi.getSessionAsync(playerId).whenComplete((session, error) -> {
+            if (error != null || sessions.get(playerId) != state) {
+                return;
+            }
+            display.show(playerId, OverlayText.colorize(buildLine(playerId, state, session),
+                    gradient, nowMillis, alpha), alpha);
+        });
+    }
+
+    private String buildLine(UUID playerId, OverlaySession state, Optional<PlaybackSession> session) {
         StringBuilder sb = new StringBuilder();
         sb.append(state.songName());
         if (state.artist() != null && !state.artist().isBlank()) {
@@ -128,12 +142,9 @@ public final class NowPlayingOverlay implements PlaybackListener {
             sb.append("  ");
             sb.append(messages.plainFormat("gui.now-playing.speed", "spd", formatSpeed(settings.playbackSpeed())));
         }
-        if (musicApi != null) {
-            Optional<PlaybackSession> session = musicApi.getSession(playerId);
-            if (session.isPresent() && session.get().getSong() != null) {
-                double progress = session.get().getPositionTicks() / (double) session.get().getSong().lengthTicks();
-                sb.append("  [").append(String.format("%.0f%%", progress * 100)).append("]");
-            }
+        if (session != null && session.isPresent() && session.get().getSong() != null) {
+            double progress = session.get().getPositionTicks() / (double) session.get().getSong().lengthTicks();
+            sb.append("  [").append(String.format("%.0f%%", progress * 100)).append("]");
         }
         return sb.toString();
     }
