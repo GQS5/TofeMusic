@@ -17,6 +17,9 @@ the Architecture Decision Records.
 - [ARCHITECTURE.md](ARCHITECTURE.md) — design philosophy, layer
   responsibilities, the thread-ownership model, and the key decisions that
   shape the codebase.
+- [GUI_ARCHITECTURE.md](GUI_ARCHITECTURE.md) — the in-game GUI design, its
+  presentation-layer contract, and the non-blocking integration rules every
+  view follows.
 
 ## ADRs
 

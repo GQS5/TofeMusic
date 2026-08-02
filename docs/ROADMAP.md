@@ -86,7 +86,7 @@ Turn the `musicdev` dev command into a real player-facing command surface.
 
 ---
 
-## Phase 3 — GUI ⬜
+## Phase 3 — GUI ✅ *(Completed)*
 
 Provide a visual interface for browsing, loading, and controlling playback.
 
@@ -111,6 +111,18 @@ Provide a visual interface for browsing, loading, and controlling playback.
   thread).
 - Works on Paper and Folia; smoke-tested.
 - Docs updated with the GUI's integration contract.
+
+### Notes
+- Landed across **v0.5.0** in a dedicated `gui` package following the
+  GUI_ARCHITECTURE.md contract: pure menu model, thin Bukkit render adapter,
+  `GuiManager`/`GuiController` composition root, and a live `/music gui`.
+  The GUI was built through design + 9 implementation phases (framework,
+  main menu, songs, search, favorites, playlist, statistics, settings, and a
+  polish/UX/performance pass).
+- **Non-blocking integration** (v0.5.0 release blocker): every GUI and overlay
+  session read now uses `MusicAPI.getSessionAsync` → `submitAsync`, so no
+  render path ever blocks the main/global thread on the playback owner thread.
+  See [GUI_ARCHITECTURE.md](GUI_ARCHITECTURE.md).
 
 ---
 
@@ -258,6 +270,37 @@ Prove the format-agnostic core by adding more ingest formats.
 - Each produces a `Song` verified by engine tests (playback + loop).
 - Live smoke test loads a MIDI/JSON song on Folia without stalls.
 - Documentation updated: parser registration, format notes, known limitations.
+
+---
+
+## Phase 9 — Release Stabilization ✅ *(Completed in v0.5.0)*
+
+The audit-and-fix pass that removes the last blockers to declaring a stable
+release. Every blocker is first reproduced as a failing regression test, then
+fixed without changing the architecture or the public API.
+
+### Goals
+- **Playlist start race** — same-song playlist starts and single-song manual
+  next/previous must not clear the just-started `ActivePlaylist`. Fixed by
+  reusing the existing restart-flag mechanism in `start`/`playAt`.
+- **Non-blocking GUI reads** — overlay ticker and GUI action/ticker paths must
+  never block on the playback owner thread. Added `getSessionAsync`
+  (`submitAsync`) and routed every GUI/overlay read through it.
+- **Fade vs playlist race** — `/music stop` with fade must clear the active
+  playlist even when the song ends inside the fade window. The delayed fade
+  action now also routes through `PlaylistAPI.stop`.
+
+### Non-goals
+- No architectural redesign — fixes reuse existing mechanisms (restart flag,
+  `submitAsync`, coordinator stop semantics).
+- No new features; the focus is proving the existing surface is stable.
+
+### Acceptance criteria
+- Full suite green: **733 tests, 0 failures, 0 errors, 9 skipped**. ✅
+- Each of the three blockers reproduced red before the fix and green after
+  (9 regression tests total). ✅
+- No public-API or engine breakage; all existing behavior tests still pass. ✅
+- This phase is the gate that makes **v1.0.0 Stable** approvable. ✅
 
 ---
 

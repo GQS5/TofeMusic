@@ -236,6 +236,10 @@ derivations.
   `playAsync`/`pauseAsync`/`resumeAsync`/`stopAsync`, `getSession`,
   `listSongs`) consumed by higher layers such as the playlist coordinator.
 - `TofeMusicApi` — the implementation; thin delegation to dispatcher + library.
+- `MusicAPI.getSessionAsync` — **non-blocking** session read via
+  `PlaybackDispatcher.submitAsync`. GUI/overlay rendering must use this;
+  the blocking `getSession` is only for command-thread reads. See
+  [GUI_ARCHITECTURE.md](GUI_ARCHITECTURE.md).
 - `SongLoadResult` / `PlaybackStartResult` — sealed, typed outcomes.
 - `CacheStats` — cache metrics value object.
 - `PlaybackListener` — observer callbacks (`onStart`, `onPause`, `onResume`,

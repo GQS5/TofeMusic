@@ -3,19 +3,19 @@
 A format-agnostic, thread-safe music engine for Minecraft servers built on
 **Paper** and **Folia**.
 
-> **Status: v0.5.0-alpha — production hardening & playback experience.**
+> **Status: v0.5.0 — stable release.**
 
 ## Current version
 
 | Field | Value |
 | --- | --- |
-| Version | **v0.5.0-alpha** |
-| Development status | Production hardening & playback experience |
+| Version | **v0.5.0** |
+| Development status | Stable — all v1.0.0 release blockers resolved |
 | Minecraft | 1.21.x (`api-version: '1.21'`) |
 | Java | **21** (JDK 21 toolchain) |
 | Platforms | **Paper and Folia** (`folia-supported: true`) |
 | Build | Gradle 8.8 (wrapper included) |
-| Tests | 721 tests, 0 failures, 0 errors, 9 skipped |
+| Tests | 733 tests, 0 failures, 0 errors, 9 skipped |
 
 ## What it does today
 
@@ -39,16 +39,21 @@ A format-agnostic, thread-safe music engine for Minecraft servers built on
 - **Now Playing overlay** — configurable boss-bar or action-bar display.
 - **GUI** (`/music gui`) — interactive inventory-based music browser with
   settings, playlists, song search, stats, and favoriting.
+- **Non-blocking GUI reads** — every GUI/overlay session read goes through
+  `MusicAPI.getSessionAsync` (`PlaybackDispatcher.submitAsync`), so rendering
+  never blocks the main/global thread waiting on the playback owner thread.
 - **Per-player settings** persisted to YAML — volume, preference toggles,
   overlay style, and GUI page size.
 - **Favorites system** — bookmark songs across sessions with persisted YAML store.
 - **Playback stats** — per-player song and artist play counts persisted to YAML.
 - **Production-hardened** — 11 bugs fixed across persistence, memory, command
-  safety, and configuration with no engine changes.
+  safety, and configuration, plus the three v1.0.0 release blockers resolved
+  with regression tests: the playlist start race, blocking GUI session reads,
+  and the fade-vs-playlist stop race.
 
 ## Quick start (server owners)
 
-1. Drop the `TofeMusic-0.5.0-alpha.jar` into your `plugins` folder.
+1. Drop the `TofeMusic-0.5.0.jar` into your `plugins` folder.
 2. Start the server once, then put `.nbs` files into `plugins/TofeMusic/songs/`.
 3. Run `/music reload` (or restart), then `/music list`.
 4. Use `/music play <song>` to play. Everything else is in `/music help`.
@@ -126,6 +131,7 @@ straight to [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - [COMMANDS.md](docs/COMMANDS.md) — full command, permission, and message reference
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) — why the structure is the way it is
+- [GUI_ARCHITECTURE.md](docs/GUI_ARCHITECTURE.md) — the in-game GUI design and its integration contract
 - [DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) — lifecycles, thread model, folder layout
 - [TESTING.md](docs/TESTING.md) — testing strategy and coverage
 - [CONTRIBUTING.md](docs/CONTRIBUTING.md) — engineering contract and invariants

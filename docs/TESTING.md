@@ -42,8 +42,10 @@ Two hard rules:
 | Smoke | Real plugin on a live server | `/tmp/folia-test/run_smoke.sh` (out-of-repo harness) | Real Folia JVM |
 | Runtime-gated | Assertions needing `org.bukkit.Sound` | `SoundMapperTest` (skipped via `assumeTrue`) | Needs server runtime |
 
-Current suite: **164 tests, 0 failures, 2 skipped** (the two Sound-enum
-assertions, skipped only where no server runtime is present).
+Current suite: **733 tests, 0 failures, 0 errors, 9 skipped** (skipped only
+where no server runtime is present: the two `org.bukkit.Sound` assertions in
+`SoundMapperTest`, five in `MappedSoundCacheTest`, and two in
+`IconFactoryTest`, all gated via `assumeTrue`).
 
 ---
 
@@ -363,6 +365,6 @@ open build/reports/tests/test/index.html
 
 Acceptance criteria for any change:
 
-- `clean build` green, 0 failures (2 skipped is expected and documented).
+- `clean build` green, 0 failures (9 skipped is expected and documented).
 - New behavior has a deterministic unit test.
 - Bug fixes ship with a regression test that failed before the fix.

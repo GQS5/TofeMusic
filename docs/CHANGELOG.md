@@ -7,7 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-08-02
+
 ### Added
+
+- **The three v1.0.0 release blockers resolved** — found by the release
+  stabilization audit, reproduced as failing regression tests, and fixed with
+  no architectural or public-API breakage:
+  - **Playlist start race** — starting a playlist whose first song matches
+    the currently playing song (or manually `next`/`previous` on a single-song
+    playlist) used to clear the just-started `ActivePlaylist`, because the
+    engine's internal stop was treated as a foreign interruption. `start` and
+    `playAt` now reuse the restart flag (the same mechanism repeat-toggle
+    already used), and `onStart` consumes it so a play with no prior session
+    leaves no stale suppression.
+  - **Blocking GUI session reads** — the now-playing overlay ticker (main/
+    global thread) and the GUI action/ticker paths called
+    `MusicAPI.getSession()`, which blocks up to 5 s waiting on the playback
+    owner thread. Added a non-blocking `PlaybackDispatcher.getSessionAsync`
+    (via `submitAsync`) and a `MusicAPI.getSessionAsync` default; every
+    GUI/overlay session read now routes through it, with continuations
+    re-dispatched on the entity thread behind the existing render token.
+  - **Fade vs playlist race** — `/music stop` with fade enabled only stopped
+    the engine, so when the song finished inside the fade window the active
+    playlist was never cleared and the delayed auto-advance started the next
+    song after the player asked to stop. The delayed fade action now also
+    routes through `PlaylistAPI.stop` so the playlist is always cleared with
+    exactly one `onStopped` event.
+  - 9 new regression tests: playlist start/advance same-song survival (4),
+    non-blocking async session reads (3), and fade-stop playlist clearing (2).
 
 - **Production hardening (Phase 14 — Stability, safety, reliability)** —
   comprehensive audit and defensive improvements across all layers: persistence
@@ -695,7 +723,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - NBS parser and song model.
 
 <!-- Update these URLs once the remote repository URL is known. -->
-[Unreleased]: https://github.com/GQS5/TofeMusic/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/GQS5/TofeMusic/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/GQS5/TofeMusic/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/GQS5/TofeMusic/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/GQS5/TofeMusic/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/GQS5/TofeMusic/compare/v0.3.0...v0.3.1
