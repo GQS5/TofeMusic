@@ -30,6 +30,7 @@ final class ActivePlaylist {
     private PlaylistRepeat repeat;
     private boolean shuffle;
     private boolean freshStart = true;
+    private boolean restarting;
 
     ActivePlaylist(UUID playerId, String playlistName, List<String> persistedOrder,
                    PlaylistRepeat repeat, boolean shuffle, Random random) {
@@ -152,6 +153,26 @@ final class ActivePlaylist {
 
     synchronized void markStarted() {
         freshStart = false;
+    }
+
+    /**
+     * Marks the playlist as mid-restart. An internal restart of the current
+     * song (repeat toggle) goes through the engine, which stops the existing
+     * session before playing the new one; the coordinator must not treat that
+     * internal stop as the player stopping the playlist.
+     */
+    synchronized void markRestarting() {
+        restarting = true;
+    }
+
+    /**
+     * Returns and clears the restart flag. True only when the last stop event
+     * was caused by an internal restart rather than an explicit playlist stop.
+     */
+    synchronized boolean consumeRestartFlag() {
+        boolean was = restarting;
+        restarting = false;
+        return was;
     }
 
     /** Toggles shuffle, keeping the current song anchored at the same cursor position. */

@@ -35,6 +35,7 @@ public final class PlaybackDispatcher {
     private final ExecutorService executor;
     private final AtomicBoolean tickPending = new AtomicBoolean();
     private final Logger logger = Logger.getLogger("TofeMusic");
+    private volatile Thread ownerThread;
     private PlaybackProfiler profiler = PlaybackProfiler.noop();
 
     public PlaybackDispatcher(PlaybackEngine engine, PlatformScheduler platform, long periodTicks) {
@@ -42,6 +43,7 @@ public final class PlaybackDispatcher {
         this.executor = Executors.newSingleThreadExecutor(r -> {
             Thread thread = new Thread(r, "TofeMusic-Playback");
             thread.setDaemon(true);
+            ownerThread = thread;
             return thread;
         });
         this.scheduler = new PlaybackScheduler(platform, this::submitTick, periodTicks);
@@ -84,6 +86,17 @@ public final class PlaybackDispatcher {
     }
 
     public <T> T submit(Callable<T> task) {
+        if (Thread.currentThread() == ownerThread) {
+            // Re-entrant call from an owner-thread callback (e.g. a playlist
+            // pause/resume thenApply). Executing inline is safe because we are
+            // already serialized on the owner thread; queueing would deadlock.
+            try {
+                return task.call();
+            } catch (Exception e) {
+                logger.log(Level.WARNING, "TofeMusic: re-entrant playback engine task failed", e);
+                return null;
+            }
+        }
         try {
             return executor.submit(task).get(SUBMIT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (InterruptedException e) {

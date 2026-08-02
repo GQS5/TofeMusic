@@ -586,6 +586,29 @@ class PlaylistCoordinatorTest {
         }
     }
 
+    @Test
+    void repeatToggleKeepsActivePlaylistActive() throws Exception {
+        try (Fixture fixture = new Fixture(2)) {
+            seedPlaylist(fixture, "p", "song0", "song1");
+            fixture.coordinator.setRepeat("p", PlaylistRepeat.NONE).get();
+            fixture.coordinator.start(PID, "p").get();
+            awaitTrue(() -> activeSongIs(fixture, "song0") != null, "starts on song0");
+
+            fixture.coordinator.setRepeat("p", PlaylistRepeat.ALL).get();
+
+            awaitTrue(() -> activeSongIs(fixture, "song0") != null,
+                    "playlist stays active after repeat toggle restarts the song");
+            assertEquals(PlaylistRepeat.ALL, activeSnapshot(fixture).getRepeat(),
+                    "repeat mode applied to the stored playlist");
+            assertTrue(fixture.api.getSession(PID).isPresent(),
+                    "engine session replaced by the restart, still present");
+
+            fixture.coordinator.next(PID).get();
+            awaitTrue(() -> activeSongIs(fixture, "song1") != null,
+                    "playlist still advances after the restart");
+        }
+    }
+
     // ------------------------------------------------------------------
     // Phase 6: the 5-playlist limit and atomic setSongs
     // ------------------------------------------------------------------

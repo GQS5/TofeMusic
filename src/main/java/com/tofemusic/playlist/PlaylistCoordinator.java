@@ -475,6 +475,12 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
         UUID playerId = session.getPlayerId();
         ActivePlaylist activePlaylist = active.get(playerId);
         if (activePlaylist != null && activePlaylist.isCurrent(session.getSong().id())) {
+            if (activePlaylist.consumeRestartFlag()) {
+                // Internal restart (repeat toggle): the engine stopped the old
+                // session to replace it with the same song. The playlist stays
+                // active; the replacement's onStart re-anchors it.
+                return;
+            }
             active.remove(playerId, activePlaylist);
             fireStopped(activePlaylist.snapshot(session.getPositionTicks()));
         }
@@ -592,9 +598,11 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
         if (songId == null) {
             return;
         }
+        activePlaylist.markRestarting();
         activePlaylist.beginAt(index);
         engine.loadSong(songId).thenCompose(result -> {
             if (!activePlaylist.isCurrent(songId)) {
+                activePlaylist.consumeRestartFlag();
                 return CompletableFuture.<PlaylistResult>completedFuture(null);
             }
             return switch (result) {
@@ -604,8 +612,14 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
                     yield engine.playAsync(playerId, song, policy)
                             .thenApply(session -> null);
                 }
-                case SongLoadResult.NotFound() -> CompletableFuture.completedFuture(null);
-                case SongLoadResult.ParseFailed(String id, String message) -> CompletableFuture.completedFuture(null);
+                case SongLoadResult.NotFound() -> {
+                    activePlaylist.consumeRestartFlag();
+                    yield CompletableFuture.<PlaylistResult>completedFuture(null);
+                }
+                case SongLoadResult.ParseFailed(String id, String message) -> {
+                    activePlaylist.consumeRestartFlag();
+                    yield CompletableFuture.<PlaylistResult>completedFuture(null);
+                }
             };
         });
     }
