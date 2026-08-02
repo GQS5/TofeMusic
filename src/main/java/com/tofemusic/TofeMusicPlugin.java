@@ -139,7 +139,8 @@ public final class TofeMusicPlugin extends JavaPlugin {
                 config.getGuiNowPlayingTimeoutSeconds() * 1000L,
                 config.getGuiPageSize(),
                 config.isGuiMiniPlayerEnabled(),
-                config.getGuiAccentArgb());
+                config.getGuiAccentArgb(),
+                config.getGuiFrameMaterial());
         BukkitAnvilPrompt anvilPrompt = new BukkitAnvilPrompt(platform);
         guiManager = new GuiManager(musicAPI, playlistCoordinator, platform, messages, guiSettings,
                 getLogger(), anvilPrompt, favoritesService, statsTracker, settingsService);
@@ -158,7 +159,7 @@ public final class TofeMusicPlugin extends JavaPlugin {
                     nowPlayingOverlay.tick(System.currentTimeMillis());
                 }
                 fadeManager.tick();
-                guiManager.tickLiveStats();
+                guiManager.tickLiveGui();
             }, config.getSchedulerPeriodTicks());
             overlayTicker.start();
         }

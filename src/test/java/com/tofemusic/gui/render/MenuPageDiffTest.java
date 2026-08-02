@@ -1,8 +1,11 @@
 package com.tofemusic.gui.render;
 
+import com.tofemusic.gui.menu.BarLayout;
 import com.tofemusic.gui.menu.Icon;
+import com.tofemusic.gui.menu.MenuAction;
 import com.tofemusic.gui.menu.MenuItem;
 import com.tofemusic.gui.menu.MenuPage;
+import com.tofemusic.gui.menu.MenuSlot;
 import com.tofemusic.gui.menu.Slots;
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +34,7 @@ class MenuPageDiffTest {
     void aSingleChangedRowYieldsJustThatSlot() {
         MenuPage before = contentPage("test", ACCENT, List.of("A", "B", "C"));
         MenuPage after = contentPage("test", ACCENT, List.of("A", "X", "C"));
-        assertEquals(List.of(1), MenuPageDiff.changedSlots(before, after),
+        assertEquals(List.of(Slots.cardSlot(1)), MenuPageDiff.changedSlots(before, after),
                 "only the row that changed is rewritten");
     }
 
@@ -90,6 +93,7 @@ class MenuPageDiffTest {
         return new MenuPage.Builder(id, "parent")
                 .accent(accent)
                 .content(rows.stream().map(MenuPageDiffTest::row).toList())
+                .bar(testBar())
                 .build();
     }
 
@@ -102,11 +106,24 @@ class MenuPageDiffTest {
                 .back(row("Back"))
                 .paging(row("Prev"), row(breadcrumb), row("Next"))
                 .header(row(breadcrumb))
+                .bar(testBar())
                 .build();
     }
 
     private static MenuItem row(String name) {
         return MenuItem.of(Icon.of("note"), name);
+    }
+
+    private static BarLayout testBar() {
+        return new BarLayout(List.of(
+                MenuSlot.of(Slots.BAR_CLOSE, MenuItem.of(Icon.of("close"), "Close"), new MenuAction.Close()),
+                MenuSlot.of(Slots.BAR_REPEAT, MenuItem.of(Icon.of("repeat"), "Repeat"), new MenuAction.Repeat()),
+                MenuSlot.of(Slots.BAR_PREV, MenuItem.of(Icon.of("prev"), "Prev"), null),
+                MenuSlot.of(Slots.BAR_PLAY, MenuItem.of(Icon.of("play"), "Play"), new MenuAction.PlayPause()),
+                MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), null),
+                MenuSlot.of(Slots.BAR_FAVORITE, MenuItem.of(Icon.of("favorite"), "Favorite"), null),
+                MenuSlot.of(Slots.BAR_SHUFFLE, MenuItem.of(Icon.of("shuffle"), "Shuffle"), new MenuAction.Shuffle()),
+                MenuSlot.of(Slots.BAR_STATUS, MenuItem.of(Icon.of("status"), "Status"), null)));
     }
 
     private static List<Integer> fullSlots() {

@@ -1,11 +1,13 @@
 package com.tofemusic.gui.view;
 
 import com.tofemusic.gui.menu.Icon;
+import com.tofemusic.gui.menu.IconRegistry;
 import com.tofemusic.gui.menu.MenuAction;
 import com.tofemusic.gui.menu.MenuItem;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.PageState;
 import com.tofemusic.gui.menu.Slots;
+import com.tofemusic.gui.menu.TransportBar;
 import com.tofemusic.settings.PlayerSettings;
 import com.tofemusic.settings.SettingKey;
 import com.tofemusic.messages.Messages;
@@ -20,13 +22,13 @@ import java.util.Locale;
  * right-click moves to the previous value (booleans toggle either way), and
  * the change is applied, persisted and the menu re-rendered by the controller
  * — there is no Apply button. Section headers (Playback / Overlay / Player /
- * GUI) are informational and have no action.
+ * GUI) are informational and have no action. The grid is a fixed 21 per page,
+ * so the old page-size row is gone.
  */
 public final class SettingsView implements MenuView {
 
     private static final String ID = "settings";
     private static final String PARENT_ID = "main";
-    private static final int ACCENT = 0xFFFFAA00;
 
     @Override
     public String id() {
@@ -79,38 +81,35 @@ public final class SettingsView implements MenuView {
                 onOff(messages, s.autoPlayNext()), "gui.settings.auto-play-next.lore",
                 SettingKey.AUTO_PLAY_NEXT);
 
-        rows.add(section(messages, "gui.settings.section.gui"));
-        addSetting(rows, actions, messages, "gui.settings.page-size", String.valueOf(s.pageSize()),
-                "gui.settings.page-size.lore", SettingKey.PAGE_SIZE);
-
-        MenuItem back = new MenuItem(Icon.of("back"), messages.format("gui.nav.back"),
+        MenuItem back = new MenuItem(Icon.of(IconRegistry.BACK), messages.format("gui.nav.back"),
                 List.of(messages.format("gui.nav.back.lore")));
-        MenuItem header = MenuItem.of(Icon.of("header"), messages.format("gui.settings.breadcrumb"));
-        MenuItem close = new MenuItem(Icon.of("close"), messages.format("gui.nav.close"),
-                List.of(messages.format("gui.nav.close.lore")));
+        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.settings.breadcrumb"));
+        MenuItem hint = MenuItem.of(Icon.of(IconRegistry.INFO), messages.format("gui.settings.hint"));
 
         MenuPage.Builder builder = new MenuPage.Builder(ID, PARENT_ID)
                 .state(PageState.CONTENT)
                 .breadcrumb(messages.format("gui.settings.breadcrumb"))
-                .accent(ACCENT)
+                .accent(request.accentArgb())
+                .bar(TransportBar.build(messages, request.transport()))
                 .content(rows)
                 .header(header)
                 .back(back)
-                .primary(close, new MenuAction.Close());
+                .context(0, hint);
         for (RowAction row : actions) {
-            int slot = Slots.CONTENT_FIRST + row.index();
+            int slot = Slots.cardSlot(row.index());
             builder.slot(slot, rows.get(row.index()), new MenuAction.NextSetting(row.key().name()));
         }
         return builder.build();
     }
 
     private MenuPage loadingPage(Messages messages, ViewRequest request) {
-        MenuItem loading = MenuItem.of(Icon.of("note"), messages.format("gui.loading"));
-        MenuItem header = MenuItem.of(Icon.of("header"), messages.format("gui.settings.breadcrumb"));
+        MenuItem loading = MenuItem.of(Icon.of(IconRegistry.NOTE), messages.format("gui.loading"));
+        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.settings.breadcrumb"));
         return new MenuPage.Builder(ID, PARENT_ID)
                 .state(PageState.LOADING)
                 .breadcrumb(messages.format("gui.settings.breadcrumb"))
-                .accent(ACCENT)
+                .accent(request.accentArgb())
+                .bar(TransportBar.build(messages, request.transport()))
                 .content(List.of(loading))
                 .header(header)
                 .back(backItem(messages))
@@ -118,14 +117,15 @@ public final class SettingsView implements MenuView {
     }
 
     private MenuPage errorPage(Messages messages, ViewRequest request, String reason) {
-        MenuItem error = new MenuItem(Icon.of("close"), messages.format("gui.settings.error"),
+        MenuItem error = new MenuItem(Icon.of(IconRegistry.CLOSE), messages.format("gui.settings.error"),
                 List.of(messages.format("gui.settings.error.lore", "reason", reason)));
-        MenuItem retry = MenuItem.of(Icon.of("refresh"), messages.format("gui.error.retry"));
-        MenuItem header = MenuItem.of(Icon.of("header"), messages.format("gui.settings.breadcrumb"));
+        MenuItem retry = MenuItem.of(Icon.of(IconRegistry.REFRESH), messages.format("gui.error.retry"));
+        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.settings.breadcrumb"));
         return new MenuPage.Builder(ID, PARENT_ID)
                 .state(PageState.ERROR)
                 .breadcrumb(messages.format("gui.settings.breadcrumb"))
-                .accent(ACCENT)
+                .accent(request.accentArgb())
+                .bar(TransportBar.build(messages, request.transport()))
                 .content(List.of(error))
                 .header(header)
                 .back(backItem(messages))
@@ -141,14 +141,13 @@ public final class SettingsView implements MenuView {
     }
 
     private static MenuItem section(Messages messages, String sectionKey) {
-        return MenuItem.of(Icon.of("header"), messages.format(sectionKey));
+        return MenuItem.of(Icon.of(IconRegistry.SECTION), messages.format(sectionKey));
     }
 
     private static MenuItem settingRow(Messages messages, String labelKey, String value, String loreKey,
                                        SettingKey key) {
         List<String> lore = new ArrayList<>();
         lore.add(messages.format(loreKey));
-        lore.add(messages.format("gui.settings.hint"));
         return new MenuItem(Icon.of(iconFor(key)), messages.format(labelKey) + " "
                 + messages.format("gui.value.highlight", "value", value), lore);
     }
@@ -180,20 +179,20 @@ public final class SettingsView implements MenuView {
 
     private static String iconFor(SettingKey key) {
         return switch (key) {
-            case VOLUME -> "volume";
-            case SPEED -> "speed";
-            case REPEAT -> "repeat";
-            case SHUFFLE -> "shuffle";
-            case OVERLAY_ENABLED -> "overlay";
-            case OVERLAY_STYLE -> "overlay-style";
-            case AUTO_RESUME -> "auto-resume";
-            case AUTO_PLAY_NEXT -> "auto-play";
-            case PAGE_SIZE -> "page";
+            case VOLUME -> IconRegistry.VOLUME;
+            case SPEED -> IconRegistry.SPEED;
+            case REPEAT -> IconRegistry.REPEAT;
+            case SHUFFLE -> IconRegistry.SHUFFLE;
+            case OVERLAY_ENABLED -> IconRegistry.OVERLAY;
+            case OVERLAY_STYLE -> IconRegistry.OVERLAY_STYLE;
+            case AUTO_RESUME -> IconRegistry.AUTO_RESUME;
+            case AUTO_PLAY_NEXT -> IconRegistry.AUTO_PLAY;
+            case PAGE_SIZE -> IconRegistry.PAGE;
         };
     }
 
     private static MenuItem backItem(Messages messages) {
-        return new MenuItem(Icon.of("back"), messages.format("gui.nav.back"),
+        return new MenuItem(Icon.of(IconRegistry.BACK), messages.format("gui.nav.back"),
                 List.of(messages.format("gui.nav.back.lore")));
     }
 

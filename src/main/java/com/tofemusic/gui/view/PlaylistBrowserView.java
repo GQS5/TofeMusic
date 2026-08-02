@@ -2,12 +2,14 @@ package com.tofemusic.gui.view;
 
 import com.tofemusic.api.PlaylistInfo;
 import com.tofemusic.gui.menu.Icon;
+import com.tofemusic.gui.menu.IconRegistry;
 import com.tofemusic.gui.menu.MenuAction;
 import com.tofemusic.gui.menu.MenuItem;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.PageState;
 import com.tofemusic.gui.menu.Paging;
 import com.tofemusic.gui.menu.Slots;
+import com.tofemusic.gui.menu.TransportBar;
 import com.tofemusic.model.PlaylistRepeat;
 import com.tofemusic.messages.Messages;
 
@@ -26,7 +28,6 @@ public final class PlaylistBrowserView implements MenuView {
 
     private static final String ID = "playlists";
     private static final String PARENT_ID = "main";
-    private static final int ACCENT = 0xFF00AA00;
 
     @Override
     public String id() {
@@ -61,28 +62,29 @@ public final class PlaylistBrowserView implements MenuView {
         }
 
         MenuItem back = backItem(messages);
-        MenuItem create = new MenuItem(Icon.of("create"), messages.format("gui.playlists.create"),
+        MenuItem create = new MenuItem(Icon.of(IconRegistry.CREATE), messages.format("gui.playlists.create"),
                 List.of(messages.format("gui.playlists.create.lore")));
-        MenuItem header = MenuItem.of(Icon.of("header"), messages.format("gui.playlists.breadcrumb"));
-        MenuItem prev = MenuItem.of(Icon.of("prev"), messages.format("gui.nav.prev-page"));
-        MenuItem indicator = MenuItem.of(Icon.of("page"),
+        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.playlists.breadcrumb"));
+        MenuItem prev = MenuItem.of(Icon.of(IconRegistry.PREV), messages.format("gui.nav.prev-page"));
+        MenuItem indicator = MenuItem.of(Icon.of(IconRegistry.PAGE),
                 messages.format("gui.nav.page", "page", String.valueOf(slice.page()),
                         "pages", String.valueOf(slice.pages())));
-        MenuItem next = MenuItem.of(Icon.of("next"), messages.format("gui.nav.next-page"));
+        MenuItem next = MenuItem.of(Icon.of(IconRegistry.NEXT), messages.format("gui.nav.next-page"));
 
         MenuPage.Builder builder = new MenuPage.Builder(ID, PARENT_ID)
                 .state(PageState.CONTENT)
                 .breadcrumb(messages.format("gui.playlists.breadcrumb"))
-                .accent(ACCENT)
+                .accent(request.accentArgb())
                 .page(slice.page())
                 .pages(slice.pages())
                 .content(rows)
+                .bar(TransportBar.build(messages, request.transport()))
                 .header(header)
                 .back(back)
                 .paging(prev, indicator, next)
                 .primary(create, new MenuAction.CreatePlaylist());
         for (int i = 0; i < slice.items().size(); i++) {
-            int slot = Slots.CONTENT_FIRST + i;
+            int slot = Slots.cardSlot(i);
             builder.slot(slot, rows.get(i), new MenuAction.OpenPlaylist(slice.items().get(i).name()));
         }
         return builder.build();
@@ -90,32 +92,28 @@ public final class PlaylistBrowserView implements MenuView {
 
     private static MenuItem playlistRow(Messages messages, PlaylistInfo info, boolean active) {
         List<String> lore = new ArrayList<>();
-        if (active) {
-            lore.add(messages.format("gui.playlists.row.playing"));
-        }
-        lore.add(messages.format("gui.playlists.row.count", "count", String.valueOf(info.entryCount())));
-        lore.add(messages.format("gui.playlists.row.repeat", "value",
-                highlight(messages, repeatName(messages, info.repeat()))));
-        lore.add(messages.format("gui.playlists.row.shuffle", "value",
-                highlight(messages, messages.format(info.shuffle() ? "gui.value.on" : "gui.value.off"))));
+        lore.add(messages.format("gui.playlists.row.meta", "count", String.valueOf(info.entryCount()),
+                "repeat", highlight(messages, repeatName(messages, info.repeat())),
+                "shuffle", highlight(messages, messages.format(info.shuffle() ? "gui.value.on" : "gui.value.off"))));
         lore.add(messages.format("gui.playlists.row.play-hint"));
         String name = active
                 ? messages.format("gui.songs.row.playing-marker") + " " + info.name()
                 : info.name();
-        Icon icon = active ? Icon.glowing("playlist") : Icon.of("playlist");
+        Icon icon = active ? Icon.glowing(IconRegistry.PLAYLIST) : Icon.of(IconRegistry.PLAYLIST);
         return new MenuItem(icon, name, lore);
     }
 
     private MenuPage emptyPage(Messages messages, ViewRequest request) {
-        MenuItem illustration = new MenuItem(Icon.of("info"), messages.format("gui.playlists.empty"),
+        MenuItem illustration = new MenuItem(Icon.of(IconRegistry.INFO), messages.format("gui.playlists.empty"),
                 List.of(messages.format("gui.playlists.empty.lore")));
-        MenuItem create = new MenuItem(Icon.of("create"), messages.format("gui.playlists.create"),
+        MenuItem create = new MenuItem(Icon.of(IconRegistry.CREATE), messages.format("gui.playlists.create"),
                 List.of(messages.format("gui.playlists.create.lore")));
-        MenuItem header = MenuItem.of(Icon.of("header"), messages.format("gui.playlists.breadcrumb"));
+        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.playlists.breadcrumb"));
         return new MenuPage.Builder(ID, PARENT_ID)
                 .state(PageState.EMPTY)
                 .breadcrumb(messages.format("gui.playlists.breadcrumb"))
-                .accent(ACCENT)
+                .accent(request.accentArgb())
+                .bar(TransportBar.build(messages, request.transport()))
                 .content(List.of(illustration))
                 .header(header)
                 .back(backItem(messages))
@@ -124,12 +122,13 @@ public final class PlaylistBrowserView implements MenuView {
     }
 
     private MenuPage loadingPage(Messages messages, ViewRequest request) {
-        MenuItem loading = MenuItem.of(Icon.of("note"), messages.format("gui.loading"));
-        MenuItem header = MenuItem.of(Icon.of("header"), messages.format("gui.playlists.breadcrumb"));
+        MenuItem loading = MenuItem.of(Icon.of(IconRegistry.NOTE), messages.format("gui.loading"));
+        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.playlists.breadcrumb"));
         return new MenuPage.Builder(ID, PARENT_ID)
                 .state(PageState.LOADING)
                 .breadcrumb(messages.format("gui.playlists.breadcrumb"))
-                .accent(ACCENT)
+                .accent(request.accentArgb())
+                .bar(TransportBar.build(messages, request.transport()))
                 .content(List.of(loading))
                 .header(header)
                 .back(backItem(messages))
@@ -137,14 +136,15 @@ public final class PlaylistBrowserView implements MenuView {
     }
 
     private MenuPage errorPage(Messages messages, ViewRequest request, String reason) {
-        MenuItem error = new MenuItem(Icon.of("close"), messages.format("gui.playlists.error"),
+        MenuItem error = new MenuItem(Icon.of(IconRegistry.CLOSE), messages.format("gui.playlists.error"),
                 List.of(messages.format("gui.playlists.error.lore", "reason", reason)));
-        MenuItem retry = MenuItem.of(Icon.of("refresh"), messages.format("gui.error.retry"));
-        MenuItem header = MenuItem.of(Icon.of("header"), messages.format("gui.playlists.breadcrumb"));
+        MenuItem retry = MenuItem.of(Icon.of(IconRegistry.REFRESH), messages.format("gui.error.retry"));
+        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.playlists.breadcrumb"));
         return new MenuPage.Builder(ID, PARENT_ID)
                 .state(PageState.ERROR)
                 .breadcrumb(messages.format("gui.playlists.breadcrumb"))
-                .accent(ACCENT)
+                .accent(request.accentArgb())
+                .bar(TransportBar.build(messages, request.transport()))
                 .content(List.of(error))
                 .header(header)
                 .back(backItem(messages))
@@ -163,7 +163,7 @@ public final class PlaylistBrowserView implements MenuView {
     }
 
     static MenuItem backItem(Messages messages) {
-        return new MenuItem(Icon.of("back"), messages.format("gui.nav.back"),
+        return new MenuItem(Icon.of(IconRegistry.BACK), messages.format("gui.nav.back"),
                 List.of(messages.format("gui.nav.back.lore")));
     }
 }

@@ -74,7 +74,7 @@ class PlaylistGuiFlowTest {
 
     private static final Messages MESSAGES = Messages.defaults();
     private static final GuiSettings SETTINGS = new GuiSettings(
-            true, GuiOverlayStyle.ACTIONBAR, 5000, 24, false, 0xFF55FFFF);
+            true, GuiOverlayStyle.ACTIONBAR, 5000, 24, false, 0xFF55FFFF, "accent");
     private static final PlatformScheduler DIRECT = new PlatformScheduler() {
         @Override
         public Task runRepeating(Runnable task, long periodTicks) {

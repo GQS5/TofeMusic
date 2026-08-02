@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -70,10 +71,60 @@ class NavigationConsistencyTest {
     }
 
     @Test
-    void primaryActionIsPresentOnEveryContentPage() {
+    void primaryActionIsTheScreenVerbAndCloseLivesOnlyInTheBar() {
+        java.util.Set<String> verbLess = java.util.Set.of("main", "stats", "settings");
         for (MenuPage page : allContentPages()) {
-            assertNotNull(page.actionAt(Slots.PRIMARY),
-                    page.id() + " content page must offer a primary action");
+            MenuAction primary = page.actionAt(Slots.PRIMARY);
+            assertFalse(primary instanceof MenuAction.Close,
+                    page.id() + " must not duplicate Close in the header — Close lives in the player bar");
+            if (verbLess.contains(page.id())) {
+                assertNull(primary, page.id() + " is a hub/read-only screen with no header verb");
+            } else {
+                assertNotNull(primary, page.id() + " content page must offer its primary verb");
+            }
+        }
+    }
+
+    @Test
+    void playerBarLayoutIsIdenticalOnEveryScreen() {
+        // The bottom row (45-52) is sacred: same control in the same slot on
+        // every screen. Only the state (play/pause glyph, song, active actions)
+        // may differ — never the layout.
+        Map<Integer, Set<String>> allowedIconKeys = Map.of(
+                Slots.BAR_CLOSE, Set.of("close"),
+                Slots.BAR_REPEAT, Set.of("repeat"),
+                Slots.BAR_PREV, Set.of("prev"),
+                Slots.BAR_PLAY, Set.of("play", "pause"),
+                Slots.BAR_NEXT, Set.of("next"),
+                Slots.BAR_FAVORITE, Set.of("favorite"),
+                Slots.BAR_SHUFFLE, Set.of("shuffle"),
+                Slots.BAR_STATUS, Set.of("status"));
+        for (MenuPage page : allContentPages()) {
+            String viewId = page.id();
+            for (int slot = Slots.BAR_FIRST; slot <= Slots.BAR_LAST; slot++) {
+                MenuSlot entry = page.slots().get(slot);
+                assertNotNull(entry.item(), viewId + " bar slot " + slot + " must always be populated");
+                assertTrue(allowedIconKeys.get(slot).contains(entry.item().icon().key()),
+                        viewId + " bar slot " + slot + " must keep its fixed control, was "
+                                + entry.item().icon().key());
+            }
+            assertInstanceOf(MenuAction.Close.class, page.actionAt(Slots.BAR_CLOSE),
+                    viewId + " bar close is always Close");
+            assertInstanceOf(MenuAction.Repeat.class, page.actionAt(Slots.BAR_REPEAT),
+                    viewId + " bar repeat is always Repeat");
+            assertInstanceOf(MenuAction.PlayPause.class, page.actionAt(Slots.BAR_PLAY),
+                    viewId + " bar play/pause is always PlayPause");
+            assertInstanceOf(MenuAction.Shuffle.class, page.actionAt(Slots.BAR_SHUFFLE),
+                    viewId + " bar shuffle is always Shuffle");
+            for (int slot : new int[]{Slots.BAR_PREV, Slots.BAR_NEXT, Slots.BAR_FAVORITE}) {
+                MenuAction action = page.actionAt(slot);
+                assertTrue(action == null || action instanceof MenuAction.PreviousTrack
+                                || action instanceof MenuAction.NextTrack
+                                || action instanceof MenuAction.FavoriteCurrent,
+                        viewId + " bar slot " + slot + " must be a session action or inert, was "
+                                + (action == null ? "null" : action.getClass().getSimpleName()));
+            }
+            assertNull(page.actionAt(Slots.BAR_STATUS), viewId + " bar status is display-only");
         }
     }
 

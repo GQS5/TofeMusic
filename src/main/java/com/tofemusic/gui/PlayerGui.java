@@ -1,6 +1,7 @@
 package com.tofemusic.gui;
 
 import com.tofemusic.gui.menu.MenuPage;
+import com.tofemusic.gui.menu.TransportContext;
 import com.tofemusic.gui.menu.ViewStack;
 import com.tofemusic.gui.view.StatsData;
 import org.bukkit.entity.Player;
@@ -28,6 +29,7 @@ public final class PlayerGui {
     private List<String> playlistSongs = new ArrayList<>();
     private PendingConfirm pendingConfirm;
     private StatsData statsData;
+    private TransportContext transport = TransportContext.idle();
 
     /** The kind of destructive/save action a Confirm dialog will execute. */
     public enum ConfirmKind { DELETE_PLAYLIST, CLEAR_PLAYLIST, SAVE_PLAYLIST }
@@ -187,6 +189,19 @@ public final class PlayerGui {
     }
 
     /**
+     * The latest live transport snapshot; every page render bakes it into the
+     * player bar. Updated by the controller's transport refresher (playback /
+     * playlist events and the 1 Hz ticker) so the bar always reflects reality.
+     */
+    public TransportContext transport() {
+        return transport;
+    }
+
+    public void setTransport(TransportContext transport) {
+        this.transport = transport == null ? TransportContext.idle() : transport;
+    }
+
+    /**
      * Drops every piece of per-player transient state so the closed session
      * releases its references (data snapshots, selections, pending confirm)
      * and can never leak into a later session. A fresh {@code PlayerGui} is
@@ -207,5 +222,6 @@ public final class PlayerGui {
         playlistSongs = new ArrayList<>();
         pendingConfirm = null;
         statsData = null;
+        transport = TransportContext.idle();
     }
 }

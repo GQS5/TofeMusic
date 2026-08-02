@@ -6,9 +6,13 @@ public record GuiSettings(
         long nowPlayingTimeoutMillis,
         int pageSize,
         boolean miniPlayerEnabled,
-        int accentArgb) {
+        int accentArgb,
+        String frameMaterial) {
 
     public GuiSettings {
         pageSize = Math.max(1, pageSize);
+        if (frameMaterial == null || frameMaterial.isBlank()) {
+            frameMaterial = "accent";
+        }
     }
 }

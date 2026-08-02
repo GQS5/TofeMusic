@@ -1,11 +1,13 @@
 package com.tofemusic.gui.view;
 
 import com.tofemusic.gui.menu.Icon;
+import com.tofemusic.gui.menu.IconRegistry;
 import com.tofemusic.gui.menu.MenuAction;
 import com.tofemusic.gui.menu.MenuItem;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.PageState;
 import com.tofemusic.gui.menu.Slots;
+import com.tofemusic.gui.menu.TransportBar;
 import com.tofemusic.messages.Messages;
 
 import java.util.List;
@@ -19,7 +21,6 @@ public final class CreatePlaylistView implements MenuView {
 
     private static final String ID = "create-playlist";
     private static final String PARENT_ID = "playlists";
-    private static final int ACCENT = 0xFF00AA00;
 
     @Override
     public String id() {
@@ -33,16 +34,17 @@ public final class CreatePlaylistView implements MenuView {
 
     @Override
     public MenuPage render(Messages messages, ViewRequest request) {
-        MenuItem intro = new MenuItem(Icon.of("create"), messages.format("gui.playlists.create.intro"),
+        MenuItem intro = new MenuItem(Icon.of(IconRegistry.PLAYLIST), messages.format("gui.playlists.create.intro"),
                 List.of(messages.format("gui.playlists.create.intro.lore")));
-        MenuItem enterName = new MenuItem(Icon.of("rename"),
+        MenuItem enterName = new MenuItem(Icon.of(IconRegistry.RENAME),
                 messages.format("gui.playlists.create.enter-name"),
                 List.of(messages.format("gui.playlists.create.enter-name.lore")));
-        MenuItem header = MenuItem.of(Icon.of("header"), messages.format("gui.playlists.create.breadcrumb"));
+        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.playlists.create.breadcrumb"));
         return new MenuPage.Builder(ID, PARENT_ID)
                 .state(PageState.CONTENT)
                 .breadcrumb(messages.format("gui.playlists.create.breadcrumb"))
-                .accent(ACCENT)
+                .accent(request.accentArgb())
+                .bar(TransportBar.build(messages, request.transport()))
                 .content(List.of(intro))
                 .header(header)
                 .back(PlaylistBrowserView.backItem(messages))

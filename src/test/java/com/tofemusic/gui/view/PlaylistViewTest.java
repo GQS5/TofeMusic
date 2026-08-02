@@ -18,7 +18,6 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -28,7 +27,7 @@ class PlaylistViewTest {
     private final Messages messages = Messages.defaults();
 
     private MenuPage render(PlaylistData data) {
-        return view.render(messages, new ViewRequest("playlist", 1, null, 0L, 0xFF55FFFF, 24,
+        return view.render(messages, new ViewRequest("playlist", 1, null, 0L, 0xFF55FFFF, Slots.PAGE_SIZE,
                 Set.of(), SongsData.empty(), data, null));
     }
 
@@ -66,34 +65,33 @@ class PlaylistViewTest {
     @Test
     void rowsShowPositionNumberAndSongName() {
         MenuPage page = render(content("Roadtrip", List.of("song-0", "song-1"), PlaylistRepeat.NONE, false, null, false));
-        assertTrue(page.slots().get(0).item().name().contains("1."),
-                "row one carries its position, got: " + page.slots().get(0).item().name());
-        assertTrue(page.slots().get(0).item().name().contains("song-0"));
-        assertTrue(page.slots().get(1).item().name().contains("2."));
-        assertTrue(page.slots().get(1).item().name().contains("song-1"));
+        assertTrue(page.slots().get(Slots.cardSlot(0)).item().name().contains("1."),
+                "row one carries its position, got: " + page.slots().get(Slots.cardSlot(0)).item().name());
+        assertTrue(page.slots().get(Slots.cardSlot(0)).item().name().contains("song-0"));
+        assertTrue(page.slots().get(Slots.cardSlot(1)).item().name().contains("2."));
+        assertTrue(page.slots().get(Slots.cardSlot(1)).item().name().contains("song-1"));
     }
 
     @Test
-    void contextStripHasRepeatShuffleAndStatus() {
+    void statusAndTransportLiveInContextAndBar() {
         MenuPage page = render(content("Roadtrip", names(2), PlaylistRepeat.ALL, false, null, false));
-        assertInstanceOf(MenuAction.Repeat.class, page.actionAt(24));
-        assertTrue(page.slots().get(24).item().name().contains("All"), "repeat shows the active mode");
-        assertInstanceOf(MenuAction.Shuffle.class, page.actionAt(25));
-        assertNull(page.actionAt(26), "status is display-only");
-        assertTrue(page.slots().get(26).item().name().contains("Status"));
+        assertInstanceOf(MenuAction.Repeat.class, page.actionAt(Slots.BAR_REPEAT));
+        assertInstanceOf(MenuAction.Shuffle.class, page.actionAt(Slots.BAR_SHUFFLE));
+        assertNull(page.actionAt(Slots.CONTEXT_FIRST), "status is display-only");
+        assertTrue(page.slots().get(Slots.CONTEXT_FIRST).item().name().contains("Status"));
     }
 
     @Test
     void statusShowsStoppedCountWhenNotPlaying() {
         MenuPage page = render(content("Roadtrip", names(3), PlaylistRepeat.NONE, false, null, false));
-        String lore = String.join(" ", page.slots().get(26).item().lore());
+        String lore = String.join(" ", page.slots().get(Slots.CONTEXT_FIRST).item().lore());
         assertTrue(lore.contains("3") && lore.contains("songs"), "stopped status shows the count: " + lore);
     }
 
     @Test
     void statusShowsPlayingSongAndPositionWhenActive() {
         MenuPage page = render(content("Roadtrip", names(5), PlaylistRepeat.NONE, false, "song-1", true));
-        String lore = String.join(" ", page.slots().get(26).item().lore());
+        String lore = String.join(" ", page.slots().get(Slots.CONTEXT_FIRST).item().lore());
         assertTrue(lore.contains("Playing"), "active status says playing: " + lore);
         assertTrue(lore.contains("song-1"), "active status names the current song: " + lore);
     }
@@ -110,32 +108,32 @@ class PlaylistViewTest {
     }
 
     @Test
-    void navBandHasEditRenameDeleteAt323334() {
+    void headerLeftClusterHasEditRenameDelete() {
         MenuPage page = render(content("Roadtrip", names(2), PlaylistRepeat.NONE, false, null, false));
-        assertInstanceOf(MenuAction.EditPlaylist.class, page.actionAt(32));
-        assertEquals("Roadtrip", ((MenuAction.EditPlaylist) page.actionAt(32)).name());
-        assertInstanceOf(MenuAction.RenamePlaylist.class, page.actionAt(33));
-        assertEquals("Roadtrip", ((MenuAction.RenamePlaylist) page.actionAt(33)).name());
-        assertInstanceOf(MenuAction.DeletePlaylist.class, page.actionAt(34));
-        assertEquals("Roadtrip", ((MenuAction.DeletePlaylist) page.actionAt(34)).name());
+        assertInstanceOf(MenuAction.EditPlaylist.class, page.actionAt(Slots.HEADER_CONTEXT_FIRST));
+        assertEquals("Roadtrip", ((MenuAction.EditPlaylist) page.actionAt(Slots.HEADER_CONTEXT_FIRST)).name());
+        assertInstanceOf(MenuAction.RenamePlaylist.class, page.actionAt(Slots.HEADER_CONTEXT_FIRST + 1));
+        assertEquals("Roadtrip", ((MenuAction.RenamePlaylist) page.actionAt(Slots.HEADER_CONTEXT_FIRST + 1)).name());
+        assertInstanceOf(MenuAction.DeletePlaylist.class, page.actionAt(Slots.HEADER_CONTEXT_FIRST + 2));
+        assertEquals("Roadtrip", ((MenuAction.DeletePlaylist) page.actionAt(Slots.HEADER_CONTEXT_FIRST + 2)).name());
     }
 
     @Test
-    void pagingControlsAtSlots282935() {
+    void pagingControlsInHeader() {
         MenuPage page = render(content("Roadtrip", names(30), PlaylistRepeat.NONE, false, null, false));
-        assertInstanceOf(MenuAction.PreviousPage.class, page.actionAt(Slots.PREV));
-        assertInstanceOf(MenuAction.NextPage.class, page.actionAt(Slots.NEXT));
-        assertTrue(page.slots().get(Slots.PAGE_INDICATOR).item().name().contains("2"),
+        assertInstanceOf(MenuAction.PreviousPage.class, page.actionAt(Slots.PAGE_PREV));
+        assertInstanceOf(MenuAction.NextPage.class, page.actionAt(Slots.PAGE_NEXT));
+        assertTrue(page.slots().get(Slots.CURRENT_PAGE).item().name().contains("2"),
                 "indicator shows the page total");
-        assertEquals(2, page.pages(), "30 songs at 24/page");
+        assertEquals(2, page.pages(), "30 songs at 21/page");
     }
 
     @Test
     void currentTrackGlowsAndCarriesMarker() {
         MenuPage page = render(content("Roadtrip", names(3), PlaylistRepeat.NONE, false, "song-1", true));
-        assertTrue(page.slots().get(1).item().icon().glowing(), "current song row glows");
-        assertTrue(page.slots().get(1).item().name().contains("\u25B6"), "current row carries a play marker");
-        assertTrue(page.slots().get(0).item().icon().glowing() == false, "non-current rows do not glow");
+        assertTrue(page.slots().get(Slots.cardSlot(1)).item().icon().glowing(), "current song row glows");
+        assertTrue(page.slots().get(Slots.cardSlot(1)).item().name().contains("\u25B6"), "current row carries a play marker");
+        assertTrue(!page.slots().get(Slots.cardSlot(0)).item().icon().glowing(), "non-current rows do not glow");
     }
 
     @Test
@@ -143,7 +141,7 @@ class PlaylistViewTest {
         MenuPage page = render(PlaylistData.playlist("Roadtrip", List.of(), PlaylistRepeat.NONE, false,
                 Map.of(), null, false, -1));
         assertEquals(PageState.EMPTY, page.state());
-        assertTrue(page.slots().get(0).item().name().contains("Empty playlist"));
+        assertTrue(page.slots().get(Slots.cardSlot(0)).item().name().contains("Empty playlist"));
         assertInstanceOf(MenuAction.EditPlaylist.class, page.actionAt(Slots.PRIMARY),
                 "empty playlist primary is Edit");
     }
@@ -153,7 +151,7 @@ class PlaylistViewTest {
         assertEquals(PageState.LOADING, render(PlaylistData.playlistLoading("Roadtrip")).state());
         MenuPage error = render(PlaylistData.playlistError("Roadtrip", "boom"));
         assertEquals(PageState.ERROR, error.state());
-        assertTrue(error.slots().get(0).item().lore().stream().anyMatch(l -> l.contains("boom")));
+        assertTrue(error.slots().get(Slots.cardSlot(0)).item().lore().stream().anyMatch(l -> l.contains("boom")));
         assertInstanceOf(MenuAction.Refresh.class, error.actionAt(Slots.PRIMARY));
     }
 
@@ -163,13 +161,13 @@ class PlaylistViewTest {
         metadata.put("song-0", song("song-0", 1250));
         MenuPage page = render(PlaylistData.playlist("Roadtrip", List.of("song-0"), PlaylistRepeat.NONE,
                 false, metadata, null, false, -1));
-        MenuSlot row = page.slots().get(0);
-        assertTrue(row.item().lore().stream().anyMatch(l -> l.contains("Duration") && l.contains("2:05")));
-        assertTrue(row.item().lore().stream().anyMatch(l -> l.contains("Notes") && l.contains("1250")));
+        MenuSlot row = page.slots().get(Slots.cardSlot(0));
+        assertTrue(row.item().lore().stream().anyMatch(l -> l.contains("2:05") && l.contains("1250")),
+                "metadata renders as one combined line: " + row.item().lore());
     }
 
     @Test
-    void backAtSlot27() {
+    void backAtSlotZero() {
         MenuPage page = render(content("Roadtrip", names(1), PlaylistRepeat.NONE, false, null, false));
         assertInstanceOf(MenuAction.Back.class, page.actionAt(Slots.BACK));
         assertTrue(page.hasBack());

@@ -9,7 +9,8 @@ public sealed interface MenuAction permits MenuAction.Open, MenuAction.Back, Men
         MenuAction.ClearPlaylist, MenuAction.Confirm, MenuAction.Cancel,
         MenuAction.SelectSongForPlaylist, MenuAction.PlayPlaylist, MenuAction.StopPlaylist,
         MenuAction.SelectAllSongs, MenuAction.ClearAllSongs, MenuAction.NextSetting,
-        MenuAction.PreviousSetting {
+        MenuAction.PreviousSetting, MenuAction.PlayPause, MenuAction.PreviousTrack,
+        MenuAction.NextTrack, MenuAction.FavoriteCurrent {
 
     record Open(String viewId) implements MenuAction {}
 
@@ -93,4 +94,16 @@ public sealed interface MenuAction permits MenuAction.Open, MenuAction.Back, Men
 
     /** Settings row right-click; moves the setting to its previous value. */
     record PreviousSetting(String key) implements MenuAction {}
+
+    /** Player bar Play/Pause: toggles whatever is currently playing. */
+    record PlayPause() implements MenuAction {}
+
+    /** Player bar Previous: previous track of the active playlist session. */
+    record PreviousTrack() implements MenuAction {}
+
+    /** Player bar Next: next track of the active playlist session. */
+    record NextTrack() implements MenuAction {}
+
+    /** Player bar Favorite: toggles the current song's favorite state. */
+    record FavoriteCurrent() implements MenuAction {}
 }

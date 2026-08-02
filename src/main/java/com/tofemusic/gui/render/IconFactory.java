@@ -11,8 +11,19 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public final class IconFactory {
+
+    private final String frameMaterial;
+
+    public IconFactory() {
+        this("accent");
+    }
+
+    public IconFactory(String frameMaterial) {
+        this.frameMaterial = frameMaterial == null || frameMaterial.isBlank() ? "accent" : frameMaterial;
+    }
 
     private static final int[] ACCENT_GLASS = {
             0xFF_55FFFF, 0xFF_55FF55, 0xFFFF_5555, 0xFFFF_55FF,
@@ -34,8 +45,8 @@ public final class IconFactory {
 
     Material materialFor(Icon icon, int accent) {
         return switch (icon.key()) {
-            case "filler" -> accentGlass(accent);
-            case "header" -> accentGlass(accent);
+            case "filler" -> frameMaterialFor(accent);
+            case "header" -> frameMaterialFor(accent);
             case "back" -> Material.ARROW;
             case "close" -> Material.BARRIER;
             case "songs" -> Material.MUSIC_DISC_CAT;
@@ -78,6 +89,12 @@ public final class IconFactory {
             case "search" -> Material.COMPASS;
             case "clear" -> Material.REDSTONE_TORCH;
             case "refresh" -> Material.END_CRYSTAL;
+            case "favorite" -> Material.POPPY;
+            case "select-all" -> Material.LIME_DYE;
+            case "clear-all" -> Material.REDSTONE_TORCH;
+            case "now-playing" -> Material.MUSIC_DISC_CAT;
+            case "recent" -> Material.CLOCK;
+            case "section" -> Material.ORANGE_DYE;
             case "disc-0" -> Material.MUSIC_DISC_13;
             case "disc-1" -> Material.MUSIC_DISC_CAT;
             case "disc-2" -> Material.MUSIC_DISC_BLOCKS;
@@ -90,8 +107,28 @@ public final class IconFactory {
             case "disc-9" -> Material.MUSIC_DISC_WARD;
             case "disc-10" -> Material.MUSIC_DISC_11;
             case "disc-11" -> Material.MUSIC_DISC_WAIT;
-            default -> accentGlass(accent);
+            default -> frameMaterialFor(accent);
         };
+    }
+
+    /**
+     * The shared GUI frame material: {@code "accent"} resolves to the stained
+     * glass nearest the accent color; any other value is treated as a Bukkit
+     * material name. Unknown values fall back to the accent glass so a bad
+     * config never produces an empty frame.
+     */
+    Material frameMaterialFor(int accent) {
+        if (!"accent".equalsIgnoreCase(frameMaterial)) {
+            try {
+                Material pinned = Material.matchMaterial(frameMaterial.toUpperCase(Locale.ROOT));
+                if (pinned != null && pinned != Material.AIR) {
+                    return pinned;
+                }
+            } catch (Exception ignored) {
+                // fall through to the accent glass
+            }
+        }
+        return accentGlass(accent);
     }
 
     public ItemStack create(MenuItem item, int accent) {

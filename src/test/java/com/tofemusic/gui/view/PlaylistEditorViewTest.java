@@ -24,8 +24,8 @@ class PlaylistEditorViewTest {
     private final Messages messages = Messages.defaults();
 
     private MenuPage render(SongsData songs, PlaylistData playlist) {
-        return view.render(messages, new ViewRequest("playlist-editor", 1, null, 0L, 0xFF55FFFF, 24,
-                Set.of(), songs, playlist, null));
+        return view.render(messages, new ViewRequest("playlist-editor", 1, null, 0L, 0xFF55FFFF,
+                Slots.PAGE_SIZE, Set.of(), songs, playlist, null));
     }
 
     private static SongsData library(String... names) {
@@ -50,42 +50,43 @@ class PlaylistEditorViewTest {
     void rowsCarrySelectSongForPlaylistActions() {
         MenuPage page = render(library("song-0", "song-1", "song-2"),
                 PlaylistData.editor("Roadtrip", false, List.of()));
-        assertInstanceOf(MenuAction.SelectSongForPlaylist.class, page.actionAt(0));
-        assertEquals("song-0", ((MenuAction.SelectSongForPlaylist) page.actionAt(0)).songName());
-        assertInstanceOf(MenuAction.SelectSongForPlaylist.class, page.actionAt(2));
+        assertInstanceOf(MenuAction.SelectSongForPlaylist.class, page.actionAt(Slots.cardSlot(0)));
+        assertEquals("song-0", ((MenuAction.SelectSongForPlaylist) page.actionAt(Slots.cardSlot(0))).songName());
+        assertInstanceOf(MenuAction.SelectSongForPlaylist.class, page.actionAt(Slots.cardSlot(2)));
     }
 
     @Test
     void selectedRowsGlowAndCarryCheckmarkAndOrder() {
         MenuPage page = render(library("song-0", "song-1", "song-2"),
                 PlaylistData.editor("Roadtrip", false, List.of("song-2", "song-0")));
-        assertTrue(page.slots().get(0).item().icon().glowing(), "song-0 is selected and glows");
-        assertTrue(page.slots().get(0).item().name().contains("\u2713"), "selected row has a checkmark");
-        assertTrue(page.slots().get(0).item().lore().stream().anyMatch(l -> l.contains("#2")),
+        assertTrue(page.slots().get(Slots.cardSlot(0)).item().icon().glowing(), "song-0 is selected and glows");
+        assertTrue(page.slots().get(Slots.cardSlot(0)).item().name().contains("\u2713"), "selected row has a checkmark");
+        assertTrue(page.slots().get(Slots.cardSlot(0)).item().lore().stream().anyMatch(l -> l.contains("#2")),
                 "song-0 was selected second");
-        assertFalse(page.slots().get(1).item().icon().glowing(), "song-1 is not selected");
-        assertTrue(page.slots().get(2).item().icon().glowing());
-        assertTrue(page.slots().get(2).item().lore().stream().anyMatch(l -> l.contains("#1")),
+        assertFalse(page.slots().get(Slots.cardSlot(1)).item().icon().glowing(), "song-1 is not selected");
+        assertTrue(page.slots().get(Slots.cardSlot(2)).item().icon().glowing());
+        assertTrue(page.slots().get(Slots.cardSlot(2)).item().lore().stream().anyMatch(l -> l.contains("#1")),
                 "song-2 was selected first");
     }
 
     @Test
-    void contextStripShowsSelectionCountAndPlaylist() {
+    void contextRowShowsSelectionCountAndPlaylist() {
         MenuPage page = render(library("song-0", "song-1"),
                 PlaylistData.editor("Roadtrip", false, List.of("song-0", "song-1")));
-        assertTrue(page.slots().get(24).item().name().contains("2"), "selection count shown");
-        assertTrue(page.slots().get(24).item().name().contains("selected"));
-        assertTrue(page.slots().get(25).item().name().contains("Roadtrip"), "playlist name shown");
-        assertInstanceOf(MenuAction.ClearAllSongs.class, page.actionAt(26), "clear selection action");
+        assertTrue(page.slots().get(Slots.CONTEXT_FIRST).item().name().contains("2"), "selection count shown");
+        assertTrue(page.slots().get(Slots.CONTEXT_FIRST).item().name().contains("selected"));
+        assertTrue(page.slots().get(Slots.CONTEXT_FIRST + 1).item().name().contains("Roadtrip"), "playlist name shown");
+        assertNull(page.actionAt(Slots.CONTEXT_FIRST + 2),
+                "clear selection lives once in the header cluster, not duplicated here");
     }
 
     @Test
-    void confirmPrimaryAndSelectAllClearAllAtNavSlots() {
+    void confirmPrimaryAndSelectAllClearAllInHeader() {
         MenuPage page = render(library("song-0", "song-1", "song-2"),
                 PlaylistData.editor("Roadtrip", false, List.of()));
         assertInstanceOf(MenuAction.Confirm.class, page.actionAt(Slots.PRIMARY));
-        assertInstanceOf(MenuAction.SelectAllSongs.class, page.actionAt(32));
-        assertInstanceOf(MenuAction.ClearAllSongs.class, page.actionAt(33));
+        assertInstanceOf(MenuAction.SelectAllSongs.class, page.actionAt(Slots.HEADER_CONTEXT_FIRST));
+        assertInstanceOf(MenuAction.ClearAllSongs.class, page.actionAt(Slots.HEADER_CONTEXT_FIRST + 1));
     }
 
     @Test
@@ -107,9 +108,9 @@ class PlaylistEditorViewTest {
     void editModeAddsClearPlaylistButton() {
         MenuPage edit = render(library("song-0"), PlaylistData.editor("Roadtrip", false, List.of()));
         MenuPage create = render(library("song-0"), PlaylistData.editor("Roadtrip", true, List.of()));
-        assertInstanceOf(MenuAction.ClearPlaylist.class, edit.actionAt(34),
+        assertInstanceOf(MenuAction.ClearPlaylist.class, edit.actionAt(Slots.HEADER_CONTEXT_FIRST + 2),
                 "edit mode offers Clear playlist");
-        assertNull(create.actionAt(34), "create mode has no Clear playlist button");
+        assertNull(create.actionAt(Slots.HEADER_CONTEXT_FIRST + 2), "create mode has no Clear playlist button");
     }
 
     @Test
@@ -130,17 +131,17 @@ class PlaylistEditorViewTest {
     }
 
     @Test
-    void paginatesAtTwentyFourPerPage() {
+    void paginatesAtTwentyOnePerPage() {
         MenuPage page = render(SongsData.of(names(30), Map.of(), null),
                 PlaylistData.editor("Roadtrip", false, List.of()));
         assertEquals(2, page.pages());
-        assertInstanceOf(MenuAction.NextPage.class, page.actionAt(Slots.NEXT));
+        assertInstanceOf(MenuAction.NextPage.class, page.actionAt(Slots.PAGE_NEXT));
     }
 
     @Test
     void selectedCountReflectsEditorData() {
         MenuPage page = render(library("song-0", "song-1", "song-2"),
                 PlaylistData.editor("Roadtrip", false, List.of("song-1")));
-        assertTrue(page.slots().get(24).item().name().contains("1 selected"));
+        assertTrue(page.slots().get(Slots.CONTEXT_FIRST).item().name().contains("1 selected"));
     }
 }

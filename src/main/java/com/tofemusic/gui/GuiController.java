@@ -11,6 +11,8 @@ import com.tofemusic.gui.input.AnvilPrompt;
 import com.tofemusic.gui.menu.MenuAction;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.Slots;
+import com.tofemusic.gui.menu.TransportBar;
+import com.tofemusic.gui.menu.TransportContext;
 import com.tofemusic.gui.render.InventoryRenderer;
 import com.tofemusic.gui.render.ItemActionMap;
 import com.tofemusic.gui.search.SongFilter;
@@ -115,6 +117,7 @@ final class GuiController {
 
         renderer.render(inv, pageModel);
         gui.setRenderedInventory(inv);
+        refreshBar(player, gui);
     }
 
     void handle(Player player, PlayerGui gui, MenuAction action) {
@@ -151,6 +154,10 @@ final class GuiController {
             case MenuAction.ClearAllSongs() -> clearSelection(player, gui);
             case MenuAction.NextSetting(String key) -> changeSetting(player, gui, key, true);
             case MenuAction.PreviousSetting(String key) -> changeSetting(player, gui, key, false);
+            case MenuAction.PlayPause() -> playPause(player, gui);
+            case MenuAction.PreviousTrack() -> previousTrack(player, gui);
+            case MenuAction.NextTrack() -> nextTrack(player, gui);
+            case MenuAction.FavoriteCurrent() -> favoriteCurrent(player, gui);
         }
     }
 
@@ -211,7 +218,7 @@ final class GuiController {
                             SettingsData settingsData) {
         ViewRequest request = new ViewRequest(view.id(), gui.page(), null, token,
                 settings.accentArgb(), settings.pageSize(), permissionsOf(player),
-                songs, playlist, confirm, stats, settingsData);
+                songs, playlist, confirm, stats, settingsData, gui.transport());
         MenuPage pageModel = view.render(messages, request);
         gui.setPage(pageModel.page());
         MenuPage previous = gui.currentPage();
@@ -219,6 +226,7 @@ final class GuiController {
         Inventory inv = gui.inventory();
         if (inv == null) {
             gui.setCurrentPage(pageModel);
+            refreshBar(player, gui);
             return;
         }
         boolean sameInventory = gui.renderedInventory() == inv;
@@ -229,6 +237,74 @@ final class GuiController {
         } else {
             renderer.render(inv, pageModel);
         }
+        refreshBar(player, gui);
+    }
+
+    /**
+     * Re-reads the live session + active playlist, caches a fresh
+     * {@link com.tofemusic.gui.menu.TransportContext} on the {@link PlayerGui}
+     * and re-renders only the player bar (diff). Safe from any thread: reads
+     * are async and the re-render is dispatched to the entity thread. The
+     * render token is never invalidated, so in-flight content renders are not
+     * aborted — every full render bakes in the latest cached snapshot anyway.
+     */
+    void refreshBar(Player player, PlayerGui gui) {
+        UUID playerId = player.getUniqueId();
+        playlistAPI.getActive(playerId).whenComplete((activeResult, activeError) ->
+                musicAPI.getSessionAsync(playerId).whenComplete((session, sessionError) -> {
+                    if (activeError != null && sessionError != null) {
+                        return;
+                    }
+                    TransportContext ctx = buildTransport(player, session, activeResult);
+                    gui.setTransport(ctx);
+                    platform.runOnEntity(player, () -> {
+                        if (!player.isOnline() || gui.inventory() == null || gui.currentPage() == null) {
+                            return;
+                        }
+                        MenuPage current = gui.currentPage();
+                        MenuPage fresh = current.withBar(TransportBar.build(messages, ctx));
+                        gui.setCurrentPage(fresh);
+                        renderer.renderDiff(gui.inventory(), current, fresh);
+                    });
+                }));
+    }
+
+    /** Transport bar state from the live session + active playlist snapshot. */
+    private TransportContext buildTransport(Player player, Optional<PlaybackSession> session,
+                                            PlaylistResult activeResult) {
+        PlaylistSnapshot active = activeResult instanceof PlaylistResult.Active(var snapshot)
+                && snapshot.isActive() ? snapshot : null;
+        boolean playlistActive = active != null;
+        PlaybackState state;
+        String currentSongId;
+        PlaylistRepeat repeat = PlaylistRepeat.NONE;
+        boolean shuffle = false;
+        if (playlistActive) {
+            state = active.getState();
+            currentSongId = active.getCurrentSongId();
+            repeat = active.getRepeat();
+            shuffle = active.isShuffle();
+        } else {
+            state = PlaybackState.STOPPED;
+            currentSongId = null;
+        }
+        double positionSeconds = 0;
+        double lengthSeconds = 0;
+        if (session.isPresent()) {
+            PlaybackSession current = session.get();
+            if (!playlistActive) {
+                state = current.getState();
+                currentSongId = current.getSong() == null ? null : current.getSong().id();
+            }
+            if (current.getSong() != null) {
+                positionSeconds = current.getSong().tempoMap().secondsFor(current.getPositionTicks());
+                lengthSeconds = current.getSong().durationSeconds();
+            }
+        }
+        boolean favorite = currentSongId != null
+                && favoritesAPI.list(player.getUniqueId()).contains(currentSongId);
+        return new TransportContext(state, currentSongId, playlistActive, repeat, shuffle, favorite,
+                positionSeconds, lengthSeconds);
     }
 
     private void renderPlain(Player player, PlayerGui gui, MenuView view, long token, SongsData songs) {
@@ -433,6 +509,68 @@ final class GuiController {
 
     private static boolean isPlaylistView(PlayerGui gui) {
         return "playlist".equals(gui.view());
+    }
+
+    /** Bar Play/Pause: resolves the active context — playlist session, then direct session, else start the first visible song. */
+    private void playPause(Player player, PlayerGui gui) {
+        UUID playerId = player.getUniqueId();
+        playlistAPI.getActive(playerId).whenComplete((activeResult, activeError) -> {
+            if (activeError == null && activeResult instanceof PlaylistResult.Active(var snapshot)
+                    && snapshot.isActive()) {
+                if (snapshot.getState() == PlaybackState.PLAYING) {
+                    playlistAPI.pause(playerId);
+                } else {
+                    playlistAPI.resume(playerId);
+                }
+                return;
+            }
+            musicAPI.getSessionAsync(playerId).whenComplete((session, error) -> {
+                if (error != null) {
+                    return;
+                }
+                if (session.isPresent() && session.get().isActive()) {
+                    PlaybackState state = session.get().getState();
+                    if (state == PlaybackState.PLAYING) {
+                        musicAPI.pauseAsync(playerId);
+                    } else if (state == PlaybackState.PAUSED) {
+                        musicAPI.resumeAsync(playerId);
+                    }
+                    return;
+                }
+                List<String> candidates = visibleSongs(player, gui);
+                if (!candidates.isEmpty()) {
+                    playSong(player, candidates.get(0));
+                }
+            });
+        });
+    }
+
+    /** Bar Previous: previous track of the active playlist session. */
+    private void previousTrack(Player player, PlayerGui gui) {
+        playlistAPI.previous(player.getUniqueId());
+        render(player, gui, gui.view(), gui.page());
+    }
+
+    /** Bar Next: next track of the active playlist session. */
+    private void nextTrack(Player player, PlayerGui gui) {
+        playlistAPI.next(player.getUniqueId());
+        render(player, gui, gui.view(), gui.page());
+    }
+
+    /** Bar Favorite: toggles the favorite state of the current song. */
+    private void favoriteCurrent(Player player, PlayerGui gui) {
+        UUID playerId = player.getUniqueId();
+        musicAPI.getSessionAsync(playerId).whenComplete((session, error) -> {
+            if (error != null) {
+                return;
+            }
+            if (session.isEmpty() || session.get().getSong() == null) {
+                return;
+            }
+            String songId = session.get().getSong().id();
+            favoritesAPI.toggle(playerId, songId);
+            render(player, gui, gui.view(), gui.page());
+        });
     }
 
     /** Playlist Repeat: cycles NONE -> ONE -> ALL -> NONE on the open playlist. */
@@ -798,7 +936,8 @@ final class GuiController {
                 }
                 ViewRequest request = new ViewRequest(view.id(), gui.page(), null, gui.renderToken(),
                         settings.accentArgb(), settings.pageSize(), permissionsOf(player),
-                        SongsData.empty(), PlaylistData.empty(), null, refreshed, SettingsData.empty());
+                        SongsData.empty(), PlaylistData.empty(), null, refreshed, SettingsData.empty(),
+                        gui.transport());
                 MenuPage pageModel = view.render(messages, request);
                 MenuPage previous = gui.currentPage();
                 boolean sameInventory = gui.renderedInventory() == inv;

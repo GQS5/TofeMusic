@@ -31,12 +31,15 @@ gui:
     - "ff0000"
     - "00ff00"
     - "0000ff"
-  # Number of songs per page in the song browser.
-  page-size: 24
+  # Number of songs per page in the song browser (fixed 7x3 card grid).
+  page-size: 21
   # Future: persistent actionbar mini-player. Not active in v0.5.0.
   mini-player: false
   # Accent color for the main menu, as a hex RGB string (no # prefix).
   accent-color: "55ffff"
+  # Frame material for every GUI border. "accent" auto-matches the accent
+  # color; any other value is a Bukkit material name (e.g. black_stained_glass_pane).
+  frame-material: "accent"
 
 debug:
   # Internal playback profiler (development diagnostics only).

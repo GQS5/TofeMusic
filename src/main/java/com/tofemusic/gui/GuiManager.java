@@ -21,6 +21,8 @@ import com.tofemusic.gui.view.SettingsView;
 import com.tofemusic.gui.view.SongsView;
 import com.tofemusic.gui.view.StatsView;
 import com.tofemusic.messages.Messages;
+import com.tofemusic.model.PlaybackSession;
+import com.tofemusic.model.PlaylistSnapshot;
 import com.tofemusic.platform.PlatformScheduler;
 import com.tofemusic.settings.SettingsAPI;
 import com.tofemusic.stats.StatsAPI;
@@ -31,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -45,11 +48,20 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
     private final MusicAPI musicAPI;
     private final PlaylistAPI playlistAPI;
     private final Map<UUID, PlayerGui> guis = new ConcurrentHashMap<>();
+    private final Function<UUID, Player> playerLookup;
     private long lastStatsTick;
 
     public GuiManager(MusicAPI musicAPI, PlaylistAPI playlistAPI, PlatformScheduler platform,
                       Messages messages, GuiSettings settings, Logger logger, AnvilPrompt anvilPrompt,
                       FavoritesAPI favoritesAPI, StatsAPI statsAPI, SettingsAPI settingsAPI) {
+        this(musicAPI, playlistAPI, platform, messages, settings, logger, anvilPrompt,
+                favoritesAPI, statsAPI, settingsAPI, Bukkit::getPlayer);
+    }
+
+    GuiManager(MusicAPI musicAPI, PlaylistAPI playlistAPI, PlatformScheduler platform,
+               Messages messages, GuiSettings settings, Logger logger, AnvilPrompt anvilPrompt,
+               FavoritesAPI favoritesAPI, StatsAPI statsAPI, SettingsAPI settingsAPI,
+               Function<UUID, Player> playerLookup) {
         this.platform = platform;
         this.messages = messages;
         this.settings = settings;
@@ -57,6 +69,7 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
         this.anvilPrompt = anvilPrompt;
         this.musicAPI = musicAPI;
         this.playlistAPI = playlistAPI;
+        this.playerLookup = playerLookup;
 
         Map<String, MenuView> views = new LinkedHashMap<>();
         views.put("main", new MainMenuView());
@@ -69,7 +82,7 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
         views.put("confirm", new ConfirmView());
         views.put("stats", new StatsView());
 
-        IconFactory iconFactory = new IconFactory();
+        IconFactory iconFactory = new IconFactory(settings.frameMaterial());
         InventoryRenderer renderer = new InventoryRenderer(iconFactory);
         ItemActionMap itemActions = new ItemActionMap();
         this.controller = new GuiController(views, renderer, itemActions, messages, settings, musicAPI,
@@ -117,6 +130,11 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
         return guis.get(playerId);
     }
 
+    /** Registers an already-open GUI for a player (test seam; production uses {@link #open}). */
+    void registerGui(Player player, PlayerGui gui) {
+        guis.put(player.getUniqueId(), gui);
+    }
+
     public void dispatch(Player player, PlayerGui gui, int slot, boolean rightClick) {
         if (gui.currentPage() == null) {
             return;
@@ -144,14 +162,87 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
         guis.clear();
     }
 
+    // ------------------------------------------------------------------
+    // Live transport: playback + playlist events re-render just the bar.
+    // The bar is cached per PlayerGui and refreshed via diff rendering, so
+    // an event never redraws the whole inventory.
+    // ------------------------------------------------------------------
+
+    @Override
+    public void onStart(PlaybackSession session) {
+        refreshBarFor(session.getPlayerId());
+    }
+
+    @Override
+    public void onPause(PlaybackSession session) {
+        refreshBarFor(session.getPlayerId());
+    }
+
+    @Override
+    public void onResume(PlaybackSession session) {
+        refreshBarFor(session.getPlayerId());
+    }
+
+    @Override
+    public void onStop(PlaybackSession session) {
+        refreshBarFor(session.getPlayerId());
+    }
+
+    @Override
+    public void onFinish(PlaybackSession session) {
+        refreshBarFor(session.getPlayerId());
+    }
+
+    @Override
+    public void onLoop(PlaybackSession session) {
+        refreshBarFor(session.getPlayerId());
+    }
+
+    @Override
+    public void onStarted(PlaylistSnapshot snapshot) {
+        refreshBarFor(snapshot.getPlayerId());
+    }
+
+    @Override
+    public void onSongChanged(PlaylistSnapshot snapshot) {
+        refreshBarFor(snapshot.getPlayerId());
+    }
+
+    @Override
+    public void onStopped(PlaylistSnapshot snapshot) {
+        refreshBarFor(snapshot.getPlayerId());
+    }
+
+    @Override
+    public void onError(PlaylistSnapshot snapshot, String reason) {
+        refreshBarFor(snapshot.getPlayerId());
+    }
+
+    private void refreshBarFor(UUID playerId) {
+        PlayerGui gui = guis.get(playerId);
+        if (gui == null) {
+            return;
+        }
+        Player player = playerLookup.apply(playerId);
+        if (player == null || !player.isOnline()) {
+            return;
+        }
+        platform.runOnEntity(player, () -> {
+            if (gui.inventory() != null) {
+                controller.refreshBar(player, gui);
+            }
+        });
+    }
+
     /**
-     * Advances live statistics rows (progress bar, countdown) for every player
-     * whose Statistics menu is open. Called by the single global {@code GuiTicker}
-     * from the main/global thread and throttled to ~1 Hz; each affected player is
-     * refreshed on its own entity thread via {@code runOnEntity}. No per-player
-     * tasks are ever created.
+     * Advances live GUI state for every open GUI (not just Statistics): the
+     * player bar's status + progress re-renders from the live transport
+     * snapshot, and the Statistics menu's live rows refresh alongside. Called
+     * by the single global {@code GuiTicker} from the main/global thread and
+     * throttled to ~1 Hz; each affected player is refreshed on its own entity
+     * thread via {@code runOnEntity}. No per-player tasks are ever created.
      */
-    public void tickLiveStats() {
+    public void tickLiveGui() {
         long now = System.currentTimeMillis();
         if (now - lastStatsTick < 1000) {
             return;
@@ -162,10 +253,10 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
         }
         for (Map.Entry<UUID, PlayerGui> entry : guis.entrySet()) {
             PlayerGui gui = entry.getValue();
-            if (gui == null || !"stats".equals(gui.view())) {
+            if (gui == null) {
                 continue;
             }
-            Player player = Bukkit.getPlayer(entry.getKey());
+            Player player = playerLookup.apply(entry.getKey());
             if (player == null || !player.isOnline()) {
                 continue;
             }
@@ -173,6 +264,7 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
                 if ("stats".equals(gui.view())) {
                     controller.refreshStatsLive(player, gui);
                 }
+                controller.refreshBar(player, gui);
             });
         }
     }

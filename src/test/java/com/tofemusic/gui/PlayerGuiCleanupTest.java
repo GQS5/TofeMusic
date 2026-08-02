@@ -1,6 +1,12 @@
 package com.tofemusic.gui;
 
+import com.tofemusic.gui.menu.BarLayout;
+import com.tofemusic.gui.menu.Icon;
+import com.tofemusic.gui.menu.MenuAction;
+import com.tofemusic.gui.menu.MenuItem;
 import com.tofemusic.gui.menu.MenuPage;
+import com.tofemusic.gui.menu.MenuSlot;
+import com.tofemusic.gui.menu.Slots;
 import com.tofemusic.gui.view.StatsData;
 import com.tofemusic.test.FakePlayer;
 import org.junit.jupiter.api.Test;
@@ -37,7 +43,7 @@ class PlayerGuiCleanupTest {
         gui.setPendingConfirm(new PlayerGui.PendingConfirm(
                 PlayerGui.ConfirmKind.DELETE_PLAYLIST, "Roadtrip", 1, false));
         gui.setStatsData(StatsData.empty());
-        gui.setCurrentPage(new MenuPage.Builder("playlist", "main").build());
+        gui.setCurrentPage(new MenuPage.Builder("playlist", "main").bar(PlayerGuiCleanupTest.testBar()).build());
 
         gui.reset();
 
@@ -54,5 +60,17 @@ class PlayerGuiCleanupTest {
         assertTrue(gui.playlistSongs().isEmpty(), "playlist songs copy is cleared");
         assertNull(gui.pendingConfirm(), "pending confirmation is dropped");
         assertNull(gui.statsData(), "cached statistics snapshot is dropped");
+    }
+
+    private static BarLayout testBar() {
+        return new BarLayout(List.of(
+                MenuSlot.of(Slots.BAR_CLOSE, MenuItem.of(Icon.of("close"), "Close"), new MenuAction.Close()),
+                MenuSlot.of(Slots.BAR_REPEAT, MenuItem.of(Icon.of("repeat"), "Repeat"), new MenuAction.Repeat()),
+                MenuSlot.of(Slots.BAR_PREV, MenuItem.of(Icon.of("prev"), "Prev"), null),
+                MenuSlot.of(Slots.BAR_PLAY, MenuItem.of(Icon.of("play"), "Play"), new MenuAction.PlayPause()),
+                MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), null),
+                MenuSlot.of(Slots.BAR_FAVORITE, MenuItem.of(Icon.of("favorite"), "Favorite"), null),
+                MenuSlot.of(Slots.BAR_SHUFFLE, MenuItem.of(Icon.of("shuffle"), "Shuffle"), new MenuAction.Shuffle()),
+                MenuSlot.of(Slots.BAR_STATUS, MenuItem.of(Icon.of("status"), "Status"), null)));
     }
 }

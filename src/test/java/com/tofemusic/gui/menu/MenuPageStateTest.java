@@ -12,6 +12,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MenuPageStateTest {
 
+    /** A minimal player bar satisfying the Builder's {@code requireBar()} lock. */
+    private static BarLayout testBar() {
+        return new BarLayout(List.of(
+                MenuSlot.of(Slots.BAR_CLOSE, MenuItem.of(Icon.of("close"), "Close"), new MenuAction.Close()),
+                MenuSlot.of(Slots.BAR_REPEAT, MenuItem.of(Icon.of("repeat"), "Repeat"), new MenuAction.Repeat()),
+                MenuSlot.of(Slots.BAR_PREV, MenuItem.of(Icon.of("prev"), "Prev"), null),
+                MenuSlot.of(Slots.BAR_PLAY, MenuItem.of(Icon.of("play"), "Play"), new MenuAction.PlayPause()),
+                MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), null),
+                MenuSlot.of(Slots.BAR_FAVORITE, MenuItem.of(Icon.of("favorite"), "Favorite"), null),
+                MenuSlot.of(Slots.BAR_SHUFFLE, MenuItem.of(Icon.of("shuffle"), "Shuffle"), new MenuAction.Shuffle()),
+                MenuSlot.of(Slots.BAR_STATUS, MenuItem.of(Icon.of("status"), "Status"), null)));
+    }
+
     @Test
     void contentStateHasMetadataInSlots() {
         MenuPage page = new MenuPage.Builder("content-test", "parent")
@@ -21,6 +34,7 @@ class MenuPageStateTest {
                 .content(List.of(MenuItem.of(Icon.of("songs"), "Item A")))
                 .back(MenuItem.of(Icon.of("back"), "Back"))
                 .primary(MenuItem.of(Icon.of("close"), "Close"), new MenuAction.Close())
+                .bar(testBar())
                 .build();
 
         assertEquals(PageState.CONTENT, page.state());
@@ -42,6 +56,7 @@ class MenuPageStateTest {
                 .state(PageState.LOADING)
                 .breadcrumb("Loading...")
                 .header(MenuItem.of(Icon.of("header"), "Please Wait"))
+                .bar(testBar())
                 .build();
 
         assertEquals(PageState.LOADING, page.state());
@@ -63,6 +78,7 @@ class MenuPageStateTest {
                 .breadcrumb("Empty")
                 .content(List.of(illustration))
                 .back(MenuItem.of(Icon.of("back"), "Back"))
+                .bar(testBar())
                 .build();
 
         assertEquals(PageState.EMPTY, page.state());
@@ -73,7 +89,7 @@ class MenuPageStateTest {
         assertNotNull(backSlot.action());
         assertTrue(backSlot.action() instanceof MenuAction.Back);
 
-        String firstName = page.slots().get(0).item().name();
+        String firstName = page.slots().get(Slots.cardSlot(0)).item().name();
         assertEquals("No songs found", firstName);
     }
 
@@ -86,12 +102,13 @@ class MenuPageStateTest {
                 .content(List.of(errorItem))
                 .back(MenuItem.of(Icon.of("back"), "Back"))
                 .primary(MenuItem.of(Icon.of("close"), "Retry"), new MenuAction.Refresh())
+                .bar(testBar())
                 .build();
 
         assertEquals(PageState.ERROR, page.state());
         assertEquals("Error", page.breadcrumb());
 
-        assertEquals("Load failed: timeout", page.slots().get(0).item().name());
+        assertEquals("Load failed: timeout", page.slots().get(Slots.cardSlot(0)).item().name());
 
         MenuSlot primarySlot = page.slots().get(Slots.PRIMARY);
         assertTrue(primarySlot.action() instanceof MenuAction.Refresh);
@@ -107,12 +124,13 @@ class MenuPageStateTest {
                 .content(List.of(confirmItem))
                 .back(MenuItem.of(Icon.of("back"), "Cancel"))
                 .primary(MenuItem.of(Icon.of("close"), "Confirm"), new MenuAction.Close())
+                .bar(testBar())
                 .build();
 
         assertEquals(PageState.CONFIRM, page.state());
         assertEquals("Confirm", page.breadcrumb());
 
-        assertEquals("Delete \"MyList\"?", page.slots().get(0).item().name());
+        assertEquals("Delete \"MyList\"?", page.slots().get(Slots.cardSlot(0)).item().name());
 
         MenuSlot backSlot = page.slots().get(Slots.BACK);
         assertTrue(backSlot.action() instanceof MenuAction.Back);
@@ -124,10 +142,11 @@ class MenuPageStateTest {
     }
 
     @Test
-    void allStatesStillContainThirtySixSlots() {
+    void allStatesContainTheFullGridOfSlots() {
         for (PageState state : PageState.values()) {
             MenuPage page = new MenuPage.Builder("state-test", "parent")
                     .state(state)
+                    .bar(testBar())
                     .build();
             assertEquals(Slots.SIZE, page.slots().size(),
                     "PageState " + state + " should produce " + Slots.SIZE + " slots");
@@ -135,7 +154,7 @@ class MenuPageStateTest {
     }
 
     @Test
-    void contentStateSlotBoundariesRespected() {
+    void contentStateFillsTheSevenByThreeCardGrid() {
         List<MenuItem> items = new ArrayList<>();
         for (int i = 0; i < 30; i++) {
             items.add(MenuItem.of(Icon.of("songs"), "Item " + i));
@@ -144,16 +163,28 @@ class MenuPageStateTest {
         MenuPage page = new MenuPage.Builder("boundary-test", null)
                 .state(PageState.CONTENT)
                 .content(items)
+                .bar(testBar())
                 .build();
 
-        for (int i = 0; i < 24; i++) {
-            assertEquals("Item " + i, page.slots().get(i).item().name(),
-                    "Content slot " + i + " should hold a content item");
+        for (int i = 0; i < Slots.PAGE_SIZE; i++) {
+            assertEquals("Item " + i, page.slots().get(Slots.cardSlot(i)).item().name(),
+                    "Content card " + i + " should hold a content item");
         }
-        for (int i = 24; i < Slots.NAV_FIRST; i++) {
-            String iconKey = page.slots().get(i).item().icon().key();
-            assertEquals("filler", iconKey,
-                    "Context strip slot " + i + " should be filler by default");
+        for (int i = Slots.CONTEXT_FIRST; i <= Slots.CONTEXT_LAST; i++) {
+            assertEquals("filler", page.slots().get(i).item().icon().key(),
+                    "Context row slot " + i + " should be filler by default");
+        }
+    }
+
+    @Test
+    void barRequirementIsEnforced() {
+        try {
+            new MenuPage.Builder("no-bar", "parent")
+                    .state(PageState.CONTENT)
+                    .build();
+            throw new AssertionError("Expected IllegalStateException for a page without a player bar");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("player bar"));
         }
     }
 }

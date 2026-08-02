@@ -33,14 +33,15 @@ class GuiNavigationTest {
     }
 
     @Test
-    void mainMenuCloseIsAtSlot31() {
+    void mainMenuCloseLivesInThePlayerBar() {
         MainMenuView main = new MainMenuView();
         ViewRequest req = requestFor("main", Set.of("tofemusic.play", "tofemusic.playlist"));
         MenuPage page = main.render(messages, req);
 
-        MenuSlot primarySlot = page.slots().get(Slots.PRIMARY);
-        assertNotNull(primarySlot.action());
-        assertInstanceOf(MenuAction.Close.class, primarySlot.action());
+        MenuSlot closeSlot = page.slots().get(Slots.BAR_CLOSE);
+        assertNotNull(closeSlot.action());
+        assertInstanceOf(MenuAction.Close.class, closeSlot.action());
+        assertNull(page.actionAt(Slots.PRIMARY), "the main menu header carries no duplicate Close");
     }
 
     @Test
@@ -58,14 +59,15 @@ class GuiNavigationTest {
     }
 
     @Test
-    void settingsCloseIsAtSlot31() {
+    void settingsCloseLivesInThePlayerBar() {
         SettingsView settings = new SettingsView();
         ViewRequest req = requestFor("settings", Set.of());
         MenuPage page = settings.render(messages, req);
 
-        MenuSlot primarySlot = page.slots().get(Slots.PRIMARY);
-        assertNotNull(primarySlot.action());
-        assertInstanceOf(MenuAction.Close.class, primarySlot.action());
+        MenuSlot closeSlot = page.slots().get(Slots.BAR_CLOSE);
+        assertNotNull(closeSlot.action());
+        assertInstanceOf(MenuAction.Close.class, closeSlot.action());
+        assertNull(page.actionAt(Slots.PRIMARY), "the settings header carries no duplicate Close");
     }
 
     @Test
@@ -176,11 +178,11 @@ class GuiNavigationTest {
     }
 
     @Test
-    void settingsPageHasDistinctGoldAccent() {
+    void settingsPageUsesTheSharedRequestAccent() {
         SettingsView settings = new SettingsView();
         ViewRequest req = requestFor("settings", Set.of());
         MenuPage page = settings.render(messages, req);
-        assertEquals(0xFFFFAA00, page.accent());
+        assertEquals(0xFF55FFFF, page.accent());
     }
 
     private static ViewRequest requestFor(String viewId, Set<String> perms) {

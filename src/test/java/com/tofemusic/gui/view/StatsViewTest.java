@@ -48,14 +48,14 @@ class StatsViewTest {
         MenuPage page = view.render(messages, request(data));
 
         List<MenuSlot> slots = page.slots();
-        assertTrue(slots.get(0).item().name().contains("Listening time"));
-        assertTrue(slots.get(1).item().name().contains("Songs played"));
-        assertTrue(slots.get(2).item().name().contains("Most played song"));
-        assertTrue(slots.get(3).item().name().contains("Most played artist"));
-        assertTrue(slots.get(4).item().name().contains("Current state"));
-        assertTrue(slots.get(5).item().name().contains("Playlists"));
-        assertTrue(slots.get(6).item().name().contains("Now playing"));
-        assertTrue(slots.get(7).item().name().contains("Time remaining"));
+        assertTrue(slots.get(Slots.cardSlot(0)).item().name().contains("Listening time"));
+        assertTrue(slots.get(Slots.cardSlot(1)).item().name().contains("Songs played"));
+        assertTrue(slots.get(Slots.cardSlot(2)).item().name().contains("Most played song"));
+        assertTrue(slots.get(Slots.cardSlot(3)).item().name().contains("Most played artist"));
+        assertTrue(slots.get(Slots.cardSlot(4)).item().name().contains("Current state"));
+        assertTrue(slots.get(Slots.cardSlot(5)).item().name().contains("Playlists"));
+        assertTrue(slots.get(Slots.cardSlot(6)).item().name().contains("Now playing"));
+        assertTrue(slots.get(Slots.cardSlot(7)).item().name().contains("Time remaining"));
     }
 
     @Test
@@ -64,21 +64,21 @@ class StatsViewTest {
                 0, 60, 120, 3);
         MenuPage page = view.render(messages, request(data));
 
-        MenuSlot listening = page.slots().get(0);
+        MenuSlot listening = page.slots().get(Slots.cardSlot(0));
         assertTrue(listening.item().lore().get(0).contains("1h 0m"),
                 "listening time formats long duration as Xh Ym");
 
-        MenuSlot played = page.slots().get(1);
+        MenuSlot played = page.slots().get(Slots.cardSlot(1));
         assertTrue(played.item().lore().get(0).contains("12"), "songs played count");
 
-        MenuSlot song = page.slots().get(2);
+        MenuSlot song = page.slots().get(Slots.cardSlot(2));
         assertTrue(song.item().lore().get(0).contains("bad-apple"));
         assertTrue(song.item().lore().get(1).contains("5 plays"));
 
-        MenuSlot artist = page.slots().get(3);
+        MenuSlot artist = page.slots().get(Slots.cardSlot(3));
         assertTrue(artist.item().lore().get(0).contains("Zun"));
 
-        MenuSlot playlists = page.slots().get(5);
+        MenuSlot playlists = page.slots().get(Slots.cardSlot(5));
         assertTrue(playlists.item().lore().get(0).contains("3"), "playlist count");
     }
 
@@ -86,9 +86,9 @@ class StatsViewTest {
     void emptyStateShowsNeverPlayedAndUnknownArtist() {
         MenuPage page = view.render(messages, request(StatsData.empty()));
 
-        assertTrue(page.slots().get(2).item().lore().get(0).contains("Never played"));
-        assertTrue(page.slots().get(3).item().lore().get(0).contains("Unknown"));
-        assertTrue(page.slots().get(4).item().lore().get(0).contains("Not playing"),
+        assertTrue(page.slots().get(Slots.cardSlot(2)).item().lore().get(0).contains("Never played"));
+        assertTrue(page.slots().get(Slots.cardSlot(3)).item().lore().get(0).contains("Unknown"));
+        assertTrue(page.slots().get(Slots.cardSlot(4)).item().lore().get(0).contains("Not playing"),
                 "stopped state when nothing plays");
     }
 
@@ -96,16 +96,16 @@ class StatsViewTest {
     void currentStateReflectsLivePlayback() {
         StatsData playing = StatsData.of(stats(), "bad-apple", "Zun", PlaybackState.PLAYING, 0, 0, 120, 0);
         MenuPage playingPage = view.render(messages, request(playing));
-        assertTrue(playingPage.slots().get(4).item().lore().get(0).contains("bad-apple"),
+        assertTrue(playingPage.slots().get(Slots.cardSlot(4)).item().lore().get(0).contains("bad-apple"),
                 "playing state names the current song");
 
         StatsData paused = StatsData.of(stats(), "bad-apple", "Zun", PlaybackState.PAUSED, 0, 0, 120, 0);
         MenuPage pausedPage = view.render(messages, request(paused));
-        assertTrue(pausedPage.slots().get(4).item().lore().get(0).contains("Paused"));
+        assertTrue(pausedPage.slots().get(Slots.cardSlot(4)).item().lore().get(0).contains("Paused"));
 
         StatsData finished = StatsData.of(stats(), "bad-apple", "Zun", PlaybackState.FINISHED, 0, 120, 120, 0);
         MenuPage finishedPage = view.render(messages, request(finished));
-        assertTrue(finishedPage.slots().get(4).item().lore().get(0).contains("Finished"));
+        assertTrue(finishedPage.slots().get(Slots.cardSlot(4)).item().lore().get(0).contains("Finished"));
     }
 
     @Test
@@ -114,21 +114,21 @@ class StatsViewTest {
                 0, 30, 120, 0);
         MenuPage page = view.render(messages, request(data));
 
-        List<String> progressLore = page.slots().get(6).item().lore();
+        List<String> progressLore = page.slots().get(Slots.cardSlot(6)).item().lore();
         assertTrue(progressLore.get(0).contains("\u2588"), "progress bar has filled segments");
         assertTrue(progressLore.get(0).contains("\u2591"), "progress bar has empty segments");
         assertTrue(progressLore.get(1).contains("0:30"), "progress shows position");
         assertTrue(progressLore.get(1).contains("2:00"), "progress shows duration");
 
-        String countdown = page.slots().get(7).item().lore().get(0);
+        String countdown = page.slots().get(Slots.cardSlot(7)).item().lore().get(0);
         assertTrue(countdown.contains("1:30"), "countdown shows remaining time");
     }
 
     @Test
     void idleStateHasEmptyBarAndNoCountdown() {
         MenuPage page = view.render(messages, request(StatsData.empty()));
-        assertTrue(page.slots().get(6).item().lore().get(0).contains("\u2591"), "empty bar when idle");
-        assertTrue(page.slots().get(7).item().lore().get(0).contains("\u2014"), "no countdown when idle");
+        assertTrue(page.slots().get(Slots.cardSlot(6)).item().lore().get(0).contains("\u2591"), "empty bar when idle");
+        assertTrue(page.slots().get(Slots.cardSlot(7)).item().lore().get(0).contains("\u2014"), "no countdown when idle");
     }
 
     @Test
@@ -149,7 +149,7 @@ class StatsViewTest {
     }
 
     @Test
-    void navBandIsBackHeaderAndClose() {
+    void navBandIsBackAndHeader() {
         MenuPage page = view.render(messages, request(StatsData.empty()));
         assertEquals("main", page.parentId());
         assertTrue(page.hasBack());
@@ -163,8 +163,10 @@ class StatsViewTest {
         assertTrue(header.item().name().contains("Statistics"));
         assertNull(header.action());
 
-        MenuSlot primary = page.slots().get(Slots.PRIMARY);
-        assertInstanceOf(MenuAction.Close.class, primary.action());
+        assertNull(page.actionAt(Slots.PRIMARY),
+                "statistics is display-only, so the header primary stays empty");
+        assertInstanceOf(MenuAction.Close.class, page.actionAt(Slots.BAR_CLOSE),
+                "Close lives in the player bar, not the header");
     }
 
     @Test

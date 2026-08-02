@@ -5,7 +5,10 @@ import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.MenuSlot;
 import com.tofemusic.gui.menu.PageState;
 import com.tofemusic.gui.menu.Slots;
+import com.tofemusic.gui.menu.TransportContext;
 import com.tofemusic.messages.Messages;
+import com.tofemusic.model.PlaybackState;
+import com.tofemusic.model.PlaylistRepeat;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -31,13 +34,12 @@ class MainMenuViewTest {
     }
 
     @Test
-    void primaryActionAtSlot31IsClose() {
+    void noPrimaryCloseInHeader() {
         Messages messages = Messages.defaults();
         ViewRequest request = requestWithPermissions();
         MenuPage page = view.render(messages, request);
-        MenuSlot slot = page.slots().get(Slots.PRIMARY);
-        assertNotNull(slot.item());
-        assertInstanceOf(MenuAction.Close.class, slot.action());
+        assertNull(page.actionAt(Slots.PRIMARY),
+                "the main menu has no verb, so the header primary stays empty");
     }
 
     @Test
@@ -179,7 +181,7 @@ class MainMenuViewTest {
     }
 
     @Test
-    void contextStripHasFillerItemsNoAction() {
+    void contextStripHasOnlyTheHintsItem() {
         Messages messages = Messages.defaults();
         ViewRequest request = requestWithPermissions();
         MenuPage page = view.render(messages, request);
@@ -187,8 +189,14 @@ class MainMenuViewTest {
         List<MenuSlot> slots = page.slots();
         for (int i = Slots.CONTEXT_FIRST; i <= Slots.CONTEXT_LAST; i++) {
             MenuSlot slot = slots.get(i);
-            assertEquals("filler", slot.item().icon().key());
-            assertNull(slot.action());
+            assertNull(slot.action(), "context slot " + i + " carries no action");
+            if (i == Slots.HINTS) {
+                assertTrue(slot.item().name().contains("Hints"),
+                        "the hints item lives at the start of the context row");
+            } else {
+                assertEquals("filler", slot.item().icon().key(),
+                        "context slot " + i + " is filler by default");
+            }
         }
     }
 
@@ -217,15 +225,15 @@ class MainMenuViewTest {
     }
 
     @Test
-    void closeActionIsEscapeEquivalent() {
+    void closeActionLivesInThePlayerBar() {
         Messages messages = Messages.defaults();
         ViewRequest request = requestWithPermissions();
         MenuPage page = view.render(messages, request);
 
-        MenuSlot closeSlot = page.slots().get(Slots.PRIMARY);
+        MenuSlot closeSlot = page.slots().get(Slots.BAR_CLOSE);
         assertNotNull(closeSlot.action());
         assertInstanceOf(MenuAction.Close.class, closeSlot.action(),
-                "Close at slot 31 is equivalent to ESC — both clear state and close the inventory");
+                "Close lives in the player bar (slot 45) — equivalent to ESC, and never duplicated in the header");
     }
 
     @Test
@@ -304,6 +312,27 @@ class MainMenuViewTest {
         assertInstanceOf(MenuAction.OpenPlaylists.class, action);
         assertFalse(slotHasLoreText(page.slots().get(playlistsSlot), "future"),
                 "Playlists is live and should not carry the coming-soon note");
+    }
+
+    @Test
+    void barReflectsTheLiveTransportFromTheRequest() {
+        TransportContext playing = new TransportContext(PlaybackState.PLAYING, "song-live",
+                true, PlaylistRepeat.ALL, true, true, 65, 180);
+        ViewRequest request = new ViewRequest("main", 1, null, 0L, 0xFF55FFFF, 24,
+                Set.of("tofemusic.play", "tofemusic.playlist"),
+                SongsData.empty(), PlaylistData.empty(), null, StatsData.empty(), SettingsData.empty(), playing);
+        MenuPage page = view.render(Messages.defaults(), request);
+
+        assertEquals("pause", page.slots().get(Slots.BAR_PLAY).item().icon().key(),
+                "playing state shows the pause glyph");
+        assertInstanceOf(MenuAction.PreviousTrack.class, page.actionAt(Slots.BAR_PREV),
+                "active playlist wires previous track");
+        assertInstanceOf(MenuAction.NextTrack.class, page.actionAt(Slots.BAR_NEXT));
+        assertInstanceOf(MenuAction.FavoriteCurrent.class, page.actionAt(Slots.BAR_FAVORITE));
+        assertTrue(page.slots().get(Slots.BAR_FAVORITE).item().name().contains("\u2665"),
+                "favorite current song shows the filled heart");
+        assertTrue(page.slots().get(Slots.BAR_STATUS).item().lore().stream().anyMatch(l -> l.contains("1:05")),
+                "status shows the live position: " + page.slots().get(Slots.BAR_STATUS).item().lore());
     }
 
     private static ViewRequest requestWithPermissions() {

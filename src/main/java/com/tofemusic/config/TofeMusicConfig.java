@@ -19,6 +19,7 @@ public final class TofeMusicConfig {
     private int guiPageSize = 24;
     private boolean guiMiniPlayerEnabled = false;
     private int guiAccentArgb = 0xFF55FFFF;
+    private String guiFrameMaterial = "accent";
     private boolean playbackProfilerEnabled;
 
     private boolean fadeEnabled = true;
@@ -45,6 +46,7 @@ public final class TofeMusicConfig {
         guiMiniPlayerEnabled = config.getBoolean("gui.mini-player", false);
         String accentHex = config.getString("gui.accent-color", "55ffff");
         guiAccentArgb = parseHexColor(accentHex);
+        guiFrameMaterial = config.getString("gui.frame-material", "accent");
 
         playbackProfilerEnabled = config.getBoolean("debug.playback-profiler", false);
 
@@ -113,6 +115,14 @@ public final class TofeMusicConfig {
 
     public int getGuiAccentArgb() {
         return guiAccentArgb;
+    }
+
+    /**
+     * The shared GUI frame material key: {@code "accent"} auto-matches the
+     * accent color, or a Bukkit material name (e.g. {@code gray_stained_glass_pane}).
+     */
+    public String getGuiFrameMaterial() {
+        return guiFrameMaterial;
     }
 
     public boolean isPlaybackProfilerEnabled() {

@@ -1,11 +1,13 @@
 package com.tofemusic.gui.view;
 
 import com.tofemusic.gui.menu.Icon;
+import com.tofemusic.gui.menu.IconRegistry;
 import com.tofemusic.gui.menu.MenuAction;
 import com.tofemusic.gui.menu.MenuItem;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.PageState;
 import com.tofemusic.gui.menu.Slots;
+import com.tofemusic.gui.menu.TransportBar;
 import com.tofemusic.messages.Messages;
 
 import java.util.ArrayList;
@@ -71,22 +73,22 @@ public final class MainMenuView implements MenuView {
             }
         }
 
-        MenuItem close = new MenuItem(Icon.of("close"), messages.format("gui.nav.close"),
-                List.of(messages.format("gui.nav.close.lore")));
-        MenuItem header = MenuItem.of(Icon.of("header"), messages.format("gui.main.breadcrumb"));
-        MenuItem hints = new MenuItem(Icon.of("info"),
+        MenuItem brand = new MenuItem(Icon.of(IconRegistry.NOW_PLAYING), messages.format("gui.main.brand"),
+                List.of(messages.format("gui.main.brand.lore")));
+        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.main.breadcrumb"));
+        MenuItem hints = new MenuItem(Icon.of(IconRegistry.INFO),
                 messages.format("gui.main.hints"), List.of(messages.format("gui.main.hints.lore")));
 
         MenuPage.Builder builder = new MenuPage.Builder(ID, null)
                 .breadcrumb(messages.format("gui.main.breadcrumb"))
                 .accent(request.accentArgb())
-                .content(content)
+                .bar(TransportBar.build(messages, request.transport()))
+                .slot(Slots.BACK, brand)
                 .header(header)
-                .primary(close, new MenuAction.Close())
                 .hints(hints)
                 .state(PageState.CONTENT);
         for (EnabledSlot entry : enabled) {
-            int slot = Slots.CONTENT_FIRST + entry.slot();
+            int slot = Slots.cardSlot(entry.slot());
             builder.slot(slot, entry.item(), entry.action());
         }
         return builder.build();

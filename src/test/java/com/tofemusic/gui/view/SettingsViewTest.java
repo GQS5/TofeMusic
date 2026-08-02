@@ -44,46 +44,46 @@ class SettingsViewTest {
     }
 
     @Test
-    void primaryAtSlot31IsClose() {
+    void noDuplicateCloseInHeader() {
         MenuPage page = view.render(messages, settingsRequest(PlayerSettings.defaults()));
-        MenuSlot primarySlot = page.slots().get(Slots.PRIMARY);
-        assertNotNull(primarySlot.item());
-        assertInstanceOf(MenuAction.Close.class, primarySlot.action());
+        assertNull(page.actionAt(Slots.PRIMARY),
+                "settings has no header verb; Close lives only in the player bar");
+        assertInstanceOf(MenuAction.Close.class, page.actionAt(Slots.BAR_CLOSE));
     }
 
     @Test
-    void accentIsGold() {
+    void accentComesFromTheSharedRequest() {
         MenuPage page = view.render(messages, settingsRequest(PlayerSettings.defaults()));
-        assertEquals(0xFFFFAA00, page.accent());
+        assertEquals(0xFF55FFFF, page.accent());
     }
 
     @Test
     void everySettingRowCarriesNextSettingAction() {
         MenuPage page = view.render(messages, settingsRequest(PlayerSettings.defaults()));
         int actionCount = 0;
-        for (int i = Slots.CONTENT_FIRST; i <= Slots.CONTENT_LAST; i++) {
-            MenuAction action = page.actionAt(i);
+        for (int i = 0; i < Slots.PAGE_SIZE; i++) {
+            MenuAction action = page.actionAt(Slots.cardSlot(i));
             if (action instanceof MenuAction.NextSetting(String key)) {
                 actionCount++;
                 assertTrue(key.matches("VOLUME|SPEED|REPEAT|SHUFFLE|OVERLAY_ENABLED|OVERLAY_STYLE|"
-                        + "AUTO_RESUME|AUTO_PLAY_NEXT|PAGE_SIZE"), "known setting key: " + key);
+                        + "AUTO_RESUME|AUTO_PLAY_NEXT"), "known setting key: " + key);
             }
         }
-        assertEquals(9, actionCount, "all nine settings are interactive rows");
+        assertEquals(8, actionCount, "all eight settings are interactive rows");
     }
 
     @Test
     void sectionHeadersHaveNoAction() {
         MenuPage page = view.render(messages, settingsRequest(PlayerSettings.defaults()));
         int headers = 0;
-        for (int i = Slots.CONTENT_FIRST; i <= Slots.CONTENT_LAST; i++) {
-            MenuSlot slot = page.slots().get(i);
-            if (slot.item().icon().key().equals("header")) {
+        for (int i = 0; i < Slots.PAGE_SIZE; i++) {
+            MenuSlot slot = page.slots().get(Slots.cardSlot(i));
+            if (slot.item().icon().key().equals("section")) {
                 assertNull(slot.action(), "section headers are informational");
                 headers++;
             }
         }
-        assertEquals(4, headers, "one header per section");
+        assertEquals(3, headers, "one header per section");
     }
 
     @Test
@@ -104,8 +104,7 @@ class SettingsViewTest {
         assertTrue(hasRow(slots, "Overlay"), "overlay row present");
         assertTrue(hasRow(slots, "BossBar"), "overlay style shows its value");
         assertTrue(hasRow(slots, "Auto resume"), "auto-resume row present");
-        assertTrue(hasRow(slots, "Page size"), "page-size row present");
-        assertTrue(hasRow(slots, "36"), "page size shows its value");
+        assertTrue(hasRow(slots, "Auto play next"), "auto-play-next row present");
     }
 
     @Test

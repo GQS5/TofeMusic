@@ -29,9 +29,9 @@ class ConfirmViewTest {
         MenuPage page = render(new ConfirmData("Delete playlist 'Roadtrip'?", "Confirm", "Cancel",
                 List.of("This cannot be undone.")));
         assertEquals(PageState.CONFIRM, page.state());
-        assertTrue(page.slots().get(0).item().name().contains("Delete playlist"),
+        assertTrue(page.slots().get(Slots.cardSlot(0)).item().name().contains("Delete playlist"),
                 "confirm dialog shows the title");
-        assertTrue(page.slots().get(0).item().lore().stream().anyMatch(l -> l.contains("cannot be undone")));
+        assertTrue(page.slots().get(Slots.cardSlot(0)).item().lore().stream().anyMatch(l -> l.contains("cannot be undone")));
     }
 
     @Test

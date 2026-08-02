@@ -14,9 +14,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MenuPageTest {
 
+    /** A minimal player bar satisfying the Builder's {@code requireBar()} lock. */
+    private static BarLayout testBar() {
+        return new BarLayout(List.of(
+                MenuSlot.of(Slots.BAR_CLOSE, MenuItem.of(Icon.of("close"), "Close"), new MenuAction.Close()),
+                MenuSlot.of(Slots.BAR_REPEAT, MenuItem.of(Icon.of("repeat"), "Repeat"), new MenuAction.Repeat()),
+                MenuSlot.of(Slots.BAR_PREV, MenuItem.of(Icon.of("prev"), "Prev"), null),
+                MenuSlot.of(Slots.BAR_PLAY, MenuItem.of(Icon.of("play"), "Play"), new MenuAction.PlayPause()),
+                MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), null),
+                MenuSlot.of(Slots.BAR_FAVORITE, MenuItem.of(Icon.of("favorite"), "Favorite"), null),
+                MenuSlot.of(Slots.BAR_SHUFFLE, MenuItem.of(Icon.of("shuffle"), "Shuffle"), new MenuAction.Shuffle()),
+                MenuSlot.of(Slots.BAR_STATUS, MenuItem.of(Icon.of("status"), "Status"), null)));
+    }
+
     @Test
     void allSlotsHaveItemsWhenBuiltWithFillers() {
-        MenuPage page = new MenuPage.Builder("test", null).build();
+        MenuPage page = new MenuPage.Builder("test", null).bar(testBar()).build();
         List<MenuSlot> slots = page.slots();
         assertEquals(Slots.SIZE, slots.size());
         for (MenuSlot slot : slots) {
@@ -37,6 +50,7 @@ class MenuPageTest {
                 .primary(primaryItem, new MenuAction.Close())
                 .header(headerItem)
                 .hints(hintsItem)
+                .bar(testBar())
                 .build();
 
         List<MenuSlot> slots = page.slots();
@@ -63,6 +77,7 @@ class MenuPageTest {
 
         MenuPage page = new MenuPage.Builder("test", null)
                 .paging(prev, indicator, next)
+                .bar(testBar())
                 .build();
 
         List<MenuSlot> slots = page.slots();
@@ -79,22 +94,23 @@ class MenuPageTest {
 
     @Test
     void stateDefaultsToContentPreservesEmpty() {
-        MenuPage defaultPage = new MenuPage.Builder("test", null).build();
+        MenuPage defaultPage = new MenuPage.Builder("test", null).bar(testBar()).build();
         assertEquals(PageState.CONTENT, defaultPage.state());
 
         MenuPage emptyPage = new MenuPage.Builder("test", null)
                 .state(PageState.EMPTY)
+                .bar(testBar())
                 .build();
         assertEquals(PageState.EMPTY, emptyPage.state());
     }
 
     @Test
     void parentIdNullForRootSetForChild() {
-        MenuPage root = new MenuPage.Builder("root", null).build();
+        MenuPage root = new MenuPage.Builder("root", null).bar(testBar()).build();
         assertNull(root.parentId());
         assertFalse(root.hasBack());
 
-        MenuPage child = new MenuPage.Builder("child", "parent").build();
+        MenuPage child = new MenuPage.Builder("child", "parent").bar(testBar()).build();
         assertEquals("parent", child.parentId());
         assertTrue(child.hasBack());
     }
@@ -103,6 +119,7 @@ class MenuPageTest {
     void breadcrumbPreserved() {
         MenuPage page = new MenuPage.Builder("test", null)
                 .breadcrumb("My Breadcrumb")
+                .bar(testBar())
                 .build();
         assertEquals("My Breadcrumb", page.breadcrumb());
     }
@@ -112,12 +129,13 @@ class MenuPageTest {
         int accent = 0xFF55FFFF;
         MenuPage page = new MenuPage.Builder("test", null)
                 .accent(accent)
+                .bar(testBar())
                 .build();
         assertEquals(accent, page.accent());
     }
 
     @Test
-    void contentItemsFillSlotsFromZero() {
+    void contentItemsFillCardSlots() {
         Icon icon = Icon.of("test");
         MenuItem item0 = MenuItem.of(icon, "0");
         MenuItem item1 = MenuItem.of(icon, "1");
@@ -125,12 +143,13 @@ class MenuPageTest {
 
         MenuPage page = new MenuPage.Builder("test", null)
                 .content(List.of(item0, item1, item2))
+                .bar(testBar())
                 .build();
 
         List<MenuSlot> slots = page.slots();
-        assertEquals(item0, slots.get(0).item());
-        assertEquals(item1, slots.get(1).item());
-        assertEquals(item2, slots.get(2).item());
+        assertEquals(item0, slots.get(Slots.cardSlot(0)).item());
+        assertEquals(item1, slots.get(Slots.cardSlot(1)).item());
+        assertEquals(item2, slots.get(Slots.cardSlot(2)).item());
     }
 
     @Test
@@ -138,11 +157,12 @@ class MenuPageTest {
         MenuItem songItem = MenuItem.of(Icon.of("songs"), "Song");
         MenuPage page = new MenuPage.Builder("test", null)
                 .content(List.of(songItem))
+                .bar(testBar())
                 .build();
 
         List<MenuSlot> slots = page.slots();
-        assertEquals(songItem, slots.get(0).item());
-        MenuSlot filler = slots.get(1);
+        assertEquals(songItem, slots.get(Slots.cardSlot(0)).item());
+        MenuSlot filler = slots.get(Slots.cardSlot(1));
         assertEquals("filler", filler.item().icon().key());
         assertEquals("", filler.item().name());
         assertNull(filler.action());
@@ -150,8 +170,45 @@ class MenuPageTest {
 
     @Test
     void slotsListIsCachedBetweenCalls() {
-        MenuPage page = new MenuPage.Builder("test", null).build();
+        MenuPage page = new MenuPage.Builder("test", null).bar(testBar()).build();
         assertSame(page.slots(), page.slots(),
                 "the ordered slot list is materialized once and reused so repeated renders allocate nothing");
+    }
+
+    @Test
+    void withBarSwapsOnlyThePlayerBar() {
+        MenuItem back = MenuItem.of(Icon.of("back"), "Back");
+        MenuItem card = MenuItem.of(Icon.of("note"), "Card");
+        MenuPage original = new MenuPage.Builder("test", "parent")
+                .back(back)
+                .content(List.of(card))
+                .bar(testBar())
+                .build();
+
+        BarLayout live = new BarLayout(List.of(
+                MenuSlot.of(Slots.BAR_CLOSE, MenuItem.of(Icon.of("close"), "Close"), new MenuAction.Close()),
+                MenuSlot.of(Slots.BAR_REPEAT, MenuItem.of(Icon.of("repeat"), "Repeat: All"), new MenuAction.Repeat()),
+                MenuSlot.of(Slots.BAR_PREV, MenuItem.of(Icon.of("prev"), "Prev"), new MenuAction.PreviousTrack()),
+                MenuSlot.of(Slots.BAR_PLAY, MenuItem.of(Icon.of("pause"), "Pause"), new MenuAction.PlayPause()),
+                MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), new MenuAction.NextTrack()),
+                MenuSlot.of(Slots.BAR_FAVORITE, MenuItem.of(Icon.of("favorite"), "Favorite"), new MenuAction.FavoriteCurrent()),
+                MenuSlot.of(Slots.BAR_SHUFFLE, MenuItem.of(Icon.of("shuffle"), "Shuffle"), new MenuAction.Shuffle()),
+                MenuSlot.of(Slots.BAR_STATUS, MenuItem.of(Icon.of("status"), "Status"), null)));
+
+        MenuPage refreshed = original.withBar(live);
+
+        assertEquals("test", refreshed.id(), "id is preserved");
+        assertEquals("parent", refreshed.parentId(), "parent is preserved");
+        assertEquals(original.accent(), refreshed.accent(), "accent is preserved");
+        assertEquals(original.breadcrumb(), refreshed.breadcrumb(), "breadcrumb is preserved");
+        assertEquals(back, refreshed.slots().get(Slots.BACK).item(), "header back survives the bar swap");
+        assertEquals(card, refreshed.slots().get(Slots.cardSlot(0)).item(), "content survives the bar swap");
+        assertInstanceOf(MenuAction.PreviousTrack.class, refreshed.actionAt(Slots.BAR_PREV),
+                "the live bar wires track navigation");
+        assertInstanceOf(MenuAction.NextTrack.class, refreshed.actionAt(Slots.BAR_NEXT));
+        assertEquals("pause", refreshed.slots().get(Slots.BAR_PLAY).item().icon().key(),
+                "the live bar shows the pause glyph");
+        assertInstanceOf(MenuAction.Close.class, refreshed.actionAt(Slots.BAR_CLOSE),
+                "the bar close action survives the swap");
     }
 }

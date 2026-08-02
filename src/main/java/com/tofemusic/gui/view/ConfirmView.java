@@ -1,11 +1,13 @@
 package com.tofemusic.gui.view;
 
 import com.tofemusic.gui.menu.Icon;
+import com.tofemusic.gui.menu.IconRegistry;
 import com.tofemusic.gui.menu.MenuAction;
 import com.tofemusic.gui.menu.MenuItem;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.PageState;
 import com.tofemusic.gui.menu.Slots;
+import com.tofemusic.gui.menu.TransportBar;
 import com.tofemusic.messages.Messages;
 
 import java.util.List;
@@ -21,7 +23,6 @@ public final class ConfirmView implements MenuView {
 
     private static final String ID = "confirm";
     private static final String PARENT_ID = "playlist";
-    private static final int ACCENT = 0xFFFF5555;
 
     @Override
     public String id() {
@@ -49,16 +50,17 @@ public final class ConfirmView implements MenuView {
                 ? List.of(messages.format("gui.confirm.confirm.lore"))
                 : confirm.lore();
 
-        MenuItem illustration = new MenuItem(Icon.of("warning"), title, lore);
-        MenuItem cancel = new MenuItem(Icon.of("cancel"), cancelLabel,
+        MenuItem illustration = new MenuItem(Icon.of(IconRegistry.WARNING), title, lore);
+        MenuItem cancel = new MenuItem(Icon.of(IconRegistry.CANCEL), cancelLabel,
                 List.of(messages.format("gui.confirm.cancel.lore")));
-        MenuItem ok = new MenuItem(Icon.of("confirm"), confirmLabel,
+        MenuItem ok = new MenuItem(Icon.of(IconRegistry.CONFIRM), confirmLabel,
                 List.of(messages.format("gui.confirm.confirm.lore")));
-        MenuItem header = MenuItem.of(Icon.of("header"), messages.format("gui.confirm.breadcrumb"));
+        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.confirm.breadcrumb"));
         return new MenuPage.Builder(ID, PARENT_ID)
                 .state(PageState.CONFIRM)
                 .breadcrumb(messages.format("gui.confirm.breadcrumb"))
-                .accent(ACCENT)
+                .accent(request.accentArgb())
+                .bar(TransportBar.build(messages, request.transport()))
                 .content(List.of(illustration))
                 .header(header)
                 .slot(Slots.BACK, cancel, new MenuAction.Cancel())

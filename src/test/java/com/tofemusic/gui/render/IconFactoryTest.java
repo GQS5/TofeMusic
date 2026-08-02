@@ -29,6 +29,12 @@ class IconFactoryTest {
                 "playlists", "statistics", "settings", "info", "note", "disc",
                 "page", "arrow", "prev", "next", "preferences",
                 "repeat", "shuffle", "search", "clear", "refresh",
+                "playlist", "create", "play", "stop", "edit", "rename",
+                "delete", "confirm", "cancel", "check", "status", "warning",
+                "volume", "speed", "overlay", "overlay-style", "auto-resume",
+                "auto-play", "clock", "timer", "artist", "progress",
+                "favorite", "select-all", "clear-all", "now-playing", "recent",
+                "section",
                 "disc-0", "disc-1", "disc-2", "disc-3", "disc-4", "disc-5",
                 "disc-6", "disc-7", "disc-8", "disc-9", "disc-10", "disc-11"
         };

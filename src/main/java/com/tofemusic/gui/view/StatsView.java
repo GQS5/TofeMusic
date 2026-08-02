@@ -1,11 +1,13 @@
 package com.tofemusic.gui.view;
 
 import com.tofemusic.gui.menu.Icon;
+import com.tofemusic.gui.menu.IconRegistry;
 import com.tofemusic.gui.menu.MenuAction;
 import com.tofemusic.gui.menu.MenuItem;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.PageState;
 import com.tofemusic.gui.menu.Slots;
+import com.tofemusic.gui.menu.TransportBar;
 import com.tofemusic.model.PlaybackState;
 import com.tofemusic.messages.Messages;
 import com.tofemusic.stats.PlayerStats;
@@ -23,7 +25,6 @@ public final class StatsView implements MenuView {
 
     private static final String ID = "stats";
     private static final String PARENT_ID = "main";
-    private static final int ACCENT = 0xFFAA00FF;
 
     private static final int BAR_SEGMENTS = 10;
     private static final char BAR_FILLED = '\u2588';
@@ -53,16 +54,14 @@ public final class StatsView implements MenuView {
 
     private MenuPage contentPage(Messages messages, ViewRequest request, StatsData data) {
         PlayerStats stats = data.stats();
-        MenuItem header = MenuItem.of(Icon.of("header"), messages.format("gui.stats.breadcrumb"));
-        MenuItem back = new MenuItem(Icon.of("back"), messages.format("gui.nav.back"),
+        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.stats.breadcrumb"));
+        MenuItem back = new MenuItem(Icon.of(IconRegistry.BACK), messages.format("gui.nav.back"),
                 List.of(messages.format("gui.nav.back.lore")));
-        MenuItem close = new MenuItem(Icon.of("close"), messages.format("gui.nav.close"),
-                List.of(messages.format("gui.nav.close.lore")));
 
         MenuPage.Builder builder = new MenuPage.Builder(ID, PARENT_ID)
                 .state(PageState.CONTENT)
                 .breadcrumb(messages.format("gui.stats.breadcrumb"))
-                .accent(ACCENT)
+                .accent(request.accentArgb())
                 .content(List.of(
                         listeningItem(messages, stats.totalListeningMillis()),
                         playedItem(messages, stats.songsPlayed()),
@@ -72,40 +71,40 @@ public final class StatsView implements MenuView {
                         playlistCountItem(messages, data.playlistCount()),
                         progressItem(messages, data),
                         countdownItem(messages, data)))
+                .bar(TransportBar.build(messages, request.transport()))
                 .header(header)
-                .back(back)
-                .primary(close, new MenuAction.Close());
+                .back(back);
         return builder.build();
     }
 
     private static MenuItem listeningItem(Messages messages, long millis) {
-        return new MenuItem(Icon.of("clock"), messages.format("gui.stats.listening"),
+        return new MenuItem(Icon.of(IconRegistry.CLOCK), messages.format("gui.stats.listening"),
                 List.of(formatTime(millis, messages)));
     }
 
     private static MenuItem playedItem(Messages messages, int count) {
-        return new MenuItem(Icon.of("note"), messages.format("gui.stats.played"),
+        return new MenuItem(Icon.of(IconRegistry.NOTE), messages.format("gui.stats.played"),
                 List.of(String.valueOf(count)));
     }
 
     private static MenuItem mostPlayedSongItem(Messages messages, PlayerStats stats) {
         if (stats.mostPlayedSong() == null) {
-            return new MenuItem(Icon.of("songs"), messages.format("gui.stats.most-played-song"),
+            return new MenuItem(Icon.of(IconRegistry.SONGS), messages.format("gui.stats.most-played-song"),
                     List.of(messages.format("gui.stats.value.never")));
         }
         String plays = stats.mostPlayedSongCount() == 1
                 ? messages.format("gui.stats.value.single-play", "count", "1")
                 : messages.format("gui.stats.value.plays", "count", String.valueOf(stats.mostPlayedSongCount()));
-        return new MenuItem(Icon.of("songs"), messages.format("gui.stats.most-played-song"),
+        return new MenuItem(Icon.of(IconRegistry.SONGS), messages.format("gui.stats.most-played-song"),
                 List.of("&f" + stats.mostPlayedSong(), plays));
     }
 
     private static MenuItem mostPlayedArtistItem(Messages messages, PlayerStats stats) {
         if (stats.mostPlayedArtist() == null) {
-            return new MenuItem(Icon.of("artist"), messages.format("gui.stats.most-played-artist"),
+            return new MenuItem(Icon.of(IconRegistry.ARTIST), messages.format("gui.stats.most-played-artist"),
                     List.of(messages.format("gui.stats.value.unknown-artist")));
         }
-        return new MenuItem(Icon.of("artist"), messages.format("gui.stats.most-played-artist"),
+        return new MenuItem(Icon.of(IconRegistry.ARTIST), messages.format("gui.stats.most-played-artist"),
                 List.of("&f" + stats.mostPlayedArtist()));
     }
 
@@ -118,23 +117,23 @@ public final class StatsView implements MenuView {
             case FINISHED -> messages.format("gui.stats.state.finished");
             case STOPPED -> messages.format("gui.stats.state.stopped");
         };
-        return new MenuItem(Icon.of("status"), messages.format("gui.stats.current-state"), List.of(line));
+        return new MenuItem(Icon.of(IconRegistry.STATUS), messages.format("gui.stats.current-state"), List.of(line));
     }
 
     private static MenuItem playlistCountItem(Messages messages, int count) {
-        return new MenuItem(Icon.of("playlists"), messages.format("gui.stats.playlist-count"),
+        return new MenuItem(Icon.of(IconRegistry.PLAYLISTS), messages.format("gui.stats.playlist-count"),
                 List.of(String.valueOf(count)));
     }
 
     private static MenuItem progressItem(Messages messages, StatsData data) {
         String bar = progressBar(data.progress());
         if (!data.isPlaying()) {
-            return new MenuItem(Icon.of("progress"), messages.format("gui.stats.progress"),
+            return new MenuItem(Icon.of(IconRegistry.PROGRESS), messages.format("gui.stats.progress"),
                     List.of(bar, messages.format("gui.stats.value.none")));
         }
         String position = formatClock(data.positionSeconds());
         String duration = formatClock(data.lengthSeconds());
-        return new MenuItem(Icon.of("progress"), messages.format("gui.stats.progress"),
+        return new MenuItem(Icon.of(IconRegistry.PROGRESS), messages.format("gui.stats.progress"),
                 List.of(bar, "&7" + position + " / " + duration));
     }
 
@@ -142,17 +141,18 @@ public final class StatsView implements MenuView {
         String remaining = data.isPlaying()
                 ? formatClock(data.remainingSeconds())
                 : messages.format("gui.stats.value.none");
-        return new MenuItem(Icon.of("timer"), messages.format("gui.stats.countdown"),
+        return new MenuItem(Icon.of(IconRegistry.TIMER), messages.format("gui.stats.countdown"),
                 List.of("&7" + remaining));
     }
 
     private MenuPage loadingPage(Messages messages, ViewRequest request) {
-        MenuItem loading = MenuItem.of(Icon.of("note"), messages.format("gui.loading"));
-        MenuItem header = MenuItem.of(Icon.of("header"), messages.format("gui.stats.breadcrumb"));
+        MenuItem loading = MenuItem.of(Icon.of(IconRegistry.NOTE), messages.format("gui.loading"));
+        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.stats.breadcrumb"));
         return new MenuPage.Builder(ID, PARENT_ID)
                 .state(PageState.LOADING)
                 .breadcrumb(messages.format("gui.stats.breadcrumb"))
-                .accent(ACCENT)
+                .accent(request.accentArgb())
+                .bar(TransportBar.build(messages, request.transport()))
                 .content(List.of(loading))
                 .header(header)
                 .back(backItem(messages))
@@ -160,14 +160,15 @@ public final class StatsView implements MenuView {
     }
 
     private MenuPage errorPage(Messages messages, ViewRequest request, String reason) {
-        MenuItem error = new MenuItem(Icon.of("close"), messages.format("gui.stats.error"),
+        MenuItem error = new MenuItem(Icon.of(IconRegistry.CLOSE), messages.format("gui.stats.error"),
                 List.of(messages.format("gui.stats.error.lore", "reason", reason)));
-        MenuItem retry = MenuItem.of(Icon.of("refresh"), messages.format("gui.error.retry"));
-        MenuItem header = MenuItem.of(Icon.of("header"), messages.format("gui.stats.breadcrumb"));
+        MenuItem retry = MenuItem.of(Icon.of(IconRegistry.REFRESH), messages.format("gui.error.retry"));
+        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.stats.breadcrumb"));
         return new MenuPage.Builder(ID, PARENT_ID)
                 .state(PageState.ERROR)
                 .breadcrumb(messages.format("gui.stats.breadcrumb"))
-                .accent(ACCENT)
+                .accent(request.accentArgb())
+                .bar(TransportBar.build(messages, request.transport()))
                 .content(List.of(error))
                 .header(header)
                 .back(backItem(messages))
@@ -204,7 +205,7 @@ public final class StatsView implements MenuView {
     }
 
     private static MenuItem backItem(Messages messages) {
-        return new MenuItem(Icon.of("back"), messages.format("gui.nav.back"),
+        return new MenuItem(Icon.of(IconRegistry.BACK), messages.format("gui.nav.back"),
                 List.of(messages.format("gui.nav.back.lore")));
     }
 }
