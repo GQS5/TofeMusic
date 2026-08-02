@@ -37,9 +37,10 @@ gui:
   mini-player: false
   # Accent color for the main menu, as a hex RGB string (no # prefix).
   accent-color: "55ffff"
-  # Frame material for every GUI border. "accent" auto-matches the accent
-  # color; any other value is a Bukkit material name (e.g. black_stained_glass_pane).
-  frame-material: "accent"
+  # Frame material for every GUI border. Defaults to a plain dark pane;
+  # "accent" auto-matches the accent color; any other value is a Bukkit
+  # material name (e.g. black_stained_glass_pane, purple_stained_glass_pane).
+  frame-material: "black_stained_glass_pane"
 
 debug:
   # Internal playback profiler (development diagnostics only).

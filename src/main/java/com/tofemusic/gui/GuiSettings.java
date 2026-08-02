@@ -12,7 +12,7 @@ public record GuiSettings(
     public GuiSettings {
         pageSize = Math.max(1, pageSize);
         if (frameMaterial == null || frameMaterial.isBlank()) {
-            frameMaterial = "accent";
+            frameMaterial = "black_stained_glass_pane";
         }
     }
 }

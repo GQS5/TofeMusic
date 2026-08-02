@@ -46,7 +46,7 @@ public final class TofeMusicConfig {
         guiMiniPlayerEnabled = config.getBoolean("gui.mini-player", false);
         String accentHex = config.getString("gui.accent-color", "55ffff");
         guiAccentArgb = parseHexColor(accentHex);
-        guiFrameMaterial = config.getString("gui.frame-material", "accent");
+        guiFrameMaterial = config.getString("gui.frame-material", "black_stained_glass_pane");
 
         playbackProfilerEnabled = config.getBoolean("debug.playback-profiler", false);
 

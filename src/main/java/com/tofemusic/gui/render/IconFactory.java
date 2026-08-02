@@ -22,7 +22,7 @@ public final class IconFactory {
     }
 
     public IconFactory(String frameMaterial) {
-        this.frameMaterial = frameMaterial == null || frameMaterial.isBlank() ? "accent" : frameMaterial;
+        this.frameMaterial = frameMaterial == null || frameMaterial.isBlank() ? "black_stained_glass_pane" : frameMaterial;
     }
 
     private static final int[] ACCENT_GLASS = {
@@ -136,10 +136,9 @@ public final class IconFactory {
         ItemStack stack = new ItemStack(material, 1);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
-            String name = color(item.name());
-            if (name != null && !name.isEmpty()) {
-                meta.setDisplayName(name);
-            }
+            String rawName = item.name();
+            String name = rawName == null ? "" : color(rawName);
+            meta.setDisplayName(name.isEmpty() ? "\u00a7r" : name);
             if (!item.lore().isEmpty()) {
                 List<String> colored = new ArrayList<>(item.lore().size());
                 for (String line : item.lore()) {
