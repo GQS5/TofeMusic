@@ -57,9 +57,13 @@ public final class SettingsView implements MenuView {
         List<MenuItem> rows = new ArrayList<>();
         List<RowAction> actions = new ArrayList<>();
 
-        rows.add(section(messages, "gui.settings.section.playback"));
+        rows.add(section(messages, "gui.settings.section.audio", IconRegistry.AUDIO,
+                "gui.settings.section.audio.lore"));
         addSetting(rows, actions, messages, "gui.settings.volume", percentValue(messages, s.volume()),
                 "gui.settings.volume.lore", SettingKey.VOLUME);
+
+        rows.add(section(messages, "gui.settings.section.playback", IconRegistry.PLAYBACK,
+                "gui.settings.section.playback.lore"));
         addSetting(rows, actions, messages, "gui.settings.speed", speedValue(messages, s),
                 "gui.settings.speed.lore", SettingKey.SPEED);
         addSetting(rows, actions, messages, "gui.settings.repeat", repeatValue(messages, s),
@@ -67,29 +71,41 @@ public final class SettingsView implements MenuView {
         addSetting(rows, actions, messages, "gui.settings.shuffle", onOff(messages, s.shuffle()),
                 "gui.settings.shuffle.lore", SettingKey.SHUFFLE);
 
-        rows.add(section(messages, "gui.settings.section.overlay"));
+        rows.add(section(messages, "gui.settings.section.appearance", IconRegistry.APPEARANCE,
+                "gui.settings.section.appearance.lore"));
         addSetting(rows, actions, messages, "gui.settings.overlay-enabled",
                 onOff(messages, s.overlayEnabled()), "gui.settings.overlay-enabled.lore",
                 SettingKey.OVERLAY_ENABLED);
         addSetting(rows, actions, messages, "gui.settings.overlay-style", styleValue(messages, s),
                 "gui.settings.overlay-style.lore", SettingKey.OVERLAY_STYLE);
 
-        rows.add(section(messages, "gui.settings.section.player"));
+        rows.add(section(messages, "gui.settings.section.accessibility", IconRegistry.ACCESSIBILITY,
+                "gui.settings.section.accessibility.lore"));
         addSetting(rows, actions, messages, "gui.settings.auto-resume",
                 onOff(messages, s.autoResume()), "gui.settings.auto-resume.lore", SettingKey.AUTO_RESUME);
-        addSetting(rows, actions, messages, "gui.settings.auto-play-next",
-                onOff(messages, s.autoPlayNext()), "gui.settings.auto-play-next.lore",
-                SettingKey.AUTO_PLAY_NEXT);
 
-        rows.add(section(messages, "gui.settings.section.gui"));
+        rows.add(section(messages, "gui.settings.section.notifications", IconRegistry.NOTIFICATIONS,
+                "gui.settings.section.notifications.lore"));
         addSetting(rows, actions, messages, "gui.settings.action-bar",
                 onOff(messages, s.actionBarEnabled()), "gui.settings.action-bar.lore",
                 SettingKey.ACTION_BAR);
 
+        rows.add(section(messages, "gui.settings.section.advanced", IconRegistry.ADVANCED,
+                "gui.settings.section.advanced.lore"));
+        addSetting(rows, actions, messages, "gui.settings.auto-play-next",
+                onOff(messages, s.autoPlayNext()), "gui.settings.auto-play-next.lore",
+                SettingKey.AUTO_PLAY_NEXT);
+
+        rows.add(section(messages, "gui.settings.section.developer", IconRegistry.DEVELOPER,
+                "gui.settings.section.developer.lore"));
+        addSetting(rows, actions, messages, "gui.settings.page-size", String.valueOf(s.pageSize()),
+                "gui.settings.page-size.lore", SettingKey.PAGE_SIZE);
+
         MenuItem back = new MenuItem(Icon.of(IconRegistry.BACK), messages.format("gui.nav.back"),
                 List.of(messages.format("gui.nav.back.lore")));
         MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.settings.breadcrumb"));
-        MenuItem hint = MenuItem.of(Icon.of(IconRegistry.INFO), messages.format("gui.settings.hint"));
+        MenuItem hint = new MenuItem(Icon.of(IconRegistry.INFO), messages.format("gui.settings.hint"),
+                List.of(messages.format("gui.settings.hint.lore")));
 
         MenuPage.Builder builder = new MenuPage.Builder(ID, PARENT_ID)
                 .state(PageState.CONTENT)
@@ -145,8 +161,9 @@ public final class SettingsView implements MenuView {
         actions.add(new RowAction(index, key));
     }
 
-    private static MenuItem section(Messages messages, String sectionKey) {
-        return MenuItem.of(Icon.of(IconRegistry.SECTION), messages.format(sectionKey));
+    private static MenuItem section(Messages messages, String sectionKey, String iconKey, String loreKey) {
+        return new MenuItem(Icon.of(iconKey), messages.format(sectionKey),
+                List.of(messages.format(loreKey)));
     }
 
     private static MenuItem settingRow(Messages messages, String labelKey, String value, String loreKey,

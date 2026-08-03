@@ -57,14 +57,17 @@ class PlaylistBrowserViewTest {
                 new PlaylistInfo("Chill", 1, PlaylistRepeat.NONE, true));
         MenuPage page = render(PlaylistData.browser(infos, null));
 
-        MenuSlot row0 = page.slots().get(Slots.cardSlot(0));
+        MenuSlot summary = page.slots().get(Slots.cardSlot(0));
+        assertTrue(summary.item().name().contains("Library overview"));
+
+        MenuSlot row0 = page.slots().get(Slots.cardSlot(1));
         assertTrue(row0.item().name().contains("Roadtrip"));
         assertTrue(row0.item().lore().stream().anyMatch(l -> l.contains("3") && l.contains("songs")),
                 "row shows the song count");
         assertTrue(row0.item().lore().stream().anyMatch(l -> l.contains("Repeat") && l.contains("All")),
                 "row shows the repeat mode");
-        assertInstanceOf(MenuAction.OpenPlaylist.class, page.actionAt(Slots.cardSlot(0)));
-        assertEquals("Roadtrip", ((MenuAction.OpenPlaylist) page.actionAt(Slots.cardSlot(0))).name());
+        assertInstanceOf(MenuAction.OpenPlaylist.class, page.actionAt(Slots.cardSlot(1)));
+        assertEquals("Roadtrip", ((MenuAction.OpenPlaylist) page.actionAt(Slots.cardSlot(1))).name());
     }
 
     @Test
@@ -73,9 +76,9 @@ class PlaylistBrowserViewTest {
                 new PlaylistInfo("A", 1, PlaylistRepeat.NONE, true),
                 new PlaylistInfo("B", 1, PlaylistRepeat.NONE, false));
         MenuPage page = render(PlaylistData.browser(infos, null));
-        assertTrue(page.slots().get(Slots.cardSlot(0)).item().lore().stream()
-                .anyMatch(l -> l.contains("Shuffle") && l.contains("On")));
         assertTrue(page.slots().get(Slots.cardSlot(1)).item().lore().stream()
+                .anyMatch(l -> l.contains("Shuffle") && l.contains("On")));
+        assertTrue(page.slots().get(Slots.cardSlot(2)).item().lore().stream()
                 .anyMatch(l -> l.contains("Shuffle") && l.contains("Off")));
     }
 
@@ -83,7 +86,7 @@ class PlaylistBrowserViewTest {
     void activePlaylistCarriesMarkerAndGlow() {
         List<PlaylistInfo> infos = List.of(new PlaylistInfo("Roadtrip", 2, PlaylistRepeat.NONE, false));
         MenuPage page = render(PlaylistData.browser(infos, "Roadtrip"));
-        MenuSlot row = page.slots().get(Slots.cardSlot(0));
+        MenuSlot row = page.slots().get(Slots.cardSlot(1));
         assertTrue(row.item().name().contains("\u25B6"), "active playlist carries a play marker");
         assertTrue(row.item().icon().glowing(), "active playlist row glows");
     }

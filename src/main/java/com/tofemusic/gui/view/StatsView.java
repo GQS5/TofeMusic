@@ -12,6 +12,7 @@ import com.tofemusic.model.PlaybackState;
 import com.tofemusic.messages.Messages;
 import com.tofemusic.stats.PlayerStats;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -67,6 +68,7 @@ public final class StatsView implements MenuView {
                         playedItem(messages, stats.songsPlayed()),
                         mostPlayedSongItem(messages, stats),
                         mostPlayedArtistItem(messages, stats),
+                        recentItem(messages, stats),
                         currentStateItem(messages, data),
                         playlistCountItem(messages, data.playlistCount()),
                         progressItem(messages, data),
@@ -108,7 +110,21 @@ public final class StatsView implements MenuView {
                 List.of("&f" + stats.mostPlayedArtist()));
     }
 
+    private static MenuItem recentItem(Messages messages, PlayerStats stats) {
+        List<String> lore = new ArrayList<>();
+        lore.add(messages.format("gui.stats.recent.lore"));
+        if (stats.recentlyPlayed().isEmpty()) {
+            lore.add(messages.format("gui.stats.value.none"));
+        } else {
+            for (int i = 0; i < Math.min(3, stats.recentlyPlayed().size()); i++) {
+                lore.add("&7• " + stats.recentlyPlayed().get(i));
+            }
+        }
+        return new MenuItem(Icon.of(IconRegistry.RECENT), messages.format("gui.stats.recent"), lore);
+    }
+
     private static MenuItem currentStateItem(Messages messages, StatsData data) {
+        List<String> lore = new ArrayList<>();
         String line = switch (data.state()) {
             case PLAYING -> messages.format("gui.stats.state.playing", "song",
                     data.currentSongId() == null ? "" : data.currentSongId());
@@ -117,7 +133,11 @@ public final class StatsView implements MenuView {
             case FINISHED -> messages.format("gui.stats.state.finished");
             case STOPPED -> messages.format("gui.stats.state.stopped");
         };
-        return new MenuItem(Icon.of(IconRegistry.STATUS), messages.format("gui.stats.current-state"), List.of(line));
+        lore.add(line);
+        if (data.currentArtist() != null && !data.currentArtist().isBlank()) {
+            lore.add(messages.format("gui.stats.state.artist", "artist", data.currentArtist()));
+        }
+        return new MenuItem(Icon.of(IconRegistry.STATUS), messages.format("gui.stats.current-state"), lore);
     }
 
     private static MenuItem playlistCountItem(Messages messages, int count) {

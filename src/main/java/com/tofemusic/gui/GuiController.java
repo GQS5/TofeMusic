@@ -19,10 +19,12 @@ import com.tofemusic.gui.search.SongFilter;
 import com.tofemusic.gui.view.ConfirmData;
 import com.tofemusic.gui.view.ConfirmView;
 import com.tofemusic.gui.view.MenuView;
+import com.tofemusic.gui.view.NowPlayingView;
 import com.tofemusic.gui.view.PlaylistBrowserView;
 import com.tofemusic.gui.view.PlaylistData;
 import com.tofemusic.gui.view.PlaylistEditorView;
 import com.tofemusic.gui.view.PlaylistView;
+import com.tofemusic.gui.view.SearchView;
 import com.tofemusic.gui.view.SettingsData;
 import com.tofemusic.gui.view.SettingsView;
 import com.tofemusic.gui.view.SongsData;
@@ -195,6 +197,8 @@ final class GuiController {
 
         if (view instanceof SongsView songsView) {
             renderSongs(player, gui, songsView, token);
+        } else if (view instanceof SearchView searchView) {
+            renderSearch(player, gui, searchView, token);
         } else if (view instanceof PlaylistBrowserView) {
             renderPlaylists(player, gui, token);
         } else if (view instanceof PlaylistView) {
@@ -205,6 +209,8 @@ final class GuiController {
             renderConfirm(player, gui, token);
         } else if (view instanceof StatsView) {
             renderStats(player, gui, token);
+        } else if (view instanceof NowPlayingView) {
+            renderNowPlaying(player, gui, token);
         } else if (view instanceof SettingsView) {
             renderSettings(player, gui, token);
         } else {
@@ -356,7 +362,7 @@ final class GuiController {
         });
     }
 
-    private void provisionSongs(Player player, PlayerGui gui, SongsView view, long token,
+    private void provisionSongs(Player player, PlayerGui gui, MenuView view, long token,
                                 List<String> names, int requestedPage, String currentSongId, String query,
                                 boolean favoritesOnly, RepeatMode repeat, Set<String> favorites) {
         SongsView.Provision provision = SongsView.planPage(
@@ -391,7 +397,7 @@ final class GuiController {
                 }));
     }
 
-    private void renderSongsContent(Player player, PlayerGui gui, SongsView view, long token,
+    private void renderSongsContent(Player player, PlayerGui gui, MenuView view, long token,
                                     List<String> names, Map<String, Song> metadata, String currentSongId,
                                     String query, boolean favoritesOnly, RepeatMode repeat, Set<String> favorites) {
         if (!gui.matchesToken(token)) {
@@ -401,28 +407,115 @@ final class GuiController {
                 SongsData.of(names, metadata, currentSongId, query, favorites, favoritesOnly, repeat));
     }
 
-    /** Opens the anvil search prompt; submit and cancel re-open the Songs menu. */
+    /** Search: a hub when no query is active, and a filtered results screen once the player submits one. */
+    private void renderSearch(Player player, PlayerGui gui, SearchView view, long token) {
+        String query = gui.searchQuery();
+        if (query == null || query.isBlank()) {
+            renderPlain(player, gui, view, token, SongsData.empty());
+            return;
+        }
+        renderPlain(player, gui, view, token, SongsData.provisioning(query));
+
+        musicAPI.getSessionAsync(player.getUniqueId()).whenComplete((session, error) -> {
+            if (error != null) {
+                return;
+            }
+            String currentSongId = session.map(s -> s.getSong() == null ? null : s.getSong().id()).orElse(null);
+            platform.runOnEntity(player, () -> {
+                if (!gui.matchesToken(token)) {
+                    return;
+                }
+                List<String> library;
+                try {
+                    library = new ArrayList<>(musicAPI.listSongs());
+                } catch (RuntimeException e) {
+                    renderPlain(player, gui, view, token, SongsData.error(messages.format("errors.internal")));
+                    return;
+                }
+                Set<String> favorites = favoritesAPI.list(player.getUniqueId());
+                List<String> names = SongFilter.search(library, query);
+                provisionSongs(player, gui, view, token, names, gui.page(), currentSongId, query, false,
+                        musicAPI.getRepeat(player.getUniqueId()), favorites);
+            });
+        });
+    }
+
+    /** Search starts as a dedicated hub; opening it again from the hub launches the anvil prompt. */
     private void openSearch(Player player, PlayerGui gui) {
+        if (!"search".equals(gui.view())) {
+            openSearchRoot(player, gui);
+            return;
+        }
         gui.invalidateRender();
         anvilPrompt.open(player,
                 messages.format("gui.search.title"),
                 messages.format("gui.search.hint"),
                 query -> platform.runOnEntity(player, () -> {
                     if (player.isOnline()) {
-                        gui.setSearchQuery(query == null || query.isBlank() ? null : query);
-                        openSongs(player, gui);
+                        openSearchResults(player, gui, query);
                     }
                 }),
                 () -> platform.runOnEntity(player, () -> {
                     if (player.isOnline()) {
-                        openSongs(player, gui);
+                        openSearchRoot(player, gui);
                     }
                 }));
     }
 
     private void clearSearch(Player player, PlayerGui gui) {
         gui.setSearchQuery(null);
-        render(player, gui, "songs", 1);
+        if ("search".equals(gui.view())) {
+            openSearchRoot(player, gui);
+        } else {
+            render(player, gui, "songs", 1);
+        }
+    }
+
+    private void openSearchRoot(Player player, PlayerGui gui) {
+        MenuView target = views.get("search");
+        if (!(target instanceof SearchView searchView)) {
+            return;
+        }
+        String current = gui.stack().peek();
+        if (target.parentId() != null && !target.parentId().equals(current)) {
+            return;
+        }
+        if (!"search".equals(gui.stack().peek()) && !gui.stack().push("search")) {
+            return;
+        }
+        gui.setSearchQuery(null);
+        gui.setFavoritesOnly(false);
+        gui.setView("search");
+        gui.setPage(1);
+        Inventory inventory = player.getServer().createInventory(player, Slots.SIZE,
+                IconFactory_color(messages.format("gui.title")));
+        gui.setInventory(inventory);
+        player.openInventory(inventory);
+        renderSearch(player, gui, searchView, gui.invalidateRender());
+    }
+
+    private void openSearchResults(Player player, PlayerGui gui, String query) {
+        MenuView target = views.get("search");
+        if (!(target instanceof SearchView searchView)) {
+            return;
+        }
+        String trimmed = query == null || query.isBlank() ? null : query;
+        if (trimmed == null) {
+            openSearchRoot(player, gui);
+            return;
+        }
+        gui.setSearchQuery(trimmed);
+        gui.setFavoritesOnly(false);
+        gui.setView("search");
+        gui.setPage(1);
+        if (!"search".equals(gui.stack().peek()) && !gui.stack().push("search")) {
+            return;
+        }
+        Inventory inventory = player.getServer().createInventory(player, Slots.SIZE,
+                IconFactory_color(messages.format("gui.title")));
+        gui.setInventory(inventory);
+        player.openInventory(inventory);
+        renderSearch(player, gui, searchView, gui.invalidateRender());
     }
 
     /** Re-opens the Songs menu in a fresh inventory after the anvil closes. */
@@ -638,7 +731,8 @@ final class GuiController {
             return;
         }
         String current = gui.stack().peek();
-        if (target.parentId() != null && !target.parentId().equals(current)) {
+        boolean universal = "now-playing".equals(viewId);
+        if (!universal && target.parentId() != null && !target.parentId().equals(current)) {
             return;
         }
         if (!gui.stack().push(viewId)) {
@@ -891,12 +985,45 @@ final class GuiController {
         });
     }
 
+    /** Now Playing: a dedicated player screen built from the live session, queue snapshot, and settings. */
+    private void renderNowPlaying(Player player, PlayerGui gui, long token) {
+        MenuView view = views.get("now-playing");
+        SettingsData settingsData = SettingsData.of(settingsAPI.getSettings(player.getUniqueId()));
+        renderPage(player, gui, view, token, SongsData.empty(), PlaylistData.empty(), null, StatsData.empty(),
+                settingsData);
+        UUID playerId = player.getUniqueId();
+        playlistAPI.getActive(playerId).whenComplete((activeResult, activeError) ->
+                musicAPI.getSessionAsync(playerId).whenComplete((session, sessionError) -> {
+                    if (activeError != null || sessionError != null || !gui.matchesToken(token)) {
+                        return;
+                    }
+                    StatsData stats = buildStatsData(player, gui, 0, session);
+                    PlaylistData playlist = nowPlayingPlaylist(activeResult);
+                    onEntityIfOnline(player, () -> {
+                        if (gui.matchesToken(token)) {
+                            renderPage(player, gui, view, token, SongsData.empty(), playlist, null, stats,
+                                    settingsData);
+                        }
+                    });
+                }));
+    }
+
     /** The full stats snapshot: immutable {@code StatsAPI} data + playlist count + live playback. */
     private StatsData buildStatsData(Player player, PlayerGui gui, int playlistCount,
                                      Optional<PlaybackSession> session) {
         LivePlayback live = livePlayback(session);
         return StatsData.of(statsAPI.getStats(player.getUniqueId()), live.songId, live.artist, live.state,
                 live.startedAtMillis, live.positionSeconds, live.lengthSeconds, playlistCount);
+    }
+
+    /** Converts the active playlist snapshot into the queue preview used by the Now Playing screen. */
+    private PlaylistData nowPlayingPlaylist(PlaylistResult activeResult) {
+        if (activeResult instanceof PlaylistResult.Active(var snapshot)) {
+            return PlaylistData.playlist(snapshot.getPlaylistName(), snapshot.getEffectiveOrder(), snapshot.getRepeat(),
+                    snapshot.isShuffle(), Map.of(), snapshot.getCurrentSongId(), snapshot.isActive(),
+                    snapshot.getCurrentIndex());
+        }
+        return PlaylistData.empty();
     }
 
     /**
@@ -950,6 +1077,49 @@ final class GuiController {
                 }
             });
         });
+    }
+
+    /** Live updates for the Now Playing screen: refresh progress, queue preview, and state in place. */
+    void refreshNowPlayingLive(Player player, PlayerGui gui) {
+        if (!"now-playing".equals(gui.view())) {
+            return;
+        }
+        MenuView view = views.get("now-playing");
+        if (view == null) {
+            return;
+        }
+        SettingsData settingsData = SettingsData.of(settingsAPI.getSettings(player.getUniqueId()));
+        UUID playerId = player.getUniqueId();
+        playlistAPI.getActive(playerId).whenComplete((activeResult, activeError) ->
+                musicAPI.getSessionAsync(playerId).whenComplete((session, sessionError) -> {
+                    if (activeError != null || sessionError != null) {
+                        return;
+                    }
+                    platform.runOnEntity(player, () -> {
+                        if (!player.isOnline() || !"now-playing".equals(gui.view())) {
+                            return;
+                        }
+                        StatsData stats = buildStatsData(player, gui, 0, session);
+                        PlaylistData playlist = nowPlayingPlaylist(activeResult);
+                        Inventory inv = gui.inventory();
+                        if (inv == null) {
+                            return;
+                        }
+                        ViewRequest request = new ViewRequest(view.id(), gui.page(), null, gui.renderToken(),
+                                settings.accentArgb(), settings.pageSize(), permissionsOf(player), SongsData.empty(),
+                                playlist, null, stats, settingsData, gui.transport());
+                        MenuPage pageModel = view.render(messages, request);
+                        MenuPage previous = gui.currentPage();
+                        boolean sameInventory = gui.renderedInventory() == inv;
+                        gui.setCurrentPage(pageModel);
+                        gui.setRenderedInventory(inv);
+                        if (sameInventory) {
+                            renderer.renderDiff(inv, previous, pageModel);
+                        } else {
+                            renderer.render(inv, pageModel);
+                        }
+                    });
+                }));
     }
 
     /** Live playback fields derived from the player's current session. */

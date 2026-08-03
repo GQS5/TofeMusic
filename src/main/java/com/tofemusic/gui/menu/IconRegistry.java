@@ -22,6 +22,8 @@ public final class IconRegistry {
     public static final String FAVORITE = "favorite";
     public static final String SHUFFLE = "shuffle";
     public static final String STATUS = "status";
+    public static final String QUEUE = "queue";
+    public static final String LYRICS = "lyrics";
 
     // Header / navigation
     public static final String BACK = "back";
@@ -78,4 +80,11 @@ public final class IconRegistry {
     public static final String SORT = "sort";
     public static final String VIEW_MODE = "view-mode";
     public static final String ACTION_BAR = "actionbar";
+    public static final String AUDIO = "audio";
+    public static final String PLAYBACK = "playback";
+    public static final String APPEARANCE = "appearance";
+    public static final String ACCESSIBILITY = "accessibility";
+    public static final String NOTIFICATIONS = "notifications";
+    public static final String ADVANCED = "advanced";
+    public static final String DEVELOPER = "developer";
 }

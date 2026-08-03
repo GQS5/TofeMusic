@@ -93,14 +93,25 @@ class GuiNavigationTest {
     }
 
     @Test
-    void mainMenuHintsAreAtSlot32() {
+    void mainMenuHeaderCarriesDashboardShortcuts() {
         MainMenuView main = new MainMenuView();
         ViewRequest req = requestFor("main", Set.of("tofemusic.play", "tofemusic.playlist"));
         MenuPage page = main.render(messages, req);
 
-        MenuSlot hintsSlot = page.slots().get(Slots.HINTS);
-        assertNotNull(hintsSlot.item());
-        assertTrue(hintsSlot.item().name().contains("Hints"));
+        MenuSlot searchSlot = page.slots().get(Slots.HEADER_CONTEXT_FIRST);
+        MenuSlot nowPlayingSlot = page.slots().get(Slots.HEADER_CONTEXT_FIRST + 1);
+        MenuSlot shuffleSlot = page.slots().get(Slots.HEADER_CONTEXT_FIRST + 2);
+
+        assertNotNull(searchSlot.item());
+        assertInstanceOf(MenuAction.Search.class, searchSlot.action());
+        assertTrue(searchSlot.item().name().contains("Search"));
+
+        assertNotNull(nowPlayingSlot.item());
+        assertInstanceOf(MenuAction.Open.class, nowPlayingSlot.action());
+        assertEquals("now-playing", ((MenuAction.Open) nowPlayingSlot.action()).viewId());
+
+        assertNotNull(shuffleSlot.item());
+        assertInstanceOf(MenuAction.Shuffle.class, shuffleSlot.action());
     }
 
     @Test

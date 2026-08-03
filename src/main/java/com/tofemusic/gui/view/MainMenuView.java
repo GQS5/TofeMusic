@@ -74,10 +74,14 @@ public final class MainMenuView implements MenuView {
         }
 
         MenuItem brand = new MenuItem(Icon.of(IconRegistry.NOW_PLAYING), messages.format("gui.main.brand"),
-                List.of(messages.format("gui.main.brand.lore")));
+                List.of(messages.format("gui.main.brand.lore"), messages.format("gui.main.hero.lore")));
         MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.main.breadcrumb"));
-        MenuItem hints = new MenuItem(Icon.of(IconRegistry.INFO),
-                messages.format("gui.main.hints"), List.of(messages.format("gui.main.hints.lore")));
+        MenuItem search = new MenuItem(Icon.of(IconRegistry.SEARCH), messages.format("gui.main.search"),
+                List.of(messages.format("gui.main.search.lore")));
+        MenuItem nowPlaying = new MenuItem(Icon.of(IconRegistry.NOW_PLAYING), messages.format("gui.main.now-playing"),
+                List.of(messages.format("gui.main.now-playing.lore")));
+        MenuItem shuffle = new MenuItem(Icon.of(IconRegistry.SHUFFLE), messages.format("gui.main.shuffle"),
+                List.of(messages.format("gui.main.shuffle.lore")));
 
         MenuPage.Builder builder = new MenuPage.Builder(ID, null)
                 .breadcrumb(messages.format("gui.main.breadcrumb"))
@@ -85,7 +89,9 @@ public final class MainMenuView implements MenuView {
                 .bar(TransportBar.build(messages, request.transport()))
                 .slot(Slots.BACK, brand)
                 .header(header)
-                .hints(hints)
+                .headerContext(0, search, new MenuAction.Search())
+                .headerContext(1, nowPlaying, new MenuAction.Open("now-playing"))
+                .headerContext(2, shuffle, new MenuAction.Shuffle())
                 .state(PageState.CONTENT);
         for (EnabledSlot entry : enabled) {
             int slot = Slots.cardSlot(entry.slot());

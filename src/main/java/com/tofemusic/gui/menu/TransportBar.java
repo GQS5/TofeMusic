@@ -62,7 +62,7 @@ public final class TransportBar {
                         List.of(messages.format("gui.bar.shuffle.lore"))),
                 new MenuAction.Shuffle()));
 
-        slots.add(MenuSlot.of(Slots.BAR_STATUS, statusItem(messages, ctx), null));
+        slots.add(MenuSlot.of(Slots.BAR_STATUS, statusItem(messages, ctx), new MenuAction.Open("now-playing")));
         return new BarLayout(slots);
     }
 

@@ -5,10 +5,12 @@ import com.tofemusic.gui.menu.MenuAction;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.MenuSlot;
 import com.tofemusic.gui.menu.Slots;
+import com.tofemusic.gui.menu.TransportContext;
 import com.tofemusic.messages.Messages;
 import com.tofemusic.model.PlaybackState;
 import com.tofemusic.model.PlaylistRepeat;
 import com.tofemusic.settings.PlayerSettings;
+import com.tofemusic.stats.PlayerStats;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -72,7 +74,7 @@ class NavigationConsistencyTest {
 
     @Test
     void primaryActionIsTheScreenVerbAndCloseLivesOnlyInTheBar() {
-        java.util.Set<String> verbLess = java.util.Set.of("main", "stats", "settings");
+        java.util.Set<String> verbLess = java.util.Set.of("main", "stats", "settings", "now-playing");
         for (MenuPage page : allContentPages()) {
             MenuAction primary = page.actionAt(Slots.PRIMARY);
             assertFalse(primary instanceof MenuAction.Close,
@@ -124,7 +126,11 @@ class NavigationConsistencyTest {
                         viewId + " bar slot " + slot + " must be a session action or inert, was "
                                 + (action == null ? "null" : action.getClass().getSimpleName()));
             }
-            assertNull(page.actionAt(Slots.BAR_STATUS), viewId + " bar status is display-only");
+            MenuAction statusAction = page.actionAt(Slots.BAR_STATUS);
+            assertTrue(statusAction instanceof MenuAction.Open open
+                            && "now-playing".equals(open.viewId()),
+                    viewId + " bar status should open the Now Playing screen, was "
+                            + (statusAction == null ? "null" : statusAction.getClass().getSimpleName()));
         }
     }
 
@@ -202,6 +208,7 @@ class NavigationConsistencyTest {
 
         List<MenuPage> pages = new java.util.ArrayList<>();
         pages.add(new MainMenuView().render(messages, request("main", perms)));
+        pages.add(new SearchView().render(messages, request("search", perms)));
         pages.add(new SongsView().render(messages, request("songs", perms,
                 SongsData.of(names, Map.of(), "song-b"))));
         pages.add(new SettingsView().render(messages, request("settings", perms,
@@ -219,6 +226,17 @@ class NavigationConsistencyTest {
         pages.add(new StatsView().render(messages, request("stats", perms,
                 StatsData.of(com.tofemusic.stats.PlayerStats.empty(), null, null, PlaybackState.STOPPED,
                         0, 0, 0, 0))));
+        pages.add(new NowPlayingView().render(messages,
+                new ViewRequest("now-playing", 1, null, 0L, ACCENT, 24, perms,
+                        SongsData.empty(),
+                        PlaylistData.playlist("Roadtrip", names, PlaylistRepeat.ALL, true, Map.of(), "song-b",
+                                true, 1),
+                        null,
+                        StatsData.of(PlayerStats.empty(), "song-b", "Artist", PlaybackState.PLAYING,
+                                0, 42, 100, 0),
+                        SettingsData.of(PlayerSettings.defaults()),
+                        new TransportContext(PlaybackState.PLAYING, "song-b", true, PlaylistRepeat.ALL,
+                                true, true, 42, 100))));
         return pages;
     }
 
@@ -253,5 +271,13 @@ class NavigationConsistencyTest {
     private static ViewRequest request(String viewId, Set<String> perms, StatsData stats) {
         return new ViewRequest(viewId, 1, null, 0L, ACCENT, 24, perms,
                 SongsData.empty(), PlaylistData.empty(), null, stats, SettingsData.empty());
+    }
+
+    private static ViewRequest request(String viewId, Set<String> perms, StatsData stats,
+                                       PlaylistData playlist, SettingsData settings) {
+        return new ViewRequest(viewId, 1, null, 0L, ACCENT, 24, perms,
+                SongsData.empty(), playlist, null, stats, settings,
+                new TransportContext(PlaybackState.STOPPED, null, false, PlaylistRepeat.NONE, false,
+                        false, 0, 0));
     }
 }

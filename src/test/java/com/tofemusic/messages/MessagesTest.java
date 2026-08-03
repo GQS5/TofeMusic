@@ -137,7 +137,7 @@ class MessagesTest {
                 "player rows are present");
         assertTrue(messages.get("gui.value.percent").contains("{value}"),
                 "percentage value is template-driven");
-        assertTrue(messages.get("gui.settings.hint").contains("Left-click"),
+        assertTrue(messages.get("gui.settings.hint.lore").contains("Left-click"),
                 "rows explain the click directions");
     }
 }

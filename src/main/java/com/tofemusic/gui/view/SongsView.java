@@ -118,6 +118,9 @@ public final class SongsView implements MenuView {
         if (!searchMode) {
             builder.primary(search, new MenuAction.Search());
         }
+        builder.context(0, nowPlayingCard(messages, songs), new MenuAction.Open("now-playing"));
+        builder.context(1, favoritesCard(messages, songs), new MenuAction.OpenFavorites());
+        builder.context(2, shuffleCard(messages), new MenuAction.Shuffle());
         for (int i = 0; i < slice.items().size(); i++) {
             int slot = Slots.cardSlot(i);
             builder.slot(slot, rows.get(i), new MenuAction.PlaySong(slice.items().get(i)));
@@ -125,7 +128,7 @@ public final class SongsView implements MenuView {
         return builder.build();
     }
 
-    private static MenuItem songRow(Messages messages, String name, Song song, boolean playing, boolean favorite) {
+    static MenuItem songRow(Messages messages, String name, Song song, boolean playing, boolean favorite) {
         List<String> lore = new ArrayList<>();
         String displayName = name;
         if (favorite) {
@@ -135,12 +138,36 @@ public final class SongsView implements MenuView {
             displayName = messages.format("gui.songs.row.playing-marker") + " " + displayName;
         }
         if (song != null) {
+            lore.add(messages.format("gui.songs.row.artist", "value", song.metadata().author()));
             lore.add(messages.format("gui.songs.row.meta", "value", formatDuration(song.durationSeconds()),
                     "notes", String.valueOf(song.noteCount())));
+            lore.add(messages.format("gui.songs.row.details", "tempo",
+                    String.valueOf(Math.round(song.metadata().tempoTicksPerSecond())),
+                    "layers", String.valueOf(song.layers().size()),
+                    "format", String.valueOf(song.metadata().formatVersion())));
         }
         lore.add(messages.format("gui.songs.row.play-hint"));
         Icon icon = playing ? Icon.glowing(iconKeyFor(name)) : Icon.of(iconKeyFor(name));
         return new MenuItem(icon, displayName, lore);
+    }
+
+    private static MenuItem nowPlayingCard(Messages messages, SongsData songs) {
+        String title = songs.currentSongId() == null ? messages.format("gui.songs.card.now-playing.idle")
+                : messages.format("gui.songs.card.now-playing.active", "song", songs.currentSongId());
+        List<String> lore = new ArrayList<>();
+        lore.add(messages.format("gui.songs.card.now-playing.lore"));
+        lore.add(songs.isSearch() ? messages.format("gui.songs.card.search.active") : messages.format("gui.songs.card.search.idle"));
+        return new MenuItem(Icon.of(IconRegistry.NOW_PLAYING), title, lore);
+    }
+
+    private static MenuItem favoritesCard(Messages messages, SongsData songs) {
+        return new MenuItem(Icon.of(IconRegistry.FAVORITE), messages.format("gui.songs.card.favorites", "count",
+                String.valueOf(songs.favorites().size())), List.of(messages.format("gui.songs.card.favorites.lore")));
+    }
+
+    private static MenuItem shuffleCard(Messages messages) {
+        return new MenuItem(Icon.of(IconRegistry.SHUFFLE), messages.format("gui.songs.card.shuffle"),
+                List.of(messages.format("gui.songs.card.shuffle.lore")));
     }
 
     private MenuPage loadingPage(Messages messages, ViewRequest request, String query, boolean favoritesOnly) {

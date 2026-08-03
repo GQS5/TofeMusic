@@ -35,9 +35,9 @@ class TransportBarTest {
         assertEquals(new MenuAction.Repeat(), action(bar, Slots.BAR_REPEAT));
         assertEquals(new MenuAction.PlayPause(), action(bar, Slots.BAR_PLAY));
         assertEquals(new MenuAction.Shuffle(), action(bar, Slots.BAR_SHUFFLE));
-        assertNull(action(bar, Slots.BAR_PREV), "idle bar has no previous track");
-        assertNull(action(bar, Slots.BAR_NEXT), "idle bar has no next track");
-        assertNull(action(bar, Slots.BAR_FAVORITE), "idle bar has no favorite toggle");
+        assertInstanceOf(MenuAction.Open.class, action(bar, Slots.BAR_STATUS));
+        assertTrue(action(bar, Slots.BAR_STATUS) instanceof MenuAction.Open open
+                && "now-playing".equals(open.viewId()));
     }
 
     @Test

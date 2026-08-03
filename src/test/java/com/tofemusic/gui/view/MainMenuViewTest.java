@@ -181,7 +181,7 @@ class MainMenuViewTest {
     }
 
     @Test
-    void contextStripHasOnlyTheHintsItem() {
+    void contextStripRemainsDecorative() {
         Messages messages = Messages.defaults();
         ViewRequest request = requestWithPermissions();
         MenuPage page = view.render(messages, request);
@@ -190,13 +190,8 @@ class MainMenuViewTest {
         for (int i = Slots.CONTEXT_FIRST; i <= Slots.CONTEXT_LAST; i++) {
             MenuSlot slot = slots.get(i);
             assertNull(slot.action(), "context slot " + i + " carries no action");
-            if (i == Slots.HINTS) {
-                assertTrue(slot.item().name().contains("Hints"),
-                        "the hints item lives at the start of the context row");
-            } else {
-                assertEquals("filler", slot.item().icon().key(),
-                        "context slot " + i + " is filler by default");
-            }
+            assertEquals("filler", slot.item().icon().key(),
+                    "context slot " + i + " is filler by default");
         }
     }
 
@@ -213,15 +208,15 @@ class MainMenuViewTest {
     }
 
     @Test
-    void hintsAtSlot32() {
+    void contextRowHasNoHintsChip() {
         Messages messages = Messages.defaults();
         ViewRequest request = requestWithPermissions();
         MenuPage page = view.render(messages, request);
 
         MenuSlot hintsSlot = page.slots().get(Slots.HINTS);
         assertNotNull(hintsSlot.item());
-        assertTrue(hintsSlot.item().name().contains("Hints"), "Hints should be at slot 32");
-        assertNull(hintsSlot.action(), "Hints are display-only");
+        assertEquals("filler", hintsSlot.item().icon().key(), "the old hints chip was removed");
+        assertNull(hintsSlot.action(), "the context row is display-only by default");
     }
 
     @Test

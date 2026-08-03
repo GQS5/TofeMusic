@@ -66,24 +66,26 @@ class SettingsViewTest {
             if (action instanceof MenuAction.NextSetting(String key)) {
                 actionCount++;
                 assertTrue(key.matches("VOLUME|SPEED|REPEAT|SHUFFLE|OVERLAY_ENABLED|OVERLAY_STYLE|"
-                        + "AUTO_RESUME|AUTO_PLAY_NEXT|ACTION_BAR"), "known setting key: " + key);
+                        + "AUTO_RESUME|ACTION_BAR|AUTO_PLAY_NEXT|PAGE_SIZE"), "known setting key: " + key);
             }
         }
-        assertEquals(9, actionCount, "all nine settings are interactive rows");
+        assertEquals(10, actionCount, "all ten settings are interactive rows");
     }
 
     @Test
     void sectionHeadersHaveNoAction() {
         MenuPage page = view.render(messages, settingsRequest(PlayerSettings.defaults()));
         int headers = 0;
+        Set<String> icons = Set.of("audio", "playback", "appearance", "accessibility", "notifications",
+                "advanced", "developer");
         for (int i = 0; i < Slots.PAGE_SIZE; i++) {
             MenuSlot slot = page.slots().get(Slots.cardSlot(i));
-            if (slot.item().icon().key().equals("section")) {
+            if (icons.contains(slot.item().icon().key())) {
                 assertNull(slot.action(), "section headers are informational");
                 headers++;
             }
         }
-        assertEquals(4, headers, "one header per section");
+        assertEquals(7, headers, "one header per section");
     }
 
     @Test
@@ -105,6 +107,7 @@ class SettingsViewTest {
         assertTrue(hasRow(slots, "BossBar"), "overlay style shows its value");
         assertTrue(hasRow(slots, "Auto resume"), "auto-resume row present");
         assertTrue(hasRow(slots, "Auto play next"), "auto-play-next row present");
+        assertTrue(hasRow(slots, "Page size"), "page-size row present");
     }
 
     @Test

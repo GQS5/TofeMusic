@@ -14,9 +14,11 @@ import com.tofemusic.gui.view.ConfirmView;
 import com.tofemusic.gui.view.CreatePlaylistView;
 import com.tofemusic.gui.view.MainMenuView;
 import com.tofemusic.gui.view.MenuView;
+import com.tofemusic.gui.view.NowPlayingView;
 import com.tofemusic.gui.view.PlaylistBrowserView;
 import com.tofemusic.gui.view.PlaylistEditorView;
 import com.tofemusic.gui.view.PlaylistView;
+import com.tofemusic.gui.view.SearchView;
 import com.tofemusic.gui.view.SettingsView;
 import com.tofemusic.gui.view.SongsView;
 import com.tofemusic.gui.view.StatsView;
@@ -73,6 +75,8 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
 
         Map<String, MenuView> views = new LinkedHashMap<>();
         views.put("main", new MainMenuView());
+        views.put("now-playing", new NowPlayingView());
+        views.put("search", new SearchView());
         views.put("songs", new SongsView());
         views.put("settings", new SettingsView());
         views.put("playlists", new PlaylistBrowserView());
@@ -263,6 +267,8 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
             platform.runOnEntity(player, () -> {
                 if ("stats".equals(gui.view())) {
                     controller.refreshStatsLive(player, gui);
+                } else if ("now-playing".equals(gui.view())) {
+                    controller.refreshNowPlayingLive(player, gui);
                 }
                 controller.refreshBar(player, gui);
             });
