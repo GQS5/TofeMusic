@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Pure render tests for {@link StatsView}: all rows render, empty/error/loading
  * states, live progress/countdown rows, current state, playlist count, and the
- * standard nav band (Back=27, Close=31, parent=main).
+ * standard nav band (Back=0, Close=27, parent=main).
  */
 class StatsViewTest {
 

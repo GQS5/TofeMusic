@@ -131,10 +131,10 @@ class PlaylistEditorViewTest {
     }
 
     @Test
-    void paginatesAtTwentyOnePerPage() {
+    void paginatesAtNinePerPage() {
         MenuPage page = render(SongsData.of(names(30), Map.of(), null),
                 PlaylistData.editor("Roadtrip", false, List.of()));
-        assertEquals(2, page.pages());
+        assertEquals(3, page.pages());
         assertInstanceOf(MenuAction.NextPage.class, page.actionAt(Slots.PAGE_NEXT));
     }
 

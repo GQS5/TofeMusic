@@ -162,16 +162,16 @@ class SettingsServiceTest {
         UUID id = playerId();
 
         PlayerSettings s = service.next(id, SettingKey.OVERLAY_STYLE);
-        assertEquals(OverlayStyle.BOSSBAR, s.overlayStyle());
-
-        s = service.next(id, SettingKey.OVERLAY_STYLE);
         assertEquals(OverlayStyle.OFF, s.overlayStyle());
 
         s = service.next(id, SettingKey.OVERLAY_STYLE);
-        assertEquals(OverlayStyle.ACTIONBAR, s.overlayStyle(), "OFF wraps to ACTIONBAR");
+        assertEquals(OverlayStyle.ACTIONBAR, s.overlayStyle());
+
+        s = service.next(id, SettingKey.OVERLAY_STYLE);
+        assertEquals(OverlayStyle.BOSSBAR, s.overlayStyle(), "ACTIONBAR wraps to BOSSBAR");
 
         s = service.previous(id, SettingKey.OVERLAY_STYLE);
-        assertEquals(OverlayStyle.OFF, s.overlayStyle(), "backward from ACTIONBAR -> OFF");
+        assertEquals(OverlayStyle.ACTIONBAR, s.overlayStyle(), "backward from BOSSBAR -> ACTIONBAR");
     }
 
     @Test
@@ -180,13 +180,13 @@ class SettingsServiceTest {
         UUID id = playerId();
 
         PlayerSettings s = service.next(id, SettingKey.PAGE_SIZE);
-        assertEquals(36, s.pageSize(), "24 -> 36");
+        assertEquals(12, s.pageSize(), "page size stays on the only configured value");
 
         s = service.next(id, SettingKey.PAGE_SIZE);
-        assertEquals(12, s.pageSize(), "36 wraps to 12");
+        assertEquals(12, s.pageSize(), "page size remains stable when cycled again");
 
         s = service.previous(id, SettingKey.PAGE_SIZE);
-        assertEquals(36, s.pageSize(), "backward from 12 wraps to 36");
+        assertEquals(12, s.pageSize(), "backward cycling also stays on the configured value");
     }
 
     @Test

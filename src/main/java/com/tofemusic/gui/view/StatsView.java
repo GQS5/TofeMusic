@@ -166,7 +166,8 @@ public final class StatsView implements MenuView {
     }
 
     private MenuPage loadingPage(Messages messages, ViewRequest request) {
-        MenuItem loading = MenuItem.of(Icon.of(IconRegistry.NOTE), messages.format("gui.loading"));
+        MenuItem loading = new MenuItem(Icon.of(IconRegistry.NOTE), messages.format("gui.loading"),
+                List.of(messages.format("gui.stats.loading.lore")));
         MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.stats.breadcrumb"));
         return new MenuPage.Builder(ID, PARENT_ID)
                 .state(PageState.LOADING)

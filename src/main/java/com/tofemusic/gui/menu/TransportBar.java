@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Pure, headless builder for the permanent player bar (slots 45-52). The single
+ * Pure, headless builder for the permanent player bar (slots 27-34). The single
  * place that encodes the transport state machine: active playlist session vs
  * direct session vs idle. Unit-testable without Bukkit.
  */

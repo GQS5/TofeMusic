@@ -41,10 +41,10 @@ public final class SettingsYaml {
         RepeatMode repeat = RepeatMode.NONE;
         boolean shuffle = false;
         boolean overlayEnabled = true;
-        OverlayStyle overlayStyle = OverlayStyle.ACTIONBAR;
+        OverlayStyle overlayStyle = OverlayStyle.BOSSBAR;
         boolean autoResume = false;
         boolean autoPlayNext = false;
-        int pageSize = 24;
+        int pageSize = 12;
         boolean actionBarEnabled = true;
 
         for (String rawLine : content.split("\\R")) {

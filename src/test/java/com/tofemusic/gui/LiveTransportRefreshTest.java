@@ -93,7 +93,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code MenuPageDiff.changedSlots(previous, next)} is the exact decision
  * {@code InventoryRenderer.renderDiff} executes 1:1 (it rewrites precisely
  * those slots), so every scenario asserts the live page swap rewrites ONLY the
- * permanent player bar (45-52) — never a full inventory rebuild. A strict
+ * permanent player bar (27-34) — never a full inventory rebuild. A strict
  * player proxy fails any test that would re-open the inventory. No new
  * features — this only proves the refresh system is stable under every
  * playback state.
@@ -632,7 +632,7 @@ class LiveTransportRefreshTest {
         }
         for (int slot : changed) {
             assertTrue(slot >= Slots.BAR_FIRST && slot <= Slots.BAR_LAST,
-                    "only the player bar (45-52) may change, got slot " + slot);
+                    "only the player bar (27-34) may change, got slot " + slot);
         }
     }
 

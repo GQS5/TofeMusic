@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SongsViewTest {
 
-    private static final int PAGE_SIZE = 21;
+    private static final int PAGE_SIZE = Slots.PAGE_SIZE;
 
     private final SongsView view = new SongsView();
     private final Messages messages = Messages.defaults();
@@ -58,7 +58,7 @@ class SongsViewTest {
     }
 
     @Test
-    void contentPageHoldsTwentyOneSongs() {
+    void contentPageHoldsTwelveSongs() {
         MenuPage page = render(1, songsFor(names(24)));
         for (int i = 0; i < Slots.PAGE_SIZE; i++) {
             MenuSlot slot = page.slots().get(Slots.cardSlot(i));
@@ -69,7 +69,7 @@ class SongsViewTest {
     }
 
     @Test
-    void fullLibraryCapsAtTwentyOneRowsPerPage() {
+    void fullLibraryCapsAtTwelveRowsPerPage() {
         MenuPage page = render(1, songsFor(names(30)));
         int rowCount = 0;
         for (int i = 0; i < Slots.PAGE_SIZE; i++) {
@@ -77,7 +77,7 @@ class SongsViewTest {
                 rowCount++;
             }
         }
-        assertEquals(21, rowCount, "page 1 of 30 songs should show exactly 21 rows");
+        assertEquals(Slots.PAGE_SIZE, rowCount, "page 1 of 30 songs should show exactly 12 rows");
     }
 
     @Test
@@ -93,10 +93,10 @@ class SongsViewTest {
     void pageIndicatorShowsCurrentAndTotalPages() {
         MenuPage page = render(2, songsFor(names(50)));
         assertEquals(2, page.page());
-        assertEquals(3, page.pages());
+        assertEquals(5, page.pages());
         String indicator = page.slots().get(Slots.CURRENT_PAGE).item().name();
-        assertTrue(indicator.contains("2") && indicator.contains("3"),
-                "indicator should read Page 2/3, was: " + indicator);
+        assertTrue(indicator.contains("2") && indicator.contains("5"),
+                "indicator should read Page 2/5, was: " + indicator);
     }
 
     @Test
@@ -118,9 +118,9 @@ class SongsViewTest {
     @Test
     void requestedPageBeyondRangeClampsToLastPage() {
         MenuPage page = render(99, songsFor(names(30)));
-        assertEquals(2, page.page(), "30 songs at 21/page clamp to page 2");
-        assertEquals("song-21", page.slots().get(Slots.cardSlot(0)).item().name(),
-                "clamped page starts at song-21");
+        assertEquals(3, page.page(), "30 songs at 12/page clamp to page 3");
+        assertEquals("song-24", page.slots().get(Slots.cardSlot(0)).item().name(),
+                "clamped page starts at song-24");
     }
 
     @Test
@@ -313,7 +313,7 @@ class SongsViewTest {
     void planPageRequestsNothingWhenEverythingIsCached() {
         Map<String, Song> cached = allCached(names(24));
         SongsView.Provision plan = SongsView.planPage(names(24), 1, PAGE_SIZE, name -> java.util.Optional.ofNullable(cached.get(name)));
-        assertEquals(21, plan.pageNames().size());
+        assertEquals(Slots.PAGE_SIZE, plan.pageNames().size());
         assertTrue(plan.toLoad().isEmpty(), "a fully cached page needs no loads");
     }
 
@@ -321,8 +321,8 @@ class SongsViewTest {
     void planPageNeverRequestsOffPageSongs() {
         Map<String, Song> cached = new HashMap<>();
         SongsView.Provision plan = SongsView.planPage(names(50), 1, PAGE_SIZE, name -> java.util.Optional.ofNullable(cached.get(name)));
-        assertEquals(21, plan.toLoad().size(), "only the visible page is requested");
-        List<String> offPage = names(50).subList(21, 50);
+        assertEquals(Slots.PAGE_SIZE, plan.toLoad().size(), "only the visible page is requested");
+        List<String> offPage = names(50).subList(Slots.PAGE_SIZE, 50);
         for (String loaded : plan.toLoad()) {
             assertFalse(offPage.contains(loaded), "off-page song " + loaded + " must never be requested");
         }
@@ -331,10 +331,9 @@ class SongsViewTest {
     @Test
     void planPageClampsToLastPage() {
         SongsView.Provision plan = SongsView.planPage(names(30), 99, PAGE_SIZE, name -> java.util.Optional.empty());
-        assertEquals(2, plan.page());
-        assertEquals(2, plan.pages());
-        assertEquals(List.of("song-21", "song-22", "song-23", "song-24", "song-25", "song-26",
-                "song-27", "song-28", "song-29"), plan.pageNames());
+        assertEquals(3, plan.page());
+        assertEquals(3, plan.pages());
+        assertEquals(List.of("song-24", "song-25", "song-26", "song-27", "song-28", "song-29"), plan.pageNames());
     }
 
     @Test
@@ -356,8 +355,7 @@ class SongsViewTest {
     void searchModeKeepsClearSearchAtBackOnly() {
         MenuPage page = render(1, SongsData.of(names(3), Map.of(), null, "apple"));
         assertInstanceOf(MenuAction.ClearSearch.class, page.actionAt(Slots.BACK));
-        assertNull(page.actionAt(Slots.PRIMARY),
-                "search mode clears via the contextual back, not a duplicate header button");
+        assertInstanceOf(MenuAction.ClearSearch.class, page.actionAt(Slots.PRIMARY));
         assertTrue(page.slots().get(Slots.BACK).item().name().contains("Back"));
     }
 
@@ -413,7 +411,7 @@ class SongsViewTest {
     void searchResultsStillPaginate() {
         MenuPage page = render(2, SongsData.of(names(30), Map.of(), null, "song"));
         assertEquals(2, page.page());
-        assertEquals(2, page.pages());
+        assertEquals(3, page.pages());
         assertInstanceOf(MenuAction.NextPage.class, page.actionAt(Slots.PAGE_NEXT));
     }
 

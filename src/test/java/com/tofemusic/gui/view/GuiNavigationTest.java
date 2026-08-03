@@ -71,14 +71,14 @@ class GuiNavigationTest {
     }
 
     @Test
-    void mainMenuHeaderIsAtSlot30WithBreadcrumb() {
+    void mainMenuHeaderRowStaysEmpty() {
         MainMenuView main = new MainMenuView();
         ViewRequest req = requestFor("main", Set.of("tofemusic.play", "tofemusic.playlist"));
         MenuPage page = main.render(messages, req);
 
         MenuSlot headerSlot = page.slots().get(Slots.HEADER);
-        assertNotNull(headerSlot.item());
-        assertTrue(headerSlot.item().name().contains("Main"));
+        assertEquals("filler", headerSlot.item().icon().key());
+        assertTrue(page.breadcrumb().contains("Main"));
     }
 
     @Test
@@ -93,25 +93,22 @@ class GuiNavigationTest {
     }
 
     @Test
-    void mainMenuHeaderCarriesDashboardShortcuts() {
+    void mainMenuCardsCarryDashboardShortcuts() {
         MainMenuView main = new MainMenuView();
         ViewRequest req = requestFor("main", Set.of("tofemusic.play", "tofemusic.playlist"));
         MenuPage page = main.render(messages, req);
 
-        MenuSlot searchSlot = page.slots().get(Slots.HEADER_CONTEXT_FIRST);
-        MenuSlot nowPlayingSlot = page.slots().get(Slots.HEADER_CONTEXT_FIRST + 1);
-        MenuSlot shuffleSlot = page.slots().get(Slots.HEADER_CONTEXT_FIRST + 2);
+        MenuSlot songsSlot = page.slots().get(Slots.cardSlot(0));
+        MenuSlot nowPlayingSlot = page.slots().get(Slots.BAR_STATUS);
 
-        assertNotNull(searchSlot.item());
-        assertInstanceOf(MenuAction.Search.class, searchSlot.action());
-        assertTrue(searchSlot.item().name().contains("Search"));
+        assertNotNull(songsSlot.item());
+        assertInstanceOf(MenuAction.Open.class, songsSlot.action());
+        assertEquals("songs", ((MenuAction.Open) songsSlot.action()).viewId());
+        assertTrue(songsSlot.item().name().contains("Songs"));
 
         assertNotNull(nowPlayingSlot.item());
         assertInstanceOf(MenuAction.Open.class, nowPlayingSlot.action());
         assertEquals("now-playing", ((MenuAction.Open) nowPlayingSlot.action()).viewId());
-
-        assertNotNull(shuffleSlot.item());
-        assertInstanceOf(MenuAction.Shuffle.class, shuffleSlot.action());
     }
 
     @Test

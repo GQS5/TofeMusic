@@ -3,7 +3,7 @@ package com.tofemusic.gui.menu;
 import java.util.List;
 
 /**
- * The permanent player bar's slots (45-52) as produced by {@link TransportBar}.
+ * The permanent player bar's slots (27-34) as produced by {@link TransportBar}.
  * A view passes a {@code BarLayout} to {@code MenuPage.Builder.bar(...)}; the
  * builder asserts every built page carries a complete transport bar.
  */

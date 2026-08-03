@@ -114,10 +114,10 @@ class SettingsStoreTest {
 
     @Test
     void unknownPlayerFallsBackToDefaultsWithConfiguredPageSize() {
-        SettingsStore store = newStore(18);
+        SettingsStore store = newStore(12);
         assertFalse(store.contains(UUID.randomUUID()));
         assertNull(store.get(UUID.randomUUID()));
-        assertEquals(18, store.getOrCreate(UUID.randomUUID()).pageSize(),
+        assertEquals(12, store.getOrCreate(UUID.randomUUID()).pageSize(),
                 "new players inherit the server-configured page size");
     }
 

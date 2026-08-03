@@ -123,9 +123,11 @@ class PlaylistViewTest {
         MenuPage page = render(content("Roadtrip", names(30), PlaylistRepeat.NONE, false, null, false));
         assertInstanceOf(MenuAction.PreviousPage.class, page.actionAt(Slots.PAGE_PREV));
         assertInstanceOf(MenuAction.NextPage.class, page.actionAt(Slots.PAGE_NEXT));
-        assertTrue(page.slots().get(Slots.CURRENT_PAGE).item().name().contains("2"),
+        assertTrue(page.slots().get(Slots.CURRENT_PAGE).item().name().contains("1"),
+                "indicator shows the current page");
+        assertTrue(page.slots().get(Slots.CURRENT_PAGE).item().name().contains("3"),
                 "indicator shows the page total");
-        assertEquals(2, page.pages(), "30 songs at 21/page");
+        assertEquals(3, page.pages(), "30 songs at 12/page");
     }
 
     @Test
@@ -153,6 +155,14 @@ class PlaylistViewTest {
         assertEquals(PageState.ERROR, error.state());
         assertTrue(error.slots().get(Slots.cardSlot(0)).item().lore().stream().anyMatch(l -> l.contains("boom")));
         assertInstanceOf(MenuAction.Refresh.class, error.actionAt(Slots.PRIMARY));
+    }
+
+    @Test
+    void errorStateIsNullSafeWhenPlaylistSnapshotIsMissing() {
+        MenuPage page = render(PlaylistData.playlistError(null, "boom"));
+
+        assertEquals(PageState.ERROR, page.state());
+        assertTrue(page.breadcrumb().contains("Playlist"));
     }
 
     @Test

@@ -87,9 +87,9 @@ class SettingsYamlTest {
     }
 
     @Test
-    void outOfRangePageSizeClampsToOne() {
+    void outOfRangePageSizeSnapsToConfiguredValue() {
         PlayerSettings settings = SettingsYaml.deserialize("page-size: -5\n");
-        assertEquals(1, settings.pageSize());
+        assertEquals(12, settings.pageSize());
     }
 
     @Test

@@ -152,7 +152,8 @@ public final class PlaylistView implements MenuView {
     }
 
     private MenuPage loadingPage(Messages messages, ViewRequest request, String name) {
-        MenuItem loading = MenuItem.of(Icon.of(IconRegistry.NOTE), messages.format("gui.loading"));
+        MenuItem loading = new MenuItem(Icon.of(IconRegistry.NOTE), messages.format("gui.loading"),
+                List.of(messages.format("gui.playlist.loading.lore")));
         MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), breadcrumb(messages, name));
         return new MenuPage.Builder(ID, PARENT_ID)
                 .state(PageState.LOADING)
@@ -166,13 +167,14 @@ public final class PlaylistView implements MenuView {
     }
 
     private MenuPage errorPage(Messages messages, ViewRequest request, String reason) {
+        PlaylistData data = request.playlist() == null ? PlaylistData.empty() : request.playlist();
         MenuItem error = new MenuItem(Icon.of(IconRegistry.CLOSE), messages.format("gui.playlist.error"),
                 List.of(messages.format("gui.playlist.error.lore", "reason", reason)));
         MenuItem retry = MenuItem.of(Icon.of(IconRegistry.REFRESH), messages.format("gui.error.retry"));
-        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), breadcrumb(messages, request.playlist().name()));
+        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), breadcrumb(messages, data.name()));
         return new MenuPage.Builder(ID, PARENT_ID)
                 .state(PageState.ERROR)
-                .breadcrumb(breadcrumb(messages, request.playlist().name()))
+                .breadcrumb(breadcrumb(messages, data.name()))
                 .accent(request.accentArgb())
                 .bar(TransportBar.build(messages, request.transport()))
                 .content(List.of(error))

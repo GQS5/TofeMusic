@@ -8,7 +8,7 @@ import java.util.List;
  * Immutable per-player settings snapshot. Every field is a value type and the
  * record normalizes its inputs, so a snapshot can never hold an out-of-domain
  * value (volume is clamped to 0-100 and rounded to a 10% step, speed snaps to
- * the nearest allowed value, page size is at least 1).
+ * the nearest allowed value, page size snaps to the allowed page-size cycle).
  *
  * <p>{@link #next}/{@link #previous} return new snapshots and never mutate
  * {@code this} — the same pattern as {@link RepeatMode#next()}. Boolean
@@ -35,14 +35,14 @@ public record PlayerSettings(
     public static final List<Double> SPEEDS = List.of(0.5, 0.75, 1.0, 1.25, 1.5, 2.0);
 
     /** The allowed per-player page-size values, in cycle order. */
-    public static final List<Integer> PAGE_SIZES = List.of(12, 18, 24, 36);
+    public static final List<Integer> PAGE_SIZES = List.of(12);
 
     public PlayerSettings {
         volume = normalizeVolume(volume);
         playbackSpeed = nearestSpeed(playbackSpeed);
         repeatMode = repeatMode == null ? RepeatMode.NONE : repeatMode;
-        overlayStyle = overlayStyle == null ? OverlayStyle.ACTIONBAR : overlayStyle;
-        pageSize = Math.max(1, pageSize);
+        overlayStyle = overlayStyle == null ? OverlayStyle.BOSSBAR : overlayStyle;
+        pageSize = nearestPageSize(pageSize);
     }
 
     public PlayerSettings(int volume, double playbackSpeed, RepeatMode repeatMode, boolean shuffle,
@@ -53,7 +53,7 @@ public record PlayerSettings(
     }
 
     /** Defaults used by {@code PlayerSettings.defaults()}. */
-    private static final int DEFAULT_PAGE_SIZE = 24;
+    private static final int DEFAULT_PAGE_SIZE = 12;
 
     public static PlayerSettings defaults() {
         return defaults(DEFAULT_PAGE_SIZE);
@@ -62,7 +62,7 @@ public record PlayerSettings(
     /** Defaults with the server-configured page size for new players. */
     public static PlayerSettings defaults(int pageSize) {
         return new PlayerSettings(VOLUME_MAX, 1.0, RepeatMode.NONE, false, true,
-                OverlayStyle.ACTIONBAR, false, false, pageSize, true);
+                OverlayStyle.BOSSBAR, false, false, pageSize, true);
     }
 
     /** The next snapshot when the given setting is advanced (left-click). */
@@ -221,6 +221,10 @@ public record PlayerSettings(
             }
         }
         return best;
+    }
+
+    private static int nearestPageSize(int value) {
+        return PAGE_SIZES.get(nearestIndex(value, PAGE_SIZES));
     }
 
     private static int normalizeVolume(int value) {

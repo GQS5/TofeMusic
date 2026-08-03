@@ -25,7 +25,7 @@ gui:
   # listener for the whole song duration. Set false to disable it.
   action-bar: true
   # Now-playing notification channel: actionbar, bossbar, or off.
-  overlay-style: actionbar
+  overlay-style: bossbar
   # How long the now-playing toast stays visible (seconds).
   now-playing-timeout-seconds: 5
   # Animated gradient palette for the now-playing toast, as hex RGB strings

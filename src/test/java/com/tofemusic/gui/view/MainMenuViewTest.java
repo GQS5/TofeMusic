@@ -39,11 +39,11 @@ class MainMenuViewTest {
         ViewRequest request = requestWithPermissions();
         MenuPage page = view.render(messages, request);
         assertNull(page.actionAt(Slots.PRIMARY),
-                "the main menu has no verb, so the header primary stays empty");
+                "the main menu has no verb, so the primary stays empty");
     }
 
     @Test
-    void noBackAtSlot27RootHasNoParent() {
+    void noBackAtRootHasNoParent() {
         Messages messages = Messages.defaults();
         ViewRequest request = requestWithPermissions();
         MenuPage page = view.render(messages, request);
@@ -121,7 +121,7 @@ class MainMenuViewTest {
     }
 
     @Test
-    void statisticsCardIsEnabledWithOpenStatsAction() {
+    void searchCardIsRemovedFromMain() {
         Messages messages = Messages.defaults();
         Set<String> perms = Set.of("tofemusic.play", "tofemusic.playlist");
         ViewRequest request = new ViewRequest("main", 1, null, 0L, 0xFF55FFFF, 24, perms);
@@ -129,33 +129,23 @@ class MainMenuViewTest {
 
         List<MenuSlot> slots = page.slots();
         for (int i = Slots.CONTENT_FIRST; i <= Slots.CONTENT_LAST; i++) {
-            if (slots.get(i).item().name().contains("Statistics")) {
-                MenuAction action = page.actionAt(i);
-                assertNotNull(action, "Statistics card should have an action");
-                assertInstanceOf(MenuAction.Open.class, action);
-                assertEquals("stats", ((MenuAction.Open) action).viewId());
-                assertFalse(slotHasLoreText(slots.get(i), "future"),
-                        "Statistics is live and should not carry the coming-soon note");
+            if (slots.get(i).item().name().contains("Search")) {
+                assertTrue(false, "Search should no longer be on the main menu");
             }
         }
     }
 
     @Test
-    void allFiveDestinationCardsAreEnabled() {
+    void heroCardOpensNowPlaying() {
         Messages messages = Messages.defaults();
         Set<String> perms = Set.of("tofemusic.play", "tofemusic.playlist");
         ViewRequest request = new ViewRequest("main", 1, null, 0L, 0xFF55FFFF, 24, perms);
         MenuPage page = view.render(messages, request);
 
-        int enabledCount = 0;
-        for (int i = Slots.CONTENT_FIRST; i <= Slots.CONTENT_LAST; i++) {
-            MenuAction action = page.actionAt(i);
-            if (action != null) {
-                enabledCount++;
-            }
-        }
-        assertEquals(5, enabledCount,
-                "Songs, Favorites, Playlists, Statistics and Settings should all be clickable");
+        MenuAction action = page.actionAt(Slots.BAR_STATUS);
+        assertNotNull(action, "now-playing should have an action in the player bar");
+        assertInstanceOf(MenuAction.Open.class, action);
+        assertEquals("now-playing", ((MenuAction.Open) action).viewId());
     }
 
     @Test
@@ -196,15 +186,14 @@ class MainMenuViewTest {
     }
 
     @Test
-    void headerBreadcrumbAtSlot30() {
+    void headerRowStaysEmptyOnMain() {
         Messages messages = Messages.defaults();
         ViewRequest request = requestWithPermissions();
         MenuPage page = view.render(messages, request);
 
         MenuSlot headerSlot = page.slots().get(Slots.HEADER);
-        assertNotNull(headerSlot.item());
-        assertTrue(headerSlot.item().name().contains("Main"), "Header at slot 30 should show Main Menu");
-        assertNull(headerSlot.action(), "Header is display-only, no action");
+        assertEquals("filler", headerSlot.item().icon().key(), "main menu row 1 stays empty");
+        assertNull(headerSlot.action(), "row 1 has no action on main");
     }
 
     @Test
@@ -228,7 +217,7 @@ class MainMenuViewTest {
         MenuSlot closeSlot = page.slots().get(Slots.BAR_CLOSE);
         assertNotNull(closeSlot.action());
         assertInstanceOf(MenuAction.Close.class, closeSlot.action(),
-                "Close lives in the player bar (slot 45) — equivalent to ESC, and never duplicated in the header");
+                "Close lives in the player bar (slot 27), equivalent to ESC, and never duplicated in the header");
     }
 
     @Test

@@ -18,9 +18,9 @@ import java.util.Optional;
 import java.util.function.Function;
 
 /**
- * The Songs menu: browse the library (21 songs per page, 7x3 grid), play a song
+ * The Songs menu: browse the library (9 songs per page, 9-wide grid), play a song
  * with a left click, favorite a song with a right click, and show lazy metadata
- * for the visible page only. The permanent player bar (row 6) carries the
+ * for the visible page only. The permanent player bar (row 4) carries the
  * transport controls; the header primary is the search verb.
  *
  * <p>The view is a pure render function over {@link SongsData}; async
@@ -113,11 +113,9 @@ public final class SongsView implements MenuView {
                 .pages(slice.pages())
                 .bar(TransportBar.build(messages, request.transport()))
                 .header(header)
+                .primary(search, searchMode ? new MenuAction.ClearSearch() : new MenuAction.Search())
                 .paging(prev, indicator, next)
                 .slot(Slots.BACK, back, searchMode ? new MenuAction.ClearSearch() : new MenuAction.Back());
-        if (!searchMode) {
-            builder.primary(search, new MenuAction.Search());
-        }
         builder.context(0, nowPlayingCard(messages, songs), new MenuAction.Open("now-playing"));
         builder.context(1, favoritesCard(messages, songs), new MenuAction.OpenFavorites());
         builder.context(2, shuffleCard(messages), new MenuAction.Shuffle());
@@ -172,7 +170,8 @@ public final class SongsView implements MenuView {
 
     private MenuPage loadingPage(Messages messages, ViewRequest request, String query, boolean favoritesOnly) {
         MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), breadcrumb(messages, query, favoritesOnly));
-        MenuItem loading = MenuItem.of(Icon.of(IconRegistry.NOTE), messages.format("gui.loading"));
+        MenuItem loading = new MenuItem(Icon.of(IconRegistry.NOTE), messages.format("gui.loading"),
+                List.of(messages.format("gui.songs.loading.lore")));
         return new MenuPage.Builder(ID, PARENT_ID)
                 .state(PageState.LOADING)
                 .breadcrumb(breadcrumb(messages, query, favoritesOnly))

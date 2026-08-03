@@ -14,7 +14,7 @@ public final class TofeMusicConfig {
 
     private boolean guiEnabled = true;
     private boolean guiActionBarEnabled = true;
-    private String guiOverlayStyle = "actionbar";
+    private String guiOverlayStyle = "bossbar";
     private int guiNowPlayingTimeoutSeconds = 5;
     private List<String> guiOverlayGradient = List.of("ff0000", "00ff00", "0000ff");
     private int guiPageSize = 24;
@@ -38,7 +38,7 @@ public final class TofeMusicConfig {
 
         guiEnabled = config.getBoolean("gui.enabled", true);
         guiActionBarEnabled = config.getBoolean("gui.action-bar", true);
-        guiOverlayStyle = config.getString("gui.overlay-style", "actionbar");
+        guiOverlayStyle = config.getString("gui.overlay-style", "bossbar");
         guiNowPlayingTimeoutSeconds = Math.max(1, config.getInt("gui.now-playing-timeout-seconds", 5));
         List<String> gradient = config.getStringList("gui.overlay-gradient");
         if (gradient != null && !gradient.isEmpty()) {

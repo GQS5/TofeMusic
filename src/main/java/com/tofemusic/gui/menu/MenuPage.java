@@ -147,9 +147,8 @@ public final class MenuPage {
         }
 
         /**
-         * Fills the 7x3 content window (rows 2-4, middle 7 columns) with up to
-         * {@link Slots#PAGE_SIZE} cards. Card {@code i} lands in
-         * {@link Slots#cardSlot(int)}; the gutter columns stay frame.
+         * Fills the content row (row 2) with up to {@link Slots#PAGE_SIZE}
+         * cards. Card {@code i} lands in {@link Slots#cardSlot(int)}.
          */
         public Builder content(List<MenuItem> contentItems) {
             if (contentItems == null) {
@@ -176,7 +175,7 @@ public final class MenuPage {
             return this;
         }
 
-        /** A dynamic context-row control (row 5). Offset 0 = slot 36. */
+        /** A dynamic context-row control (row 3). Offset 0 = slot 21. */
         public Builder context(int slotOffset, MenuItem item, MenuAction action) {
             int actual = Slots.CONTEXT_FIRST + slotOffset;
             if (actual >= Slots.CONTEXT_FIRST && actual <= Slots.CONTEXT_LAST) {
@@ -185,12 +184,12 @@ public final class MenuPage {
             return this;
         }
 
-        /** A display-only context-row item (row 5). Offset 0 = slot 36. */
+        /** A display-only context-row item (row 3). Offset 0 = slot 21. */
         public Builder context(int slotOffset, MenuItem item) {
             return context(slotOffset, item, null);
         }
 
-        /** Fills the dynamic context row (36-44) with display-only items. */
+        /** Fills the dynamic context row (21-26) with display-only items. */
         public Builder contextRow(List<MenuItem> items) {
             if (items == null) {
                 return this;
@@ -236,7 +235,7 @@ public final class MenuPage {
             return this;
         }
 
-        /** Fills the permanent player bar (45-52) from a {@link BarLayout}. */
+        /** Fills the permanent player bar (27-34) from a {@link BarLayout}. */
         public Builder bar(BarLayout bar) {
             if (bar == null) {
                 return this;
@@ -276,7 +275,7 @@ public final class MenuPage {
 
         /**
          * Locks the permanent player bar: every built page must carry the
-         * transport actions on slots 45-51 so no view can accidentally drop it.
+         * transport actions on slots 27-33 so no view can accidentally drop it.
          */
         private void requireBar() {
             int[] barActions = {Slots.BAR_CLOSE, Slots.BAR_REPEAT, Slots.BAR_PLAY,

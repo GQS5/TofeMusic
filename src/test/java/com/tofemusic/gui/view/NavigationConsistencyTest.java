@@ -52,9 +52,13 @@ class NavigationConsistencyTest {
                         viewId + " is a root view and must not offer a Back action");
             }
             MenuSlot header = page.slots().get(Slots.HEADER);
-            assertNotNull(header.item(), viewId + " header slot must be populated");
-            assertEquals(page.breadcrumb(), header.item().name(),
-                    viewId + " header breadcrumb matches the page breadcrumb");
+            if ("main".equals(viewId)) {
+                assertEquals("filler", header.item().icon().key(), viewId + " row 1 stays empty");
+            } else {
+                assertNotNull(header.item(), viewId + " header slot must be populated");
+                assertEquals(page.breadcrumb(), header.item().name(),
+                        viewId + " header breadcrumb matches the page breadcrumb");
+            }
             assertNull(header.action(), viewId + " header is display-only");
             assertEquals(page.hasBack(), page.parentId() != null,
                     viewId + " hasBack mirrors parentId");
@@ -89,7 +93,7 @@ class NavigationConsistencyTest {
 
     @Test
     void playerBarLayoutIsIdenticalOnEveryScreen() {
-        // The bottom row (45-52) is sacred: same control in the same slot on
+        // The bottom row (27-34) is sacred: same control in the same slot on
         // every screen. Only the state (play/pause glyph, song, active actions)
         // may differ — never the layout.
         Map<Integer, Set<String>> allowedIconKeys = Map.of(
@@ -141,10 +145,10 @@ class NavigationConsistencyTest {
             names.add("song-" + i);
         }
         SongsView songs = new SongsView();
-        MenuPage page = songs.render(messages, new ViewRequest("songs", 1, null, 0L, ACCENT, 24,
+        MenuPage page = songs.render(messages, new ViewRequest("songs", 1, null, 0L, ACCENT, Slots.PAGE_SIZE,
                 Set.of(), SongsData.of(names, Map.of(), null), PlaylistData.empty(), null));
 
-        assertEquals(2, page.pages(), "25 songs with page size 24 spans two pages");
+        assertEquals(3, page.pages(), "25 songs with page size 12 spans three pages");
         assertInstanceOf(MenuAction.PreviousPage.class, page.actionAt(Slots.PREV),
                 "prev slot carries the shared PreviousPage action");
         assertInstanceOf(MenuAction.NextPage.class, page.actionAt(Slots.NEXT),

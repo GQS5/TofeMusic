@@ -69,7 +69,7 @@ class SettingsViewTest {
                         + "AUTO_RESUME|ACTION_BAR|AUTO_PLAY_NEXT|PAGE_SIZE"), "known setting key: " + key);
             }
         }
-        assertEquals(10, actionCount, "all ten settings are interactive rows");
+        assertEquals(7, actionCount, "the first settings page shows seven interactive rows");
     }
 
     @Test
@@ -85,7 +85,7 @@ class SettingsViewTest {
                 headers++;
             }
         }
-        assertEquals(7, headers, "one header per section");
+        assertEquals(5, headers, "the first settings page shows five section headers");
     }
 
     @Test
@@ -106,8 +106,19 @@ class SettingsViewTest {
         assertTrue(hasRow(slots, "Overlay"), "overlay row present");
         assertTrue(hasRow(slots, "BossBar"), "overlay style shows its value");
         assertTrue(hasRow(slots, "Auto resume"), "auto-resume row present");
-        assertTrue(hasRow(slots, "Auto play next"), "auto-play-next row present");
-        assertTrue(hasRow(slots, "Page size"), "page-size row present");
+    }
+
+    @Test
+    void secondPageShowsTailSettings() {
+        PlayerSettings settings = PlayerSettings.defaults();
+        MenuPage page = view.render(messages, settingsRequest(settings, 2, null));
+        MenuAction.NextSetting actionBar = (MenuAction.NextSetting) page.actionAt(Slots.cardSlot(0));
+        MenuAction.NextSetting autoPlayNext = (MenuAction.NextSetting) page.actionAt(Slots.cardSlot(2));
+        MenuAction.NextSetting pageSize = (MenuAction.NextSetting) page.actionAt(Slots.cardSlot(4));
+        assertEquals("ACTION_BAR", actionBar.key());
+        assertEquals("AUTO_PLAY_NEXT", autoPlayNext.key());
+        assertEquals("PAGE_SIZE", pageSize.key());
+        assertEquals(2, page.pages(), "settings should span two pages now");
     }
 
     @Test
@@ -117,13 +128,13 @@ class SettingsViewTest {
         assertTrue(hasRow(slots, "100%"), "default volume is 100%");
         assertTrue(hasRow(slots, "1.0x"), "default speed is 1.0x");
         assertTrue(hasRow(slots, "Off"), "default repeat is Off");
-        assertTrue(hasRow(slots, "ActionBar"), "default overlay style is ActionBar");
+        assertTrue(hasRow(slots, "BossBar"), "default overlay style is BossBar");
     }
 
     @Test
     void errorStateRendersWithRetry() {
         ViewRequest request = settingsRequest(PlayerSettings.defaults());
-        MenuPage page = view.render(messages, settingsRequest(PlayerSettings.defaults(), "boom"));
+        MenuPage page = view.render(messages, settingsRequest(PlayerSettings.defaults(), 1, "boom"));
         MenuSlot primary = page.slots().get(Slots.PRIMARY);
         assertInstanceOf(MenuAction.Refresh.class, primary.action());
     }
@@ -152,14 +163,14 @@ class SettingsViewTest {
     }
 
     private static ViewRequest settingsRequest(PlayerSettings settings) {
-        return settingsRequest(settings, null);
+        return settingsRequest(settings, 1, null);
     }
 
-    private static ViewRequest settingsRequest(PlayerSettings settings, String error) {
+    private static ViewRequest settingsRequest(PlayerSettings settings, int page, String error) {
         SettingsData data = error == null
                 ? SettingsData.of(settings)
                 : SettingsData.error(error);
-        return new ViewRequest("settings", 1, null, 0L, 0xFF55FFFF, 24, Set.of(),
+        return new ViewRequest("settings", page, null, 0L, 0xFF55FFFF, 24, Set.of(),
                 SongsData.empty(), PlaylistData.empty(), null, StatsData.empty(), data);
     }
 
