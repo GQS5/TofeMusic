@@ -146,6 +146,16 @@ public final class TofeMusicApi implements MusicAPI {
     }
 
     @Override
+    public boolean isOwnerThread() {
+        return dispatcher.isOwnerThread();
+    }
+
+    @Override
+    public void executeOnOwner(Runnable task) {
+        dispatcher.execute(task);
+    }
+
+    @Override
     public RepeatMode getRepeat(UUID playerId) {
         return repeat.get(playerId);
     }

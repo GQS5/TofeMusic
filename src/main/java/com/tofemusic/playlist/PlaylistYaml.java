@@ -90,7 +90,10 @@ public final class PlaylistYaml {
     }
 
     private static void commit(List<PlaylistEntry> entries, PendingEntry pending) {
-        if (pending.id != null && pending.song != null) {
+        if (pending.id != null || pending.song != null) {
+            if (pending.id == null || pending.song == null) {
+                throw new PlaylistFormatException("playlist.errors.corrupt");
+            }
             entries.add(new PlaylistEntry(pending.id, pending.song));
         }
         pending.id = null;

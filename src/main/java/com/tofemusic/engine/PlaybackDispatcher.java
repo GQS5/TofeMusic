@@ -123,6 +123,11 @@ public final class PlaybackDispatcher {
         executor.execute(task);
     }
 
+    /** True when the caller already runs on the single playback owner thread. */
+    public boolean isOwnerThread() {
+        return Thread.currentThread() == ownerThread;
+    }
+
     public Optional<PlaybackSession> play(UUID playerId, Song song, LoopPolicy loopPolicy) {
         Optional<PlaybackSession> result = submit(() -> engine.play(playerId, song, loopPolicy));
         return result == null ? Optional.empty() : result;

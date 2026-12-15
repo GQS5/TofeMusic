@@ -18,7 +18,7 @@ import java.util.Optional;
 import java.util.function.Function;
 
 /**
- * The Songs menu: browse the library (9 songs per page, 9-wide grid), play a song
+ * The Songs menu: browse the library (12 cards per page, 9x2 grid), play a song
  * with a left click, favorite a song with a right click, and show lazy metadata
  * for the visible page only. The permanent player bar (row 4) carries the
  * transport controls; the header primary is the search verb.

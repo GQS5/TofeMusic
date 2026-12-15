@@ -27,6 +27,9 @@ import java.util.stream.Stream;
 
 public final class SongLibrary {
 
+    /** Extensions that are always treated as file extensions, even without a registered parser. */
+    private static final Set<String> BUILTIN_EXTENSIONS = Set.of("nbs");
+
     private final Path songsDirectory;
     private final SongCache cache;
     private final Map<String, SongParser> parsersByExtension = new HashMap<>();
@@ -189,8 +192,13 @@ public final class SongLibrary {
     private String normalize(String songName) {
         String name = songName == null ? "" : songName.trim().toLowerCase(Locale.ROOT);
         int dot = name.lastIndexOf('.');
+        // Strip only extensions that are real song formats (registered parsers
+        // plus the built-in NBS), so a dot inside a name ("Mr. Sandman") stays.
         if (dot > 0) {
-            name = name.substring(0, dot);
+            String extension = name.substring(dot + 1);
+            if (parsersByExtension.containsKey(extension) || BUILTIN_EXTENSIONS.contains(extension)) {
+                name = name.substring(0, dot);
+            }
         }
         return name;
     }

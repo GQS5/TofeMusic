@@ -8,11 +8,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -21,21 +21,30 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Persistence for playlists. Files live in {@code playlists/<name>.yml} under
- * the plugin data folder. All filesystem I/O happens on a single daemon I/O
- * thread ({@code TofeMusic-PlaylistIO}) so neither the plugin main thread nor
- * the playback owner thread ever blocks on disk. Writes are atomic (temp file +
- * {@code ATOMIC_MOVE}) and queued in order, so a crash cannot leave a torn
- * file. In-memory state is the read source of truth and is always updated
- * synchronously before a write is queued.
+ * Persistence for playlists, scoped by owner.
+ *
+ * <p>Server-owned playlists keep the legacy layout
+ * {@code playlists/<name>.yml} so existing files remain valid; player-owned
+ * playlists live in {@code playlists/players/<uuid>/<name>.yml}. All
+ * filesystem I/O happens on a single daemon I/O thread
+ * ({@code TofeMusic-PlaylistIO}) so neither the plugin main thread nor the
+ * playback owner thread ever blocks on disk. Writes are atomic (temp file +
+ * {@code ATOMIC_MOVE}) and queued in order; in-memory state is the read source
+ * of truth and is always updated synchronously before a write is queued.
  */
 public final class PlaylistStore {
+
+    /** Owner used by server-wide playlists (for example, the disco feature). */
+    public static final UUID SERVER_OWNER = new UUID(0L, 0L);
+
+    private record Key(UUID owner, String name) {
+    }
 
     private final Path directory;
     private final ExecutorService ioExecutor;
     private final Logger logger;
-    private final Map<String, Playlist> playlists = new ConcurrentHashMap<>();
-    private final Map<String, String> nameToFile = new ConcurrentHashMap<>();
+    private final Map<Key, Playlist> playlists = new ConcurrentHashMap<>();
+    private final Map<Key, Path> files = new ConcurrentHashMap<>();
 
     public PlaylistStore(Path directory, Logger logger) {
         this.directory = directory;
@@ -55,108 +64,188 @@ public final class PlaylistStore {
             logger.log(Level.SEVERE, "TofeMusic: could not create playlists directory: " + directory, e);
             return;
         }
-        Map<String, String> loaded = new HashMap<>();
         try (var stream = Files.list(directory)) {
             stream.filter(Files::isRegularFile)
                     .filter(path -> path.getFileName().toString().endsWith("." + PlaylistNames.FILE_EXTENSION))
-                    .forEach(path -> loadFile(path, loaded));
+                    .forEach(path -> loadFile(path, SERVER_OWNER));
         } catch (IOException e) {
             logger.log(Level.WARNING, "TofeMusic: failed to scan playlists directory: " + directory, e);
         }
-        nameToFile.putAll(loaded);
+        Path players = directory.resolve("players");
+        if (Files.isDirectory(players)) {
+            try (var owners = Files.list(players)) {
+                owners.filter(Files::isDirectory).forEach(ownerDir -> {
+                    UUID owner;
+                    try {
+                        owner = UUID.fromString(ownerDir.getFileName().toString());
+                    } catch (IllegalArgumentException e) {
+                        logger.warning("TofeMusic: skipping non-player playlist folder "
+                                + ownerDir.getFileName());
+                        return;
+                    }
+                    try (var stream = Files.list(ownerDir)) {
+                        stream.filter(Files::isRegularFile)
+                                .filter(path -> path.getFileName().toString()
+                                        .endsWith("." + PlaylistNames.FILE_EXTENSION))
+                                .forEach(path -> loadFile(path, owner));
+                    } catch (IOException e) {
+                        logger.log(Level.WARNING, "TofeMusic: failed to scan playlists for " + owner, e);
+                    }
+                });
+            } catch (IOException e) {
+                logger.log(Level.WARNING, "TofeMusic: failed to scan players playlist directory", e);
+            }
+        }
         logger.info("TofeMusic: loaded " + playlists.size() + " playlist(s) from " + directory);
     }
 
-    private void loadFile(Path path, Map<String, String> loaded) {
+    private void loadFile(Path path, UUID owner) {
         String fileName = path.getFileName().toString();
         try {
             String content = Files.readString(path, StandardCharsets.UTF_8);
             Playlist playlist = PlaylistYaml.deserialize(content);
-            String key = keyOf(playlist.getName());
+            Key key = new Key(owner, keyOf(playlist.getName()));
             if (playlists.putIfAbsent(key, playlist) != null) {
                 logger.warning("TofeMusic: duplicate playlist name '" + playlist.getName()
-                        + "' while loading " + fileName + "; skipping");
+                        + "' for owner " + owner + " while loading " + fileName + "; skipping");
                 return;
             }
-            loaded.put(key, fileName);
+            files.put(key, path);
             logger.info("TofeMusic: loaded playlist '" + playlist.getName() + "' (" + playlist.size()
-                    + " songs) from " + fileName);
+                    + " songs) for " + (SERVER_OWNER.equals(owner) ? "server" : owner) + " from " + fileName);
         } catch (PlaylistFormatException | IOException e) {
             logger.log(Level.WARNING, "TofeMusic: skipping unreadable playlist file " + fileName + ": "
                     + (e.getMessage() == null ? e : e.getMessage()));
         }
     }
 
-    public Optional<Playlist> get(String name) {
-        Playlist playlist = playlists.get(keyOf(name));
+    // ------------------------------------------------------------------
+    // Owner-aware API
+    // ------------------------------------------------------------------
+
+    public Optional<Playlist> get(UUID owner, String name) {
+        Playlist playlist = playlists.get(new Key(owner(owner), keyOf(name)));
         return playlist == null ? Optional.empty() : Optional.of(playlist);
     }
 
-    public boolean contains(String name) {
-        return playlists.containsKey(keyOf(name));
+    public boolean contains(UUID owner, String name) {
+        return playlists.containsKey(new Key(owner(owner), keyOf(name)));
     }
 
-    public List<Playlist> all() {
-        List<Playlist> result = new ArrayList<>(playlists.values());
+    public List<Playlist> all(UUID owner) {
+        List<Playlist> result = new ArrayList<>();
+        for (Map.Entry<Key, Playlist> entry : playlists.entrySet()) {
+            if (entry.getKey().owner().equals(owner(owner))) {
+                result.add(entry.getValue());
+            }
+        }
         result.sort((a, b) -> a.getName().compareToIgnoreCase(b.getName()));
         return result;
     }
 
-    public int size() {
-        return playlists.size();
+    public int size(UUID owner) {
+        int count = 0;
+        for (Key key : playlists.keySet()) {
+            if (key.owner().equals(owner(owner))) {
+                count++;
+            }
+        }
+        return count;
     }
 
-    /** Inserts only if no playlist with the same (case-insensitive) name exists. */
-    public synchronized boolean createIfAbsent(Playlist playlist) {
-        String key = keyOf(playlist.getName());
+    public synchronized boolean createIfAbsent(UUID owner, Playlist playlist) {
+        UUID scoped = owner(owner);
+        Key key = new Key(scoped, keyOf(playlist.getName()));
         if (playlists.containsKey(key)) {
             return false;
         }
         playlists.put(key, playlist);
-        nameToFile.put(key, allocateFileName(playlist.getName()));
-        scheduleSave(playlist);
+        Path file = allocateFile(scoped, playlist.getName());
+        files.put(key, file);
+        scheduleSave(playlist, file);
         return true;
     }
 
-    /** Replaces the stored playlist, assigning a file on first save. */
-    public synchronized void save(Playlist playlist) {
-        String key = keyOf(playlist.getName());
+    public synchronized void save(UUID owner, Playlist playlist) {
+        UUID scoped = owner(owner);
+        Key key = new Key(scoped, keyOf(playlist.getName()));
         playlists.put(key, playlist);
-        nameToFile.computeIfAbsent(key, ignored -> allocateFileName(playlist.getName()));
-        scheduleSave(playlist);
+        Path file = files.computeIfAbsent(key, ignored -> allocateFile(scoped, playlist.getName()));
+        scheduleSave(playlist, file);
     }
 
-    public synchronized Optional<Playlist> delete(String name) {
-        String key = keyOf(name);
+    public synchronized Optional<Playlist> delete(UUID owner, String name) {
+        UUID scoped = owner(owner);
+        Key key = new Key(scoped, keyOf(name));
         Playlist removed = playlists.remove(key);
-        String fileName = nameToFile.remove(key);
-        if (removed != null && fileName != null) {
-            ioExecutor.execute(() -> deleteFile(directory.resolve(fileName)));
+        Path file = files.remove(key);
+        if (removed != null && file != null) {
+            ioExecutor.execute(() -> deleteFile(file));
         }
         return removed == null ? Optional.empty() : Optional.of(removed);
     }
 
     /**
-     * Renames a stored playlist: moves it to the new key, rewrites its file
-     * under a new name, and deletes the old file. No-op (and false) when the
-     * source does not exist.
+     * Renames a stored playlist: moves it to the new key, rewrites it under a
+     * new file when needed, and deletes the old file. No-op (and false) when
+     * the source does not exist.
      */
-    public synchronized boolean rename(String from, Playlist renamed) {
-        String oldKey = keyOf(from);
-        String newKey = keyOf(renamed.getName());
+    public synchronized boolean rename(UUID owner, String from, Playlist renamed) {
+        UUID scoped = owner(owner);
+        Key oldKey = new Key(scoped, keyOf(from));
+        Key newKey = new Key(scoped, keyOf(renamed.getName()));
         if (playlists.remove(oldKey) == null) {
             return false;
         }
-        String oldFile = nameToFile.remove(oldKey);
+        Path oldFile = files.remove(oldKey);
         playlists.put(newKey, renamed);
-        String newFile = allocateFileName(renamed.getName());
-        nameToFile.put(newKey, newFile);
+        Path newFile = files.computeIfAbsent(newKey, ignored -> allocateFile(scoped, renamed.getName()));
         if (oldFile != null && !oldFile.equals(newFile)) {
-            ioExecutor.execute(() -> deleteFile(directory.resolve(oldFile)));
+            ioExecutor.execute(() -> deleteFile(oldFile));
         }
-        scheduleSave(renamed);
+        scheduleSave(renamed, newFile);
         return true;
     }
+
+    // ------------------------------------------------------------------
+    // Legacy server-scoped API
+    // ------------------------------------------------------------------
+
+    public Optional<Playlist> get(String name) {
+        return get(SERVER_OWNER, name);
+    }
+
+    public boolean contains(String name) {
+        return contains(SERVER_OWNER, name);
+    }
+
+    public List<Playlist> all() {
+        return all(SERVER_OWNER);
+    }
+
+    public int size() {
+        return size(SERVER_OWNER);
+    }
+
+    public boolean createIfAbsent(Playlist playlist) {
+        return createIfAbsent(SERVER_OWNER, playlist);
+    }
+
+    public void save(Playlist playlist) {
+        save(SERVER_OWNER, playlist);
+    }
+
+    public Optional<Playlist> delete(String name) {
+        return delete(SERVER_OWNER, name);
+    }
+
+    public boolean rename(String from, Playlist renamed) {
+        return rename(SERVER_OWNER, from, renamed);
+    }
+
+    // ------------------------------------------------------------------
+    // I/O
+    // ------------------------------------------------------------------
 
     /** Waits for all queued writes to land. Called on disable. */
     public void flush() {
@@ -172,16 +261,15 @@ public final class PlaylistStore {
         ioExecutor.shutdownNow();
     }
 
-    private void scheduleSave(Playlist playlist) {
-        String fileName = nameToFile.get(keyOf(playlist.getName()));
+    private void scheduleSave(Playlist playlist, Path file) {
         String content = PlaylistYaml.serialize(playlist);
-        ioExecutor.execute(() -> writeFile(directory.resolve(fileName), content));
+        ioExecutor.execute(() -> writeFile(file, content));
     }
 
     private void writeFile(Path target, String content) {
         try {
-            Files.createDirectories(directory);
-            Path temp = directory.resolve(target.getFileName() + ".tmp." + System.nanoTime());
+            Files.createDirectories(target.getParent());
+            Path temp = target.getParent().resolve(target.getFileName() + ".tmp." + System.nanoTime());
             Files.writeString(temp, content, StandardCharsets.UTF_8);
             Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
@@ -197,20 +285,36 @@ public final class PlaylistStore {
         }
     }
 
-    private String allocateFileName(String name) {
+    private Path directoryFor(UUID owner) {
+        return SERVER_OWNER.equals(owner) ? directory : directory.resolve("players").resolve(owner.toString());
+    }
+
+    private Path allocateFile(UUID owner, String name) {
+        Path dir = directoryFor(owner);
         String base = PlaylistNames.toFileNameBase(name);
         if (base.isEmpty()) {
             base = "playlist";
         }
         String candidate = base + "." + PlaylistNames.FILE_EXTENSION;
-        if (!nameToFile.containsValue(candidate)) {
-            return candidate;
-        }
         int suffix = 2;
-        while (nameToFile.containsValue(base + "-" + suffix + "." + PlaylistNames.FILE_EXTENSION)) {
+        while (isFileUsed(owner, dir.resolve(candidate))) {
+            candidate = base + "-" + suffix + "." + PlaylistNames.FILE_EXTENSION;
             suffix++;
         }
-        return base + "-" + suffix + "." + PlaylistNames.FILE_EXTENSION;
+        return dir.resolve(candidate);
+    }
+
+    private boolean isFileUsed(UUID owner, Path candidate) {
+        for (Map.Entry<Key, Path> entry : files.entrySet()) {
+            if (entry.getKey().owner().equals(owner) && entry.getValue().equals(candidate)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static UUID owner(UUID owner) {
+        return owner == null ? SERVER_OWNER : owner;
     }
 
     private static String keyOf(String name) {

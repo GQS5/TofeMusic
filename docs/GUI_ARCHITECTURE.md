@@ -4,6 +4,10 @@
 of this document · **Applies to:** TofeMusic v0.6.0-alpha · **Platforms:**
 Paper and Folia
 
+> **Layout note (v0.6.1-alpha):** the GUI now uses a **4-row (36-slot)**
+> inventory with a **9x2 content grid (12 cards)**. Every 6-row / 54-slot /
+> 21-card reference below is historical and does not describe the current code.
+
 > **Reading guide.** This document was written before the GUI was implemented
 > and predates the v0.6.0 UX redesign. The **integration contract** (the two
 > rules at the top — the GUI never owns playback, and the GUI never violates

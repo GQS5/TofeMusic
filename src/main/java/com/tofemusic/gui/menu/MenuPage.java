@@ -249,19 +249,19 @@ public final class MenuPage {
         }
 
         public Builder paging(MenuItem prev, MenuItem indicator, MenuItem next) {
-            slots.put(Slots.PREV, MenuSlot.of(Slots.PREV, prev, new MenuAction.PreviousPage()));
-            slots.put(Slots.PAGE_INDICATOR, MenuSlot.of(Slots.PAGE_INDICATOR, indicator));
-            slots.put(Slots.NEXT, MenuSlot.of(Slots.NEXT, next, new MenuAction.NextPage()));
+            slots.put(Slots.PAGE_PREV, MenuSlot.of(Slots.PAGE_PREV, prev, new MenuAction.PreviousPage()));
+            slots.put(Slots.CURRENT_PAGE, MenuSlot.of(Slots.CURRENT_PAGE, indicator));
+            slots.put(Slots.PAGE_NEXT, MenuSlot.of(Slots.PAGE_NEXT, next, new MenuAction.NextPage()));
             return this;
         }
 
         public Builder header(MenuItem item) {
-            slots.put(Slots.HEADER, MenuSlot.of(Slots.HEADER, item));
+            slots.put(Slots.BREADCRUMB, MenuSlot.of(Slots.BREADCRUMB, item));
             return this;
         }
 
         public Builder hints(MenuItem item) {
-            slots.put(Slots.HINTS, MenuSlot.of(Slots.HINTS, item));
+            slots.put(Slots.CONTEXT_FIRST, MenuSlot.of(Slots.CONTEXT_FIRST, item));
             return this;
         }
 

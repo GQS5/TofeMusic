@@ -2,7 +2,8 @@ package com.tofemusic.gui.render;
 
 import com.tofemusic.gui.menu.Icon;
 import com.tofemusic.gui.menu.MenuItem;
-import org.bukkit.ChatColor;
+import com.tofemusic.messages.Messages;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemFlag;
@@ -146,14 +147,14 @@ public final class IconFactory {
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
             String rawName = item.name();
-            String name = rawName == null ? "" : color(rawName);
-            meta.setDisplayName(name.isEmpty() ? "\u00a7r" : name);
+            String name = rawName == null ? "" : rawName;
+            meta.displayName(Messages.toComponent(name));
             if (!item.lore().isEmpty()) {
-                List<String> colored = new ArrayList<>(item.lore().size());
+                List<Component> colored = new ArrayList<>(item.lore().size());
                 for (String line : item.lore()) {
-                    colored.add(color(line));
+                    colored.add(Messages.toComponent(line));
                 }
-                meta.setLore(colored);
+                meta.lore(colored);
             }
             if (item.icon().glowing()) {
                 meta.addEnchant(Enchantment.UNBREAKING, 1, true);
@@ -165,7 +166,7 @@ public final class IconFactory {
     }
 
     public static String color(String text) {
-        return ChatColor.translateAlternateColorCodes('&', text);
+        return Messages.colorize(text);
     }
 
     Material accentGlass(int accent) {

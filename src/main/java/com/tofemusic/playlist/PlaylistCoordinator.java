@@ -53,6 +53,9 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
     /** Server-wide cap on stored playlists, enforced by {@link #create}. */
     public static final int MAX_PLAYLISTS = 5;
 
+    /** Known song file extensions; only these are stripped when normalizing ids. */
+    private static final List<String> SONG_EXTENSIONS = List.of("nbs");
+
     private final PlaybackOwner engine;
     private final PlaylistStore store;
     private final Logger logger;
@@ -61,6 +64,7 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
     private final long fadeDelayMillis;
     private final ScheduledExecutorService delayScheduler;
     private final Map<UUID, ActivePlaylist> active = new ConcurrentHashMap<>();
+    private final Map<UUID, PlaylistAPI> ownerViews = new ConcurrentHashMap<>();
     private final List<PlaylistListener> listeners = new CopyOnWriteArrayList<>();
     private final Object crudLock = new Object();
 
@@ -102,14 +106,19 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
 
     @Override
     public CompletableFuture<PlaylistResult> create(String name) {
+        return createFor(PlaylistStore.SERVER_OWNER, name);
+    }
+
+    public CompletableFuture<PlaylistResult> createFor(UUID owner, String name) {
+        UUID scoped = scope(owner);
         try {
             String valid = PlaylistNames.validateName(name);
             synchronized (crudLock) {
-                if (store.size() >= MAX_PLAYLISTS) {
+                if (store.size(scoped) >= MAX_PLAYLISTS) {
                     return CompletableFuture.completedFuture(new PlaylistResult.LimitReached(MAX_PLAYLISTS));
                 }
                 Playlist playlist = new Playlist(valid, List.of(), PlaylistRepeat.NONE, false);
-                return store.createIfAbsent(playlist)
+                return store.createIfAbsent(scoped, playlist)
                         ? CompletableFuture.completedFuture(new PlaylistResult.Created(playlist))
                         : CompletableFuture.completedFuture(new PlaylistResult.InvalidName("playlist.errors.exists"));
             }
@@ -120,29 +129,42 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
 
     @Override
     public CompletableFuture<PlaylistResult> delete(String name) {
-        return CompletableFuture.completedFuture(
-                store.delete(name)
-                        .<PlaylistResult>map(PlaylistResult.Deleted::new)
-                        .orElseGet(() -> new PlaylistResult.NotFound(name)));
+        return deleteFor(PlaylistStore.SERVER_OWNER, name);
+    }
+
+    public CompletableFuture<PlaylistResult> deleteFor(UUID owner, String name) {
+        UUID scoped = scope(owner);
+        synchronized (crudLock) {
+            return CompletableFuture.completedFuture(
+                    store.delete(scoped, name)
+                            .<PlaylistResult>map(PlaylistResult.Deleted::new)
+                            .orElseGet(() -> new PlaylistResult.NotFound(name)));
+        }
     }
 
     @Override
     public CompletableFuture<PlaylistResult> rename(String from, String to) {
+        return renameFor(PlaylistStore.SERVER_OWNER, from, to);
+    }
+
+    public CompletableFuture<PlaylistResult> renameFor(UUID owner, String from, String to) {
+        UUID scoped = scope(owner);
         try {
             String valid = PlaylistNames.validateName(to);
             synchronized (crudLock) {
-                Optional<Playlist> current = store.get(from);
+                Optional<Playlist> current = store.get(scoped, from);
                 if (current.isEmpty()) {
                     return completed(new PlaylistResult.NotFound(from));
                 }
-                if (!from.trim().equalsIgnoreCase(valid) && store.contains(valid)) {
+                if (!from.trim().equalsIgnoreCase(valid) && store.contains(scoped, valid)) {
                     return completed(new PlaylistResult.InvalidName("playlist.errors.exists"));
                 }
                 Playlist renamed = current.get().withName(valid);
-                store.rename(from, renamed);
+                store.rename(scoped, from, renamed);
                 for (ActivePlaylist activePlaylist : active.values()) {
                     synchronized (activePlaylist) {
-                        if (activePlaylist.playlistName().equalsIgnoreCase(from)) {
+                        if (activePlaylist.owner().equals(scoped)
+                                && activePlaylist.playlistName().equalsIgnoreCase(from)) {
                             activePlaylist.renameTo(valid);
                         }
                     }
@@ -156,12 +178,17 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
 
     @Override
     public CompletableFuture<PlaylistResult> addSong(String name, String songId) {
+        return addSongFor(PlaylistStore.SERVER_OWNER, name, songId);
+    }
+
+    public CompletableFuture<PlaylistResult> addSongFor(UUID owner, String name, String songId) {
+        UUID scoped = scope(owner);
         String normalized = resolveSongId(songId);
         if (normalized == null) {
             return completed(new PlaylistResult.MissingSong(songId));
         }
         synchronized (crudLock) {
-            Optional<Playlist> current = store.get(name);
+            Optional<Playlist> current = store.get(scoped, name);
             if (current.isEmpty()) {
                 return completed(new PlaylistResult.NotFound(name));
             }
@@ -174,15 +201,20 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
             List<PlaylistEntry> entries = new ArrayList<>(playlist.getEntries());
             entries.add(PlaylistEntry.of(normalized));
             Playlist updated = playlist.withEntries(entries);
-            store.save(updated);
+            store.save(scoped, updated);
             return completed(new PlaylistResult.Added(updated, entries.size()));
         }
     }
 
     @Override
     public CompletableFuture<PlaylistResult> removeSong(String name, int position) {
+        return removeSongFor(PlaylistStore.SERVER_OWNER, name, position);
+    }
+
+    public CompletableFuture<PlaylistResult> removeSongFor(UUID owner, String name, int position) {
+        UUID scoped = scope(owner);
         synchronized (crudLock) {
-            Optional<Playlist> current = store.get(name);
+            Optional<Playlist> current = store.get(scoped, name);
             if (current.isEmpty()) {
                 return completed(new PlaylistResult.NotFound(name));
             }
@@ -193,28 +225,38 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
             List<PlaylistEntry> updated = new ArrayList<>(entries);
             updated.remove(position - 1);
             Playlist playlist = current.get().withEntries(updated);
-            store.save(playlist);
+            store.save(scoped, playlist);
             return completed(new PlaylistResult.Removed(playlist, position));
         }
     }
 
     @Override
     public CompletableFuture<PlaylistResult> clear(String name) {
+        return clearFor(PlaylistStore.SERVER_OWNER, name);
+    }
+
+    public CompletableFuture<PlaylistResult> clearFor(UUID owner, String name) {
+        UUID scoped = scope(owner);
         synchronized (crudLock) {
-            Optional<Playlist> current = store.get(name);
+            Optional<Playlist> current = store.get(scoped, name);
             if (current.isEmpty()) {
                 return completed(new PlaylistResult.NotFound(name));
             }
             Playlist cleared = current.get().withEntries(List.of());
-            store.save(cleared);
+            store.save(scoped, cleared);
             return completed(new PlaylistResult.Cleared(cleared));
         }
     }
 
     @Override
     public CompletableFuture<PlaylistResult> setSongs(String name, List<String> orderedIds) {
+        return setSongsFor(PlaylistStore.SERVER_OWNER, name, orderedIds);
+    }
+
+    public CompletableFuture<PlaylistResult> setSongsFor(UUID owner, String name, List<String> orderedIds) {
+        UUID scoped = scope(owner);
         synchronized (crudLock) {
-            Optional<Playlist> current = store.get(name);
+            Optional<Playlist> current = store.get(scoped, name);
             if (current.isEmpty()) {
                 return completed(new PlaylistResult.NotFound(name));
             }
@@ -227,25 +269,32 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
                 entries.add(PlaylistEntry.of(normalized));
             }
             Playlist updated = current.get().withEntries(entries);
-            store.save(updated);
+            store.save(scoped, updated);
             return completed(new PlaylistResult.Updated(updated));
         }
     }
 
     @Override
     public CompletableFuture<PlaylistResult> setRepeat(String name, PlaylistRepeat repeat) {
+        return setRepeatFor(PlaylistStore.SERVER_OWNER, name, repeat);
+    }
+
+    public CompletableFuture<PlaylistResult> setRepeatFor(UUID owner, String name, PlaylistRepeat repeat) {
+        UUID scoped = scope(owner);
         PlaylistRepeat mode = repeat == null ? PlaylistRepeat.NONE : repeat;
         synchronized (crudLock) {
-            Optional<Playlist> current = store.get(name);
+            Optional<Playlist> current = store.get(scoped, name);
             if (current.isEmpty()) {
                 return completed(new PlaylistResult.NotFound(name));
             }
             Playlist updated = current.get().withRepeat(mode);
-            store.save(updated);
+            store.save(scoped, updated);
             for (ActivePlaylist activePlaylist : active.values()) {
                 boolean restart = false;
                 synchronized (activePlaylist) {
-                    if (activePlaylist.playlistName().equalsIgnoreCase(name) && activePlaylist.isPlaying()) {
+                    if (activePlaylist.owner().equals(scoped)
+                            && activePlaylist.playlistName().equalsIgnoreCase(name)
+                            && activePlaylist.isPlaying()) {
                         restart = activePlaylist.repeat() != mode;
                         activePlaylist.updateRepeat(mode);
                     }
@@ -260,16 +309,22 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
 
     @Override
     public CompletableFuture<PlaylistResult> setShuffle(String name, boolean shuffle) {
+        return setShuffleFor(PlaylistStore.SERVER_OWNER, name, shuffle);
+    }
+
+    public CompletableFuture<PlaylistResult> setShuffleFor(UUID owner, String name, boolean shuffle) {
+        UUID scoped = scope(owner);
         synchronized (crudLock) {
-            Optional<Playlist> current = store.get(name);
+            Optional<Playlist> current = store.get(scoped, name);
             if (current.isEmpty()) {
                 return completed(new PlaylistResult.NotFound(name));
             }
             Playlist updated = current.get().withShuffle(shuffle);
-            store.save(updated);
+            store.save(scoped, updated);
             for (ActivePlaylist activePlaylist : active.values()) {
                 synchronized (activePlaylist) {
-                    if (activePlaylist.playlistName().equalsIgnoreCase(name)) {
+                    if (activePlaylist.owner().equals(scoped)
+                            && activePlaylist.playlistName().equalsIgnoreCase(name)) {
                         activePlaylist.setShuffle(shuffle);
                     }
                 }
@@ -280,8 +335,12 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
 
     @Override
     public CompletableFuture<PlaylistResult> list() {
+        return listFor(PlaylistStore.SERVER_OWNER);
+    }
+
+    public CompletableFuture<PlaylistResult> listFor(UUID owner) {
         List<PlaylistInfo> infos = new ArrayList<>();
-        for (Playlist playlist : store.all()) {
+        for (Playlist playlist : store.all(scope(owner))) {
             infos.add(PlaylistInfo.of(playlist));
         }
         return completed(new PlaylistResult.Listed(infos));
@@ -289,8 +348,12 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
 
     @Override
     public List<String> playlistNames() {
+        return playlistNamesFor(PlaylistStore.SERVER_OWNER);
+    }
+
+    public List<String> playlistNamesFor(UUID owner) {
         List<String> names = new ArrayList<>();
-        for (Playlist playlist : store.all()) {
+        for (Playlist playlist : store.all(scope(owner))) {
             names.add(playlist.getName());
         }
         return names;
@@ -298,7 +361,11 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
 
     @Override
     public CompletableFuture<PlaylistResult> show(String name) {
-        Optional<Playlist> current = store.get(name);
+        return showFor(PlaylistStore.SERVER_OWNER, name);
+    }
+
+    public CompletableFuture<PlaylistResult> showFor(UUID owner, String name) {
+        Optional<Playlist> current = store.get(scope(owner), name);
         if (current.isEmpty()) {
             return completed(new PlaylistResult.NotFound(name));
         }
@@ -311,11 +378,19 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
 
     @Override
     public CompletableFuture<PlaylistResult> getActive(UUID playerId) {
+        if (playerId == null) {
+            return completed(new PlaylistResult.NoActive());
+        }
         ActivePlaylist activePlaylist = active.get(playerId);
         if (activePlaylist == null) {
             return completed(new PlaylistResult.NoActive());
         }
-        return completed(new PlaylistResult.Active(snapshotOf(activePlaylist)));
+        // Snapshot the playlist state immediately, then enrich the position from
+        // the engine without ever blocking the caller (region/global) thread.
+        PlaylistSnapshot base = activePlaylist.snapshot(0.0);
+        return engine.getSessionAsync(playerId).thenApply(session ->
+                new PlaylistResult.Active(base.withPlayback(base.getCurrentIndex(), base.getCurrentSongId(),
+                        base.getState(), session.map(PlaybackSession::getPositionTicks).orElse(0.0))));
     }
 
     // ------------------------------------------------------------------
@@ -324,7 +399,12 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
 
     @Override
     public CompletableFuture<PlaylistResult> start(UUID playerId, String name) {
-        Optional<Playlist> stored = store.get(name);
+        return startFor(playerId, PlaylistStore.SERVER_OWNER, name);
+    }
+
+    public CompletableFuture<PlaylistResult> startFor(UUID playerId, UUID owner, String name) {
+        UUID scoped = scope(owner);
+        Optional<Playlist> stored = store.get(scoped, name);
         if (stored.isEmpty()) {
             return completed(new PlaylistResult.NotFound(name));
         }
@@ -334,7 +414,7 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
         }
         boolean effectiveShuffle = playlist.isShuffle()
                 || (settingsApi != null && settingsApi.getSettings(playerId).shuffle());
-        ActivePlaylist activePlaylist = new ActivePlaylist(playerId, playlist.getName(),
+        ActivePlaylist activePlaylist = new ActivePlaylist(playerId, scoped, playlist.getName(),
                 playlist.getSongIds(), playlist.getRepeat(), effectiveShuffle, random);
         activePlaylist.markRestarting();
         ActivePlaylist replaced = active.put(playerId, activePlaylist);
@@ -365,7 +445,9 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
             return completed(new PlaylistResult.NoActive());
         }
         return engine.pauseAsync(playerId).thenApply(ok -> {
-            activePlaylist.setState(PlaybackState.PAUSED);
+            if (Boolean.TRUE.equals(ok)) {
+                activePlaylist.setState(PlaybackState.PAUSED);
+            }
             return new PlaylistResult.Paused(activePlaylist.snapshot(positionOf(playerId)));
         });
     }
@@ -377,7 +459,9 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
             return completed(new PlaylistResult.NoActive());
         }
         return engine.resumeAsync(playerId).thenApply(ok -> {
-            activePlaylist.setState(PlaybackState.PLAYING);
+            if (Boolean.TRUE.equals(ok)) {
+                activePlaylist.setState(PlaybackState.PLAYING);
+            }
             return new PlaylistResult.Resumed(activePlaylist.snapshot(positionOf(playerId)));
         });
     }
@@ -418,6 +502,18 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
     @Override
     public void removeListener(PlaylistListener listener) {
         listeners.remove(listener);
+    }
+
+    @Override
+    public PlaylistAPI forPlayer(UUID playerId) {
+        if (playerId == null) {
+            return this;
+        }
+        return ownerViews.computeIfAbsent(playerId, OwnerView::new);
+    }
+
+    private static UUID scope(UUID owner) {
+        return owner == null ? PlaylistStore.SERVER_OWNER : owner;
     }
 
     /** Flushes pending playlist writes and shuts down the persistence I/O thread. */
@@ -633,48 +729,65 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
         fireError(activePlaylist.snapshot(0.0), reasonKey);
     }
 
-    private void fireStarted(PlaylistSnapshot snapshot) {
-        for (PlaylistListener listener : listeners) {
-            try {
-                listener.onStarted(snapshot);
-            } catch (RuntimeException e) {
-                logger.log(Level.WARNING, "TofeMusic: playlist listener threw on onStarted", e);
-            }
+    /**
+     * Runs listener notifications on the playback owner thread. Some events
+     * originate on the fade-delay or song-loader threads, but
+     * {@link PlaylistListener} guarantees owner-thread delivery.
+     */
+    private void onOwnerThread(Runnable action) {
+        if (engine.isOwnerThread()) {
+            action.run();
+        } else {
+            engine.executeOnOwner(action);
         }
+    }
+
+    private void fireStarted(PlaylistSnapshot snapshot) {
+        onOwnerThread(() -> {
+            for (PlaylistListener listener : listeners) {
+                try {
+                    listener.onStarted(snapshot);
+                } catch (RuntimeException e) {
+                    logger.log(Level.WARNING, "TofeMusic: playlist listener threw on onStarted", e);
+                }
+            }
+        });
     }
 
     private void fireSongChanged(PlaylistSnapshot snapshot) {
-        for (PlaylistListener listener : listeners) {
-            try {
-                listener.onSongChanged(snapshot);
-            } catch (RuntimeException e) {
-                logger.log(Level.WARNING, "TofeMusic: playlist listener threw on onSongChanged", e);
+        onOwnerThread(() -> {
+            for (PlaylistListener listener : listeners) {
+                try {
+                    listener.onSongChanged(snapshot);
+                } catch (RuntimeException e) {
+                    logger.log(Level.WARNING, "TofeMusic: playlist listener threw on onSongChanged", e);
+                }
             }
-        }
+        });
     }
 
     private void fireStopped(PlaylistSnapshot snapshot) {
-        for (PlaylistListener listener : listeners) {
-            try {
-                listener.onStopped(snapshot);
-            } catch (RuntimeException e) {
-                logger.log(Level.WARNING, "TofeMusic: playlist listener threw on onStopped", e);
+        onOwnerThread(() -> {
+            for (PlaylistListener listener : listeners) {
+                try {
+                    listener.onStopped(snapshot);
+                } catch (RuntimeException e) {
+                    logger.log(Level.WARNING, "TofeMusic: playlist listener threw on onStopped", e);
+                }
             }
-        }
+        });
     }
 
     private void fireError(PlaylistSnapshot snapshot, String reasonKey) {
-        for (PlaylistListener listener : listeners) {
-            try {
-                listener.onError(snapshot, reasonKey);
-            } catch (RuntimeException e) {
-                logger.log(Level.WARNING, "TofeMusic: playlist listener threw on onError", e);
+        onOwnerThread(() -> {
+            for (PlaylistListener listener : listeners) {
+                try {
+                    listener.onError(snapshot, reasonKey);
+                } catch (RuntimeException e) {
+                    logger.log(Level.WARNING, "TofeMusic: playlist listener threw on onError", e);
+                }
             }
-        }
-    }
-
-    private PlaylistSnapshot snapshotOf(ActivePlaylist activePlaylist) {
-        return activePlaylist.snapshot(positionOf(activePlaylist.playerId()));
+        });
     }
 
     private double positionOf(UUID playerId) {
@@ -689,9 +802,8 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
                 return candidate;
             }
         }
-        int dot = songId.lastIndexOf('.');
-        if (dot > 0) {
-            String stripped = songId.substring(0, dot);
+        String stripped = stripKnownExtension(songId);
+        if (!stripped.equals(songId)) {
             for (String candidate : engine.listSongs()) {
                 if (candidate.equals(stripped)) {
                     return candidate;
@@ -701,16 +813,144 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
         return null;
     }
 
+    /** Only real song extensions are stripped; dots inside a song name are preserved. */
+    private static String stripKnownExtension(String songId) {
+        int dot = songId.lastIndexOf('.');
+        if (dot > 0 && SONG_EXTENSIONS.contains(songId.substring(dot + 1))) {
+            return songId.substring(0, dot);
+        }
+        return songId;
+    }
+
     /**
      * Normalizes a song id for duplicate comparison using the same rules as the
-     * song library: trim, lowercase, and drop any trailing extension, so
-     * {@code Bad Apple}, {@code bad apple} and {@code bad apple.nbs} all compare
-     * equal.
+     * song library: trim, lowercase, and drop a known trailing extension, so
+     * {@code Bad Apple}, {@code bad apple} and {@code bad apple.nbs} compare
+     * equal while {@code Mr. Sandman} keeps its dot.
      */
     private static String canonicalSongId(String songId) {
         String id = songId == null ? "" : songId.trim().toLowerCase(Locale.ROOT);
-        int dot = id.lastIndexOf('.');
-        return dot > 0 ? id.substring(0, dot) : id;
+        return stripKnownExtension(id);
+    }
+
+    /** Owner-bound view: every CRUD call targets one player's personal playlists. */
+    private final class OwnerView implements PlaylistAPI {
+
+        private final UUID owner;
+
+        private OwnerView(UUID owner) {
+            this.owner = owner;
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> create(String name) {
+            return createFor(owner, name);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> delete(String name) {
+            return deleteFor(owner, name);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> rename(String from, String to) {
+            return renameFor(owner, from, to);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> addSong(String name, String songId) {
+            return addSongFor(owner, name, songId);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> removeSong(String name, int position) {
+            return removeSongFor(owner, name, position);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> clear(String name) {
+            return clearFor(owner, name);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> setSongs(String name, List<String> orderedIds) {
+            return setSongsFor(owner, name, orderedIds);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> setRepeat(String name, PlaylistRepeat repeat) {
+            return setRepeatFor(owner, name, repeat);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> setShuffle(String name, boolean shuffle) {
+            return setShuffleFor(owner, name, shuffle);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> list() {
+            return listFor(owner);
+        }
+
+        @Override
+        public List<String> playlistNames() {
+            return playlistNamesFor(owner);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> show(String name) {
+            return showFor(owner, name);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> getActive(UUID playerId) {
+            return PlaylistCoordinator.this.getActive(playerId);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> start(UUID playerId, String name) {
+            return startFor(playerId, owner, name);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> stop(UUID playerId) {
+            return PlaylistCoordinator.this.stop(playerId);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> pause(UUID playerId) {
+            return PlaylistCoordinator.this.pause(playerId);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> resume(UUID playerId) {
+            return PlaylistCoordinator.this.resume(playerId);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> next(UUID playerId) {
+            return PlaylistCoordinator.this.next(playerId);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> previous(UUID playerId) {
+            return PlaylistCoordinator.this.previous(playerId);
+        }
+
+        @Override
+        public void addListener(PlaylistListener listener) {
+            PlaylistCoordinator.this.addListener(listener);
+        }
+
+        @Override
+        public void removeListener(PlaylistListener listener) {
+            PlaylistCoordinator.this.removeListener(listener);
+        }
+
+        @Override
+        public PlaylistAPI forPlayer(UUID playerId) {
+            return PlaylistCoordinator.this.forPlayer(playerId);
+        }
     }
 
     private static CompletableFuture<PlaylistResult> completed(PlaylistResult result) {

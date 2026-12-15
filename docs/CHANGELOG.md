@@ -7,6 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-15
+
+Includes the unreleased 4-row GUI work that followed `v0.6.1-alpha`.
+
+### Added
+
+- **Per-player playlists** — every player owns up to five personal playlists; server playlists stay available for disco regions.
+- **Disco regions** — `/musicdisco` selects a cuboid, assigns a looping server playlist, and plays it per player inside the region.
+- **Disco music toggle** in the player settings menu.
+- **Evictable player-data cache** — settings, favorites and statistics are unloaded on quit and reloaded from disk on join.
+- Owner-scoped playlist view (`PlaylistAPI#forPlayer`).
+- GitHub Actions build workflow.
+
+### Changed
+
+- GUI switched to a **4-row (36-slot) layout** with a 9x2 content grid (12 cards).
+- Now-playing overlay style and on/off are **per player**; new players inherit the server default.
+- Item names, lore, action bars and boss bars use Adventure components; `ChatColor` is gone.
+- Note panning is applied as a spatial left/right offset.
+- `/music` no longer requires `tofemusic.use` at the command level; each subcommand checks its own node.
+- Playlist events are always delivered on the playback owner thread.
+- Paper and Folia both start the playback task after one tick.
+
+### Fixed
+
+- Folia thread safety: player location is read on the entity thread, GUI/anvil state is confined or concurrent, and blocking session reads on region threads were replaced with async reads.
+- `/music reload` and `/musicdev reload` no longer touch the filesystem on a region thread.
+- GUI page size is clamped to the 12-card grid, so every song is reachable.
+- Open GUI inventories are closed and boss bars cleaned up on disable.
+- Song ids containing dots are no longer truncated.
+- NBS metadata strings are decoded as UTF-8.
+- Stats YAML serialization moved off the playback thread.
+- Playlist deletion is serialized with the other CRUD operations.
+- `pause`/`resume` no longer update playlist state when the engine call fails.
+- Malformed playlist entries are rejected instead of silently dropped.
+
+### Removed
+
+- Dead `ItemActionMap`.
+- Misleading `auto-resume` and `page-size` settings rows (the persisted keys stay for compatibility).
+
 ## [0.6.0-alpha] - 2026-08-02
 
 ### Added

@@ -62,4 +62,13 @@ public interface PlaylistAPI {
     void addListener(PlaylistListener listener);
 
     void removeListener(PlaylistListener listener);
+
+    /**
+     * A view of this API scoped to one player's personal playlists. The
+     * default returns the same instance for simple implementations; the
+     * production coordinator returns an owner-bound view.
+     */
+    default PlaylistAPI forPlayer(UUID playerId) {
+        return this;
+    }
 }

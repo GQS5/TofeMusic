@@ -15,7 +15,6 @@ import com.tofemusic.gui.menu.MenuAction;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.render.IconFactory;
 import com.tofemusic.gui.render.InventoryRenderer;
-import com.tofemusic.gui.render.ItemActionMap;
 import com.tofemusic.gui.view.ConfirmView;
 import com.tofemusic.gui.view.CreatePlaylistView;
 import com.tofemusic.gui.view.MainMenuView;
@@ -106,7 +105,7 @@ class GuiPartialRefreshTest {
         views.put("playlist-editor", new PlaylistEditorView());
         views.put("confirm", new ConfirmView());
         InventoryRenderer renderer = new InventoryRenderer(new IconFactory());
-        return new GuiController(views, renderer, new ItemActionMap(), MESSAGES, SETTINGS, musicAPI,
+        return new GuiController(views, renderer, MESSAGES, SETTINGS, musicAPI,
                 playlistAPI, DIRECT, anvil, new FakeFavoritesAPI(), new FakeStatsAPI(), new FakeSettingsAPI());
     }
 

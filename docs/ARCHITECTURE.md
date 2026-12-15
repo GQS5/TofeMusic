@@ -1,6 +1,6 @@
 # TofeMusic Architecture
 
-**Version:** 0.1.0 · **Language:** Java 21 · **Platforms:** Paper and Folia · **Status:** core engine hardened, tested, verified
+**Version:** 0.7.0 · **Language:** Java 21 · **Platforms:** Paper and Folia · **Status:** core engine hardened, tested; live Folia smoke test still required before claiming Folia-ready
 
 TofeMusic is a format-agnostic music engine for Minecraft servers. It loads songs
 (such as `.nbs` files), parses them into an internal representation, and streams

@@ -14,7 +14,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.event.inventory.InventoryType;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -32,7 +31,7 @@ public final class BukkitAnvilPrompt implements AnvilPrompt, Listener {
     private static final int RESULT_SLOT = 2;
 
     private final PlatformScheduler platform;
-    private final Map<UUID, PromptSession> sessions = new HashMap<>();
+    private final Map<UUID, PromptSession> sessions = new java.util.concurrent.ConcurrentHashMap<>();
 
     public BukkitAnvilPrompt(PlatformScheduler platform) {
         this.platform = platform;
@@ -51,7 +50,7 @@ public final class BukkitAnvilPrompt implements AnvilPrompt, Listener {
             Inventory inventory = player.getServer().createInventory(player, InventoryType.ANVIL, title);
             inventory.setItem(0, renameItem(hint));
             player.openInventory(inventory);
-        });
+        }, () -> sessions.remove(playerId));
     }
 
     @Override
@@ -80,7 +79,9 @@ public final class BukkitAnvilPrompt implements AnvilPrompt, Listener {
         }
         if (clicked.equals(event.getInventory())) {
             if (event.getSlot() == RESULT_SLOT) {
-                event.setCancelled(false);
+                // Read the renamed result without letting the player take the
+                // item out of the prompt inventory.
+                event.setCancelled(true);
                 session.resolve(nameOf(event.getCurrentItem()));
                 closeAnvil(player, event.getInventory());
             } else {

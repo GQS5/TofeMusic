@@ -105,19 +105,14 @@ class SettingsViewTest {
         assertTrue(hasRow(slots, "On"), "shuffle shows On");
         assertTrue(hasRow(slots, "Overlay"), "overlay row present");
         assertTrue(hasRow(slots, "BossBar"), "overlay style shows its value");
-        assertTrue(hasRow(slots, "Auto resume"), "auto-resume row present");
     }
 
     @Test
     void secondPageShowsTailSettings() {
         PlayerSettings settings = PlayerSettings.defaults();
         MenuPage page = view.render(messages, settingsRequest(settings, 2, null));
-        MenuAction.NextSetting actionBar = (MenuAction.NextSetting) page.actionAt(Slots.cardSlot(0));
-        MenuAction.NextSetting autoPlayNext = (MenuAction.NextSetting) page.actionAt(Slots.cardSlot(2));
-        MenuAction.NextSetting pageSize = (MenuAction.NextSetting) page.actionAt(Slots.cardSlot(4));
-        assertEquals("ACTION_BAR", actionBar.key());
+        MenuAction.NextSetting autoPlayNext = (MenuAction.NextSetting) page.actionAt(Slots.cardSlot(0));
         assertEquals("AUTO_PLAY_NEXT", autoPlayNext.key());
-        assertEquals("PAGE_SIZE", pageSize.key());
         assertEquals(2, page.pages(), "settings should span two pages now");
     }
 

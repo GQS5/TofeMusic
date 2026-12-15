@@ -43,17 +43,14 @@ public final class PlayerStatsTracker implements PlaybackListener, StatsAPI {
         }
         UUID playerId = session.getPlayerId();
         Song song = session.getSong();
-        PlayerStatsData data = store.getOrCreate(playerId);
-        data.recordSongStart(song.id(), song.metadata().author(), clock.getAsLong());
-        store.save(playerId);
+        store.update(playerId, data -> data.recordSongStart(song.id(), song.metadata().author(), clock.getAsLong()));
     }
 
     @Override
     public void onPause(PlaybackSession session) {
         UUID playerId = playerIdOf(session);
         if (playerId != null) {
-            store.getOrCreate(playerId).pause(clock.getAsLong());
-            store.save(playerId);
+            store.update(playerId, data -> data.pause(clock.getAsLong()));
         }
     }
 
@@ -61,8 +58,7 @@ public final class PlayerStatsTracker implements PlaybackListener, StatsAPI {
     public void onResume(PlaybackSession session) {
         UUID playerId = playerIdOf(session);
         if (playerId != null) {
-            store.getOrCreate(playerId).resume(clock.getAsLong());
-            store.save(playerId);
+            store.update(playerId, data -> data.resume(clock.getAsLong()));
         }
     }
 
@@ -70,8 +66,7 @@ public final class PlayerStatsTracker implements PlaybackListener, StatsAPI {
     public void onStop(PlaybackSession session) {
         UUID playerId = playerIdOf(session);
         if (playerId != null) {
-            store.getOrCreate(playerId).stop(clock.getAsLong());
-            store.save(playerId);
+            store.update(playerId, data -> data.stop(clock.getAsLong()));
         }
     }
 
@@ -79,19 +74,29 @@ public final class PlayerStatsTracker implements PlaybackListener, StatsAPI {
     public void onFinish(PlaybackSession session) {
         UUID playerId = playerIdOf(session);
         if (playerId != null) {
-            store.getOrCreate(playerId).finish(clock.getAsLong());
-            store.save(playerId);
+            store.update(playerId, data -> data.finish(clock.getAsLong()));
         }
     }
 
     @Override
     public PlayerStats getStats(UUID playerId) {
-        return playerId == null ? PlayerStats.empty() : store.getOrCreate(playerId).snapshot();
+        PlayerStatsData data = playerId == null ? null : store.get(playerId);
+        return data == null ? PlayerStats.empty() : data.snapshot();
     }
 
     @Override
     public PlayerStats getSnapshot(UUID playerId) {
         return getStats(playerId);
+    }
+
+    /** Loads the player's data into memory (called on join). */
+    public void preload(UUID playerId) {
+        store.preload(playerId);
+    }
+
+    /** Drops the player's in-memory data after pending work landed (called on quit). */
+    public void unload(UUID playerId) {
+        store.unload(playerId);
     }
 
     /** Flushes pending writes and shuts down the persistence I/O thread. */

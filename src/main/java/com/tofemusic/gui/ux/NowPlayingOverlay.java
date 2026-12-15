@@ -103,6 +103,14 @@ public final class NowPlayingOverlay implements PlaybackListener {
             if (state == null) {
                 continue;
             }
+            if (settingsApi != null) {
+                com.tofemusic.settings.PlayerSettings playerSettings = settingsApi.getSettings(id);
+                if (playerSettings != null && (!playerSettings.overlayEnabled()
+                        || playerSettings.overlayStyle() == com.tofemusic.settings.OverlayStyle.OFF)) {
+                    hideById(id);
+                    continue;
+                }
+            }
             if (state.isExpired(nowMillis)) {
                 hideById(id);
             } else if (state.isActive()) {

@@ -36,5 +36,8 @@ public enum SettingKey {
     PAGE_SIZE,
 
     /** Whether the persistent progress action bar is shown. */
-    ACTION_BAR
+    ACTION_BAR,
+
+    /** Whether region/disco music plays for this player. */
+    DISCO
 }

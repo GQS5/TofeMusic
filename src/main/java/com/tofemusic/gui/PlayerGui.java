@@ -10,6 +10,7 @@ import org.bukkit.inventory.Inventory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class PlayerGui {
 
@@ -17,7 +18,7 @@ public final class PlayerGui {
     private final ViewStack stack;
     private String viewId;
     private int page;
-    private long renderToken;
+    private final AtomicLong renderToken = new AtomicLong();
     private Inventory inventory;
     private Inventory renderedInventory;
     private MenuPage currentPage;
@@ -29,7 +30,7 @@ public final class PlayerGui {
     private List<String> playlistSongs = new ArrayList<>();
     private PendingConfirm pendingConfirm;
     private StatsData statsData;
-    private TransportContext transport = TransportContext.idle();
+    private volatile TransportContext transport = TransportContext.idle();
 
     /** The kind of destructive/save action a Confirm dialog will execute. */
     public enum ConfirmKind { DELETE_PLAYLIST, CLEAR_PLAYLIST, SAVE_PLAYLIST }
@@ -42,7 +43,6 @@ public final class PlayerGui {
         this.playerId = player.getUniqueId();
         this.stack = new ViewStack();
         this.page = 1;
-        this.renderToken = 0;
     }
 
     public UUID playerId() {
@@ -70,16 +70,15 @@ public final class PlayerGui {
     }
 
     public long renderToken() {
-        return renderToken;
+        return renderToken.get();
     }
 
     public long invalidateRender() {
-        renderToken++;
-        return renderToken;
+        return renderToken.incrementAndGet();
     }
 
     public boolean matchesToken(long token) {
-        return token == renderToken;
+        return token == renderToken.get();
     }
 
     public Inventory inventory() {

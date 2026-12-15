@@ -167,7 +167,7 @@ Behavior notes:
 
 | Node | Grants | Default |
 | --- | --- | --- |
-| `tofemusic.use` | Access to `/music` and `/music help` | `true` |
+| `tofemusic.use` | `/music help` and `/music toggle` | `true` |
 | `tofemusic.play` | `/music play` | `true` |
 | `tofemusic.stop` | `/music stop` | `true` |
 | `tofemusic.pause` | `/music pause` | `true` |
@@ -181,11 +181,10 @@ Behavior notes:
 
 Notes:
 
-- The base `music` command's plugin-level permission is `tofemusic.use`; if a
-  player lacks it, Bukkit blocks the command entirely.
-- `tofemusic.admin` is declared with `children: true` and grants every
-  `tofemusic.*` node including `tofemusic.dev`.
-- Subcommand permissions are checked in addition to `tofemusic.use`.
+- The base `music` command has no plugin-level permission; every subcommand
+  checks its own node (`help` and `toggle` use `tofemusic.use`).
+- `tofemusic.admin` grants every `tofemusic.*` node listed in its `children`,
+  but not `tofemusic.dev` (which stays operator-only).
 - Tab completion respects permissions: subcommands the sender cannot use are
   never suggested.
 

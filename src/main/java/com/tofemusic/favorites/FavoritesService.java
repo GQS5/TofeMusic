@@ -34,12 +34,7 @@ public final class FavoritesService implements FavoritesAPI {
 
     @Override
     public boolean toggle(UUID playerId, String songId) {
-        if (store.contains(playerId, songId)) {
-            store.remove(playerId, songId);
-            return false;
-        }
-        store.add(playerId, songId);
-        return true;
+        return store.toggle(playerId, songId);
     }
 
     @Override
@@ -50,6 +45,16 @@ public final class FavoritesService implements FavoritesAPI {
     @Override
     public int count(UUID playerId) {
         return store.count(playerId);
+    }
+
+    /** Loads the player's data into memory (called on join). */
+    public void preload(UUID playerId) {
+        store.preload(playerId);
+    }
+
+    /** Drops the player's in-memory data after pending work landed (called on quit). */
+    public void unload(UUID playerId) {
+        store.unload(playerId);
     }
 
     /** Flushes pending writes and shuts down the persistence I/O thread. */

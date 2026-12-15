@@ -1,12 +1,281 @@
-Copyright (c) 2026 Tofe
+TofeMusic — COMMERCIAL SOFTWARE LICENSE
 
+Copyright (c) 2026 VackSTUDIO.
 All Rights Reserved.
 
-This software and its source code are proprietary.
+Product: TofeMusic
+Publisher: VackSTUDIO
 
-No permission is granted to use, copy, modify, merge, publish, distribute,
-sublicense, sell, reverse engineer, or create derivative works from this
-software or any portion of it without prior written permission from the
-copyright holder.
+──────────────────────────────────────────────────────────────
 
-Unauthorized use, reproduction, or distribution of this software is strictly prohibited.
+1. LICENSE GRANT
+
+VackSTUDIO ("Licensor") grants the purchaser or authorized customer
+("Licensee") a limited, non-exclusive, non-transferable,
+non-sublicensable, revocable license to use TofeMusic ("Software") solely
+for the purposes and within the limits defined by the applicable
+purchase, license key, subscription, or written authorization.
+
+This license grants a right to USE the Software.
+
+It does NOT grant ownership of the Software, its source code, binaries,
+architecture, assets, documentation, branding, or intellectual property.
+
+All rights not expressly granted by this license are reserved by
+VackSTUDIO.
+
+──────────────────────────────────────────────────────────────
+
+2. OWNERSHIP
+
+TofeMusic and all associated intellectual property remain the exclusive
+property of VackSTUDIO.
+
+This includes, without limitation:
+
+• Source code
+• Compiled binaries and plugin JAR files
+• Internal systems, architecture, algorithms, and implementations
+• Configuration systems, APIs, and internal APIs
+• Documentation, GUI designs, interfaces, and resources
+• Branding, names, logos, and trademarks
+• License infrastructure and security mechanisms
+• Updates, improvements, and derivative implementations
+
+Purchase of a license does not constitute a sale, transfer, assignment,
+or conveyance of intellectual property rights.
+
+──────────────────────────────────────────────────────────────
+
+3. STRICT NON-REDISTRIBUTION
+
+The Licensee MUST NOT, directly or indirectly:
+
+• Upload TofeMusic or any portion of it to public websites or repositories.
+• Publish TofeMusic on GitHub, GitLab, Bitbucket, or similar platforms.
+• Share TofeMusic through Discord, Telegram, email, cloud storage, forums,
+  or any other communication platform.
+• Distribute TofeMusic to unauthorized individuals or organizations.
+• Sell, resell, rent, lease, sublicense, or transfer TofeMusic.
+• Give away TofeMusic or include it in another commercial package.
+• Mirror, archive, host, or distribute modified or unmodified copies.
+• Circumvent licensing restrictions for the purpose of redistribution.
+
+These restrictions apply regardless of whether distribution is performed
+for monetary compensation. Unauthorized distribution is a material
+violation of this license.
+
+──────────────────────────────────────────────────────────────
+
+4. NO SHARING
+
+A license assigned to one customer, account, organization, server,
+network, or authorized deployment may not be shared with another
+customer, organization, server, or unrelated party unless explicitly
+authorized by VackSTUDIO in writing.
+
+The Licensee is responsible for protecting all license keys, activation
+credentials, files, and access credentials issued to them.
+
+──────────────────────────────────────────────────────────────
+
+5. NO REVERSE ENGINEERING
+
+To the maximum extent permitted by applicable law, the Licensee may not:
+
+• Reverse engineer, decompile, disassemble, or deobfuscate TofeMusic.
+• Extract proprietary implementation details.
+• Circumvent technical protection mechanisms.
+• Analyze the Software to reproduce its functionality or implementation.
+• Remove, disable, bypass, or interfere with licensing or security systems.
+
+Nothing in this section prohibits activities that applicable law expressly
+requires the Licensor to permit.
+
+──────────────────────────────────────────────────────────────
+
+6. NO LICENSE BYPASS
+
+The Licensee must not attempt to forge or modify license credentials,
+generate unauthorized license keys, patch the Software to disable
+licensing, remove activation restrictions, or interfere with VackSTUDIO's
+licensing infrastructure.
+
+Any attempt to defeat the licensing system constitutes a violation of
+this license.
+
+──────────────────────────────────────────────────────────────
+
+7. MODIFICATIONS
+
+The Licensee may configure TofeMusic through officially supported
+configuration systems and APIs. Such configuration does not transfer
+ownership of TofeMusic.
+
+The Licensee may not modify, patch, replace, or alter the Software's
+internal licensing, security, authentication, or verification systems.
+Modified copies may not be redistributed unless expressly authorized in
+writing by VackSTUDIO.
+
+──────────────────────────────────────────────────────────────
+
+8. DEPLOYMENT RESTRICTIONS
+
+TofeMusic may only be deployed on the number and type of environments
+authorized by the applicable license. Using one license to operate
+unauthorized additional deployments is prohibited.
+
+──────────────────────────────────────────────────────────────
+
+9. LICENSE VERIFICATION
+
+VackSTUDIO may use technical mechanisms to verify the validity and scope
+of a TofeMusic license. Such mechanisms may include license keys,
+activation records, server or deployment identifiers, cryptographic
+signatures, license expiration data, and version entitlement information.
+
+Attempting to interfere with such verification is prohibited.
+
+──────────────────────────────────────────────────────────────
+
+10. LICENSE TERMINATION
+
+This license may be terminated immediately upon material violation of
+its terms. Upon termination, the Licensee must immediately stop using
+TofeMusic, remove unauthorized copies, stop distribution, stop
+unauthorized deployments, and permanently delete copies no longer
+authorized.
+
+Termination does not affect any rights or remedies VackSTUDIO may have
+under applicable law.
+
+──────────────────────────────────────────────────────────────
+
+11. LEAKED OR STOLEN COPIES
+
+A copy of TofeMusic obtained through unauthorized disclosure, theft,
+redistribution, account sharing, or any other unauthorized means is NOT
+considered a valid license. Possession of a leaked copy does not create
+any right to use, distribute, modify, sell, or exploit TofeMusic.
+
+VackSTUDIO may invalidate compromised licenses and take reasonable
+technical and legal measures to protect its intellectual property.
+
+──────────────────────────────────────────────────────────────
+
+12. SECURITY AND ANTI-ABUSE MEASURES
+
+VackSTUDIO reserves the right to implement reasonable security mechanisms
+designed to detect and prevent unauthorized use, redistribution, license
+abuse, and tampering. Where technically and legally appropriate,
+VackSTUDIO may restrict, suspend, or terminate access associated with a
+license reasonably determined to be compromised or abused.
+
+──────────────────────────────────────────────────────────────
+
+13. THIRD-PARTY USE
+
+The Licensee may not provide TofeMusic to contractors, developers,
+customers, affiliates, or other third parties unless such access is
+explicitly permitted by the applicable license or authorized by VackSTUDIO
+in writing.
+
+──────────────────────────────────────────────────────────────
+
+14. NO TRANSFER
+
+This license may not be sold, transferred, assigned, sublicensed, loaned,
+or otherwise conveyed to another person or organization without prior
+written authorization from VackSTUDIO.
+
+──────────────────────────────────────────────────────────────
+
+15. UPDATES
+
+VackSTUDIO may release updates, patches, fixes, improvements, or new
+versions of TofeMusic. Unless otherwise stated, updates remain subject to
+the same ownership and licensing principles. Access to future versions is
+not guaranteed unless included in the applicable purchase or subscription
+terms.
+
+──────────────────────────────────────────────────────────────
+
+16. NO WARRANTY
+
+To the maximum extent permitted by applicable law, TofeMusic is provided
+on an "AS IS" and "AS AVAILABLE" basis. VackSTUDIO does not guarantee
+that the Software will operate without interruption, errors, compatibility
+issues, or security incidents.
+
+VackSTUDIO is not responsible for losses resulting from unauthorized
+modification, redistribution, misuse, unsupported environments, or
+third-party software.
+
+──────────────────────────────────────────────────────────────
+
+17. LIMITATION OF LIABILITY
+
+To the maximum extent permitted by applicable law, VackSTUDIO shall not
+be liable for indirect, incidental, special, consequential, or punitive
+damages arising from the use or inability to use TofeMusic.
+
+Nothing in this license excludes liability that cannot legally be excluded.
+
+──────────────────────────────────────────────────────────────
+
+18. INTELLECTUAL PROPERTY
+
+All copyright, trademark, trade secret, design, software, and other
+intellectual property rights relating to TofeMusic are reserved by
+VackSTUDIO unless expressly stated otherwise.
+
+Unauthorized use of VackSTUDIO or TofeMusic branding may be restricted
+separately from this Software license.
+
+──────────────────────────────────────────────────────────────
+
+19. ENFORCEMENT
+
+VackSTUDIO reserves all rights and remedies available under applicable
+law in response to unauthorized use, copying, distribution,
+misappropriation, license circumvention, or infringement.
+
+──────────────────────────────────────────────────────────────
+
+20. SEVERABILITY
+
+If any provision of this license is determined to be invalid,
+unenforceable, or unlawful, that provision shall be interpreted or
+limited to the minimum extent necessary, and the remaining provisions
+shall continue in full force and effect to the extent permitted by law.
+
+──────────────────────────────────────────────────────────────
+
+21. ENTIRE LICENSE
+
+This document, together with applicable purchase terms, license
+information, and written agreements issued by VackSTUDIO, constitutes the
+licensing terms governing use of TofeMusic. If a specific written
+agreement expressly conflicts with this document, the specific agreement
+controls only to the extent of that conflict.
+
+──────────────────────────────────────────────────────────────
+
+22. ACCEPTANCE
+
+By purchasing, downloading, activating, installing, accessing, or using
+TofeMusic, the Licensee acknowledges that they have read and understood
+this license and agree to comply with its applicable terms.
+
+If the Licensee does not agree to these terms, they must not use TofeMusic.
+
+──────────────────────────────────────────────────────────────
+
+VackSTUDIO
+TofeMusic
+Commercial Software.
+All Rights Reserved.
+
+Copyright (c) 2026 VackSTUDIO.
+Unauthorized copying, redistribution, resale, or license circumvention
+is prohibited.

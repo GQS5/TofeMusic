@@ -1,5 +1,6 @@
 package com.tofemusic.playlist;
 
+import com.tofemusic.api.PlaylistAPI;
 import com.tofemusic.api.PlaylistListener;
 import com.tofemusic.api.PlaylistResult;
 import com.tofemusic.api.TofeMusicApi;
@@ -506,7 +507,7 @@ class PlaylistCoordinatorTest {
             PlaylistResult result = fixture.coordinator.start(PID, "p").get();
             assertInstanceOf(PlaylistResult.EmptyPlaylist.class, result);
             assertInstanceOf(PlaylistResult.NoActive.class, fixture.coordinator.getActive(PID).get());
-            assertTrue(events.stream().anyMatch(e -> e.startsWith("error")), "onError fired: " + events);
+            awaitTrue(() -> events.stream().anyMatch(e -> e.startsWith("error")), "onError fired");
         }
     }
 
@@ -901,6 +902,34 @@ class PlaylistCoordinatorTest {
         assertEquals(playlistA.snapshot(0).getEffectiveOrder(),
                 playlistB.snapshot(0).getEffectiveOrder(),
                 "same seed produces same shuffle order");
+    }
+
+    @Test
+    void personalPlaylistsAreIsolatedPerPlayer() throws Exception {
+        try (Fixture fixture = new Fixture(2)) {
+            UUID alice = UUID.randomUUID();
+            UUID bob = UUID.randomUUID();
+            PlaylistAPI aliceApi = fixture.coordinator.forPlayer(alice);
+            PlaylistAPI bobApi = fixture.coordinator.forPlayer(bob);
+
+            assertInstanceOf(PlaylistResult.Created.class,
+                    aliceApi.create("Mix").get(5, TimeUnit.SECONDS));
+            assertInstanceOf(PlaylistResult.Created.class,
+                    bobApi.create("Mix").get(5, TimeUnit.SECONDS),
+                    "the same name is allowed for a different owner");
+
+            PlaylistResult.Listed aliceList = assertInstanceOf(PlaylistResult.Listed.class,
+                    aliceApi.list().get(5, TimeUnit.SECONDS));
+            PlaylistResult.Listed bobList = assertInstanceOf(PlaylistResult.Listed.class,
+                    bobApi.list().get(5, TimeUnit.SECONDS));
+            assertEquals(1, aliceList.playlists().size());
+            assertEquals(1, bobList.playlists().size());
+
+            assertInstanceOf(PlaylistResult.Deleted.class,
+                    aliceApi.delete("Mix").get(5, TimeUnit.SECONDS));
+            assertInstanceOf(PlaylistResult.Shown.class, bobApi.show("Mix").get(5, TimeUnit.SECONDS),
+                    "deleting one player's playlist must not touch another player's");
+        }
     }
 
     private final class FixtureWithSettings implements AutoCloseable {

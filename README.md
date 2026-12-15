@@ -3,19 +3,19 @@
 A format-agnostic, thread-safe music engine for Minecraft servers built on
 **Paper** and **Folia**.
 
-> **Status: v0.6.0-alpha — UX redesign foundation (Phase 15 & 15.1).**
+> **Status: v0.7.0 — per-player playlists, disco regions, and Folia hardening.**
 
 ## Current version
 
 | Field | Value |
 | --- | --- |
-| Version | **v0.6.0-alpha** |
-| Development status | Alpha — complete UX redesign foundation; playback engine unchanged |
+| Version | **v0.7.0** |
+| Development status | Alpha; playback engine unchanged |
 | Minecraft | 1.21.x (`api-version: '1.21'`) |
 | Java | **21** (JDK 21 toolchain) |
 | Platforms | **Paper and Folia** (`folia-supported: true`) |
 | Build | Gradle 8.8 (wrapper included) |
-| Tests | 757 tests, 0 failures, 0 errors, 9 skipped |
+| Tests | JUnit 5 suite in `src/test` |
 
 ## What it does today
 
@@ -39,10 +39,10 @@ A format-agnostic, thread-safe music engine for Minecraft servers built on
 - **Now Playing overlay** — configurable boss-bar or action-bar display.
 - **GUI** (`/music gui`) — interactive inventory-based music browser with
   settings, playlists, song search, stats, and favoriting.
-- **Unified 6-row (54-slot) layout** — every screen shares one chrome: a header
-  row, a 21-slot content grid, a dynamic context row, and a **permanent player
-  transport bar** (Close, Repeat, Prev, Play/Pause, Next, Favorite, Shuffle,
-  Status) that never moves between screens.
+- **Unified 4-row (36-slot) layout** — every screen shares one chrome: a header
+  row, a 9x2 content grid (12 cards), a dynamic context strip, and a
+  **permanent player transport bar** (Close, Repeat, Prev, Play/Pause, Next,
+  Favorite, Shuffle, Status) that never moves between screens.
 - **Live transport state** — the bar is refreshed in real time from playback
   and playlist events plus a 1 Hz ticker, so the play/pause glyph, repeat,
   shuffle, favorite, and progress always reflect reality.
@@ -63,7 +63,7 @@ A format-agnostic, thread-safe music engine for Minecraft servers built on
 
 ## Quick start (server owners)
 
-1. Drop the `TofeMusic-0.6.0-alpha.jar` into your `plugins` folder.
+1. Drop the `TofeMusic-0.7.0.jar` into your `plugins` folder.
 2. Start the server once, then put `.nbs` files into `plugins/TofeMusic/songs/`.
 3. Run `/music reload` (or restart), then `/music list`.
 4. Use `/music play <song>` to play. Everything else is in `/music help`.
@@ -152,4 +152,4 @@ straight to [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## License
 
-[MIT](LICENSE) © 2026 Tofe
+[VackSTUDIO Commercial Software License](LICENSE) © 2026 VackSTUDIO. All Rights Reserved.

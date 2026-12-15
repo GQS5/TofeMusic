@@ -82,11 +82,6 @@ public final class SettingsView implements MenuView {
         addSetting(entries, messages, "gui.settings.overlay-style", styleValue(messages, s),
                 "gui.settings.overlay-style.lore", SettingKey.OVERLAY_STYLE);
 
-        entries.add(new SettingEntry(section(messages, "gui.settings.section.accessibility", IconRegistry.ACCESSIBILITY,
-                "gui.settings.section.accessibility.lore"), null));
-        addSetting(entries, messages, "gui.settings.auto-resume",
-                onOff(messages, s.autoResume()), "gui.settings.auto-resume.lore", SettingKey.AUTO_RESUME);
-
         entries.add(new SettingEntry(section(messages, "gui.settings.section.notifications", IconRegistry.NOTIFICATIONS,
                 "gui.settings.section.notifications.lore"), null));
         addSetting(entries, messages, "gui.settings.action-bar",
@@ -98,11 +93,9 @@ public final class SettingsView implements MenuView {
         addSetting(entries, messages, "gui.settings.auto-play-next",
                 onOff(messages, s.autoPlayNext()), "gui.settings.auto-play-next.lore",
                 SettingKey.AUTO_PLAY_NEXT);
-
-        entries.add(new SettingEntry(section(messages, "gui.settings.section.developer", IconRegistry.DEVELOPER,
-                "gui.settings.section.developer.lore"), null));
-        addSetting(entries, messages, "gui.settings.page-size", String.valueOf(s.pageSize()),
-                "gui.settings.page-size.lore", SettingKey.PAGE_SIZE);
+        addSetting(entries, messages, "gui.settings.disco",
+                onOff(messages, s.discoEnabled()), "gui.settings.disco.lore",
+                SettingKey.DISCO);
 
         Paging.PageSlice<SettingEntry> slice = Paging.slice(entries, request.page(), Slots.PAGE_SIZE);
 
@@ -226,6 +219,7 @@ public final class SettingsView implements MenuView {
             case AUTO_PLAY_NEXT -> IconRegistry.AUTO_PLAY;
             case PAGE_SIZE -> IconRegistry.PAGE;
             case ACTION_BAR -> IconRegistry.ACTION_BAR;
+            case DISCO -> IconRegistry.NOW_PLAYING;
         };
     }
 

@@ -20,6 +20,7 @@ import java.util.UUID;
 final class ActivePlaylist {
 
     private final UUID playerId;
+    private final UUID owner;
     private String playlistName;
     private final List<String> persistedOrder;
     private final Random random;
@@ -34,7 +35,13 @@ final class ActivePlaylist {
 
     ActivePlaylist(UUID playerId, String playlistName, List<String> persistedOrder,
                    PlaylistRepeat repeat, boolean shuffle, Random random) {
+        this(playerId, PlaylistStore.SERVER_OWNER, playlistName, persistedOrder, repeat, shuffle, random);
+    }
+
+    ActivePlaylist(UUID playerId, UUID owner, String playlistName, List<String> persistedOrder,
+                   PlaylistRepeat repeat, boolean shuffle, Random random) {
         this.playerId = playerId;
+        this.owner = owner == null ? PlaylistStore.SERVER_OWNER : owner;
         this.playlistName = playlistName;
         this.persistedOrder = List.copyOf(persistedOrder);
         this.random = random == null ? new Random() : random;
@@ -49,6 +56,10 @@ final class ActivePlaylist {
 
     synchronized UUID playerId() {
         return playerId;
+    }
+
+    synchronized UUID owner() {
+        return owner;
     }
 
     synchronized String playlistName() {

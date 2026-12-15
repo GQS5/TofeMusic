@@ -1,15 +1,17 @@
 package com.tofemusic.stats;
 
+import com.tofemusic.storage.PlayerDataCache;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -22,16 +24,16 @@ import java.util.logging.Logger;
  * {@code ATOMIC_MOVE}) and queued in order; in-memory state is the read source
  * of truth and is always updated synchronously before a write is queued.
  *
- * <p>The store owns the per-player {@link PlayerStatsData} instances; the
- * {@link PlayerStatsTracker} mutates them in response to playback events and
- * calls {@link #save(UUID)} to persist, so the tracker stays a pure consumer.
+ * <p>The in-memory map is an evictable {@link PlayerDataCache}: entries are
+ * dropped on quit and reloaded on join, and mutations during a reload are
+ * queued so no play event is lost.</p>
  */
 public final class StatsStore {
 
     private final Path directory;
     private final ExecutorService ioExecutor;
     private final Logger logger;
-    private final ConcurrentHashMap<UUID, PlayerStatsData> data = new ConcurrentHashMap<>();
+    private final PlayerDataCache<PlayerStatsData> data;
 
     public StatsStore(Path directory, Logger logger) {
         this.directory = directory;
@@ -41,6 +43,10 @@ public final class StatsStore {
             thread.setDaemon(true);
             return thread;
         });
+        this.data = new PlayerDataCache<>(ioExecutor,
+                this::readFile,
+                PlayerStatsData::new,
+                this::scheduleSave);
     }
 
     /** Synchronous load of every stats file. Called once at enable time. */
@@ -71,14 +77,30 @@ public final class StatsStore {
             logger.warning("TofeMusic: skipping non-player stats file " + fileName);
             return;
         }
+        PlayerStatsData loaded = readFile(playerId);
+        if (loaded != null) {
+            data.putLoaded(playerId, loaded);
+        }
+    }
+
+    private PlayerStatsData readFile(UUID playerId) {
+        Path path = directory.resolve(playerId + ".yml");
+        if (!Files.isRegularFile(path)) {
+            return null;
+        }
         try {
             String content = Files.readString(path, StandardCharsets.UTF_8);
-            PlayerStatsData loaded = StatsYaml.deserialize(content);
-            data.put(playerId, loaded);
+            return StatsYaml.deserialize(content);
         } catch (StatsFormatException | IOException e) {
-            logger.log(Level.WARNING, "TofeMusic: skipping unreadable stats file " + fileName + ": "
-                    + (e.getMessage() == null ? e : e.getMessage()));
+            logger.log(Level.WARNING, "TofeMusic: skipping unreadable stats file "
+                    + path.getFileName() + ": " + (e.getMessage() == null ? e : e.getMessage()));
+            return null;
         }
+    }
+
+    private void scheduleSave(UUID playerId, PlayerStatsData value) {
+        Path target = directory.resolve(playerId + ".yml");
+        ioExecutor.execute(() -> writeFile(target, StatsYaml.serialize(value)));
     }
 
     /** The player's accumulator, creating a fresh empty one if never seen. */
@@ -86,16 +108,27 @@ public final class StatsStore {
         if (playerId == null) {
             return new PlayerStatsData();
         }
-        return data.computeIfAbsent(playerId, ignored -> new PlayerStatsData());
+        return data.getOrStore(playerId, new PlayerStatsData());
+    }
+
+    /** Applies a change to the player's accumulator and persists the result. */
+    public void update(UUID playerId, Consumer<PlayerStatsData> change) {
+        if (playerId == null || change == null) {
+            return;
+        }
+        data.mutate(playerId, value -> {
+            change.accept(value);
+            return value;
+        });
     }
 
     /** The player's accumulator, or null when the player has no recorded data. */
     public PlayerStatsData get(UUID playerId) {
-        return playerId == null ? null : data.get(playerId);
+        return playerId == null ? null : data.peek(playerId);
     }
 
     public boolean contains(UUID playerId) {
-        return playerId != null && data.containsKey(playerId);
+        return playerId != null && data.contains(playerId);
     }
 
     public int size() {
@@ -107,13 +140,19 @@ public final class StatsStore {
         if (playerId == null) {
             return;
         }
-        PlayerStatsData current = data.get(playerId);
-        if (current == null) {
-            return;
+        if (data.contains(playerId) || data.isLoading(playerId)) {
+            data.mutate(playerId, value -> value);
         }
-        Path target = directory.resolve(playerId + ".yml");
-        String content = StatsYaml.serialize(current);
-        ioExecutor.execute(() -> writeFile(target, content));
+    }
+
+    /** Loads the player's data into memory (called on join). */
+    public void preload(UUID playerId) {
+        data.preload(playerId);
+    }
+
+    /** Drops the player's in-memory data after pending work landed (called on quit). */
+    public void unload(UUID playerId) {
+        data.unload(playerId);
     }
 
     /** Waits for all queued writes to land. Called on disable. */

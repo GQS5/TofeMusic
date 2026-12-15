@@ -1,5 +1,6 @@
 package com.tofemusic.gui.view;
 
+import com.tofemusic.gui.menu.Slots;
 import com.tofemusic.gui.menu.TransportContext;
 
 import java.util.Collections;
@@ -15,7 +16,7 @@ public record ViewRequest(String viewId, int page, String query, long renderToke
             playerPermissions = Set.of();
         }
         playerPermissions = Collections.unmodifiableSet(playerPermissions);
-        pageSize = Math.max(1, pageSize);
+        pageSize = Math.max(1, Math.min(pageSize, Slots.PAGE_SIZE));
         page = Math.max(1, page);
         if (songs == null) {
             songs = SongsData.empty();

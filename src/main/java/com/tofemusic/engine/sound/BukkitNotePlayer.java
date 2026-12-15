@@ -13,6 +13,9 @@ import java.util.UUID;
 
 public final class BukkitNotePlayer implements NotePlayer {
 
+    /** Horizontal offset (blocks) applied at full left/right panning. */
+    static final double PAN_DISTANCE = 1.5;
+
     private final PlatformScheduler platform;
     private final PlaybackProfiler profiler;
     private final MappedSoundCache soundCache;
@@ -60,7 +63,7 @@ public final class BukkitNotePlayer implements NotePlayer {
         }
         profiler.beginPlayBatch();
         Player player = Bukkit.getPlayer(playerId);
-        if (player == null || !player.isOnline()) {
+        if (player == null) {
             profiler.endPlayBatch();
             return;
         }
@@ -73,15 +76,29 @@ public final class BukkitNotePlayer implements NotePlayer {
             return;
         }
         final long batchTimestamp = System.nanoTime();
-        final org.bukkit.Location loc = player.getLocation();
         final MappedSoundCache cache = this.soundCache;
         final float multiplier = effectiveMultiplier;
         platform.runOnEntity(player, () -> {
+            if (!player.isOnline()) {
+                return;
+            }
+            // The player's location may only be read on its owning thread.
+            org.bukkit.Location base = player.getLocation();
+            double yaw = Math.toRadians(base.getYaw());
+            // Right-hand direction for the player's yaw (Minecraft: yaw 0 = south/+Z).
+            double rightX = -Math.cos(yaw);
+            double rightZ = -Math.sin(yaw);
             long delayNs = System.nanoTime() - batchTimestamp;
             profiler.recordDispatchDelay(delayNs);
             for (Note note : notes) {
                 SoundMapper.MappedSound mapped = SoundMapper.map(cache, note);
-                player.playSound(loc, mapped.sound(), mapped.volume() * multiplier, mapped.pitch());
+                org.bukkit.Location where = base;
+                float pan = note.panning();
+                if (pan != 0.0f) {
+                    where = base.clone().add(rightX * pan * PAN_DISTANCE, 0.0,
+                            rightZ * pan * PAN_DISTANCE);
+                }
+                player.playSound(where, mapped.sound(), mapped.volume() * multiplier, mapped.pitch());
             }
         });
         profiler.endPlayBatch();

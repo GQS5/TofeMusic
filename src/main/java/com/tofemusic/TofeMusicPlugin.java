@@ -5,6 +5,9 @@ import com.tofemusic.api.TofeMusicApi;
 import com.tofemusic.command.MusicCommand;
 import com.tofemusic.command.MusicDevCommand;
 import com.tofemusic.config.TofeMusicConfig;
+import com.tofemusic.disco.DiscoCommand;
+import com.tofemusic.disco.DiscoManager;
+import com.tofemusic.disco.DiscoStore;
 import com.tofemusic.engine.PlaybackDispatcher;
 import com.tofemusic.engine.PlaybackEngine;
 import com.tofemusic.engine.SongCache;
@@ -19,6 +22,7 @@ import com.tofemusic.gui.GuiOverlayStyle;
 import com.tofemusic.gui.GuiSettings;
 import com.tofemusic.gui.input.BukkitAnvilPrompt;
 import com.tofemusic.gui.input.GuiEventListener;
+import com.tofemusic.gui.menu.Slots;
 import com.tofemusic.gui.ux.ActionBarDisplay;
 import com.tofemusic.gui.ux.BukkitActionBarDisplay;
 import com.tofemusic.gui.ux.BukkitOverlayDisplay;
@@ -26,7 +30,7 @@ import com.tofemusic.gui.ux.GradientAnimator;
 import com.tofemusic.gui.ux.GuiTicker;
 import com.tofemusic.gui.ux.NowPlayingOverlay;
 import com.tofemusic.gui.ux.PersistentActionBar;
-import com.tofemusic.listener.PlayerQuitListener;
+import com.tofemusic.listener.PlayerDataListener;
 import com.tofemusic.messages.Messages;
 import com.tofemusic.parser.nbs.NbsSongParser;
 import com.tofemusic.platform.PlatformScheduler;
@@ -66,6 +70,9 @@ public final class TofeMusicPlugin extends JavaPlugin {
     private GuiTicker overlayTicker;
     private FadeManager fadeManager;
     private PersistentActionBar persistentActionBar;
+    private BukkitOverlayDisplay overlayDisplay;
+    private DiscoStore discoStore;
+    private DiscoManager discoManager;
 
     @Override
     public void onEnable() {
@@ -88,7 +95,14 @@ public final class TofeMusicPlugin extends JavaPlugin {
                 List.of(new NbsSongParser(config.getParserLimits())), getLogger());
 
         Path settingsDirectory = getDataFolder().toPath().resolve("settings");
-        SettingsStore settingsStore = new SettingsStore(settingsDirectory, getLogger(), config.getGuiPageSize());
+        GuiOverlayStyle overlayStyle = parseOverlay(config.getGuiOverlayStyle());
+        com.tofemusic.settings.OverlayStyle defaultOverlay = switch (overlayStyle) {
+            case ACTIONBAR -> com.tofemusic.settings.OverlayStyle.ACTIONBAR;
+            case BOSSBAR -> com.tofemusic.settings.OverlayStyle.BOSSBAR;
+            case OFF -> com.tofemusic.settings.OverlayStyle.OFF;
+        };
+        SettingsStore settingsStore = new SettingsStore(settingsDirectory, getLogger(),
+                Math.min(config.getGuiPageSize(), Slots.PAGE_SIZE), defaultOverlay);
         settingsStore.loadAll();
         settingsService = new SettingsService(settingsStore);
 
@@ -116,6 +130,11 @@ public final class TofeMusicPlugin extends JavaPlugin {
         musicAPI.addListener(playlistCoordinator);
         musicAPI.addListener(fadeManager);
 
+        discoStore = new DiscoStore(getDataFolder().toPath(), getLogger());
+        discoManager = new DiscoManager(playlistCoordinator, settingsService, platform, getLogger());
+        discoManager.setRegions(discoStore.loadAll());
+        getServer().getPluginManager().registerEvents(discoManager, this);
+
         Path favoritesDirectory = getDataFolder().toPath().resolve("favorites");
         FavoritesStore favoritesStore = new FavoritesStore(favoritesDirectory, getLogger());
         favoritesStore.loadAll();
@@ -127,7 +146,8 @@ public final class TofeMusicPlugin extends JavaPlugin {
         statsTracker = new PlayerStatsTracker(statsStore);
         musicAPI.addListener(statsTracker);
 
-        getServer().getPluginManager().registerEvents(new PlayerQuitListener(musicAPI), this);
+        getServer().getPluginManager().registerEvents(
+                new PlayerDataListener(musicAPI, settingsService, favoritesService, statsTracker), this);
 
         MusicDevCommand command = new MusicDevCommand(musicAPI, platform);
         PluginCommand pluginCommand = getCommand("musicdev");
@@ -139,9 +159,9 @@ public final class TofeMusicPlugin extends JavaPlugin {
         Messages messages = loadMessages();
         GuiSettings guiSettings = new GuiSettings(
                 config.isGuiEnabled(),
-                parseOverlay(config.getGuiOverlayStyle()),
+                overlayStyle,
                 config.getGuiNowPlayingTimeoutSeconds() * 1000L,
-                config.getGuiPageSize(),
+                Math.min(config.getGuiPageSize(), Slots.PAGE_SIZE),
                 config.isGuiMiniPlayerEnabled(),
                 config.getGuiAccentArgb(),
                 config.getGuiFrameMaterial());
@@ -153,7 +173,8 @@ public final class TofeMusicPlugin extends JavaPlugin {
             if (guiSettings.overlayStyle() != GuiOverlayStyle.OFF) {
                 GradientAnimator gradient = new GradientAnimator(config.getGuiOverlayGradient(),
                         Math.max(1000L, guiSettings.nowPlayingTimeoutMillis() / 2));
-                BukkitOverlayDisplay display = new BukkitOverlayDisplay(platform, guiSettings);
+                BukkitOverlayDisplay display = new BukkitOverlayDisplay(platform, guiSettings, settingsService);
+                overlayDisplay = display;
                 nowPlayingOverlay = new NowPlayingOverlay(display, messages, gradient,
                         guiSettings.nowPlayingTimeoutMillis(), musicAPI, settingsService);
                 musicAPI.addListener(nowPlayingOverlay);
@@ -180,6 +201,14 @@ public final class TofeMusicPlugin extends JavaPlugin {
         if (musicPluginCommand != null) {
             musicPluginCommand.setExecutor(musicCommand);
             musicPluginCommand.setTabCompleter(musicCommand);
+        }
+
+        DiscoCommand discoCommand = new DiscoCommand(discoManager, discoStore, playlistCoordinator,
+                messages, getLogger());
+        PluginCommand discoPluginCommand = getCommand("musicdisco");
+        if (discoPluginCommand != null) {
+            discoPluginCommand.setExecutor(discoCommand);
+            discoPluginCommand.setTabCompleter(discoCommand);
         }
 
         getServer().getPluginManager().registerEvents(new GuiEventListener(guiManager), this);
@@ -217,6 +246,9 @@ public final class TofeMusicPlugin extends JavaPlugin {
             musicAPI.removeListener(nowPlayingOverlay);
             nowPlayingOverlay.closeAll();
         }
+        if (overlayDisplay != null) {
+            overlayDisplay.closeAll();
+        }
         if (persistentActionBar != null) {
             musicAPI.removeListener(persistentActionBar);
             persistentActionBar.closeAll();
@@ -238,6 +270,9 @@ public final class TofeMusicPlugin extends JavaPlugin {
         }
         if (playlistCoordinator != null) {
             playlistCoordinator.shutdown();
+        }
+        if (discoStore != null) {
+            discoStore.shutdown();
         }
         if (fadeManager != null) {
             fadeManager.shutdown();

@@ -14,7 +14,6 @@ import com.tofemusic.gui.menu.Slots;
 import com.tofemusic.gui.menu.TransportBar;
 import com.tofemusic.gui.menu.TransportContext;
 import com.tofemusic.gui.render.InventoryRenderer;
-import com.tofemusic.gui.render.ItemActionMap;
 import com.tofemusic.gui.search.SongFilter;
 import com.tofemusic.gui.view.ConfirmData;
 import com.tofemusic.gui.view.ConfirmView;
@@ -62,7 +61,6 @@ final class GuiController {
 
     private final Map<String, MenuView> views;
     private final InventoryRenderer renderer;
-    private final ItemActionMap itemActions;
     private final Messages messages;
     private final GuiSettings settings;
     private final MusicAPI musicAPI;
@@ -73,13 +71,12 @@ final class GuiController {
     private final StatsAPI statsAPI;
     private final SettingsAPI settingsAPI;
 
-    GuiController(Map<String, MenuView> views, InventoryRenderer renderer, ItemActionMap itemActions,
+    GuiController(Map<String, MenuView> views, InventoryRenderer renderer,
                   Messages messages, GuiSettings settings, MusicAPI musicAPI, PlaylistAPI playlistAPI,
                   PlatformScheduler platform, AnvilPrompt anvilPrompt, FavoritesAPI favoritesAPI,
                   StatsAPI statsAPI, SettingsAPI settingsAPI) {
         this.views = views;
         this.renderer = renderer;
-        this.itemActions = itemActions;
         this.messages = messages;
         this.settings = settings;
         this.musicAPI = musicAPI;
@@ -93,6 +90,10 @@ final class GuiController {
 
     MenuAction actionAt(MenuPage page, int slot) {
         return page.actionAt(slot);
+    }
+
+    private PlaylistAPI playlists(Player player) {
+        return playlistAPI.forPlayer(player.getUniqueId());
     }
 
     void open(Player player, PlayerGui gui, String rootId) {
@@ -256,14 +257,14 @@ final class GuiController {
      */
     void refreshBar(Player player, PlayerGui gui) {
         UUID playerId = player.getUniqueId();
-        playlistAPI.getActive(playerId).whenComplete((activeResult, activeError) ->
+        playlists(player).getActive(playerId).whenComplete((activeResult, activeError) ->
                 musicAPI.getSessionAsync(playerId).whenComplete((session, sessionError) -> {
                     if (activeError != null && sessionError != null) {
                         return;
                     }
                     TransportContext ctx = buildTransport(player, session, activeResult);
-                    gui.setTransport(ctx);
                     platform.runOnEntity(player, () -> {
+                        gui.setTransport(ctx);
                         if (!player.isOnline() || gui.inventory() == null || gui.currentPage() == null) {
                             return;
                         }
@@ -607,13 +608,13 @@ final class GuiController {
     /** Bar Play/Pause: resolves the active context — playlist session, then direct session, else start the first visible song. */
     private void playPause(Player player, PlayerGui gui) {
         UUID playerId = player.getUniqueId();
-        playlistAPI.getActive(playerId).whenComplete((activeResult, activeError) -> {
+        playlists(player).getActive(playerId).whenComplete((activeResult, activeError) -> {
             if (activeError == null && activeResult instanceof PlaylistResult.Active(var snapshot)
                     && snapshot.isActive()) {
                 if (snapshot.getState() == PlaybackState.PLAYING) {
-                    playlistAPI.pause(playerId);
+                    playlists(player).pause(playerId);
                 } else {
-                    playlistAPI.resume(playerId);
+                    playlists(player).resume(playerId);
                 }
                 return;
             }
@@ -630,23 +631,28 @@ final class GuiController {
                     }
                     return;
                 }
-                List<String> candidates = visibleSongs(player, gui);
-                if (!candidates.isEmpty()) {
-                    playSong(player, candidates.get(0));
-                }
+                platform.runOnEntity(player, () -> {
+                    if (!player.isOnline()) {
+                        return;
+                    }
+                    List<String> current = visibleSongs(player, gui);
+                    if (!current.isEmpty()) {
+                        playSong(player, current.get(0));
+                    }
+                });
             });
         });
     }
 
     /** Bar Previous: previous track of the active playlist session. */
     private void previousTrack(Player player, PlayerGui gui) {
-        playlistAPI.previous(player.getUniqueId());
+        playlists(player).previous(player.getUniqueId());
         render(player, gui, gui.view(), gui.page());
     }
 
     /** Bar Next: next track of the active playlist session. */
     private void nextTrack(Player player, PlayerGui gui) {
-        playlistAPI.next(player.getUniqueId());
+        playlists(player).next(player.getUniqueId());
         render(player, gui, gui.view(), gui.page());
     }
 
@@ -672,14 +678,14 @@ final class GuiController {
         if (name == null) {
             return;
         }
-        playlistAPI.show(name).thenCompose(result -> switch (result) {
+        playlists(player).show(name).thenCompose(result -> switch (result) {
             case PlaylistResult.Shown(var snapshot) -> {
                 PlaylistRepeat next = switch (snapshot.getRepeat()) {
                     case NONE -> PlaylistRepeat.ONE;
                     case ONE -> PlaylistRepeat.ALL;
                     case ALL -> PlaylistRepeat.NONE;
                 };
-                yield playlistAPI.setRepeat(name, next);
+                yield playlists(player).setRepeat(name, next);
             }
             default -> CompletableFuture.completedFuture(result);
         }).thenAccept(ignored -> onEntityIfOnline(player, () -> render(player, gui, gui.view(), gui.page())));
@@ -691,9 +697,9 @@ final class GuiController {
         if (name == null) {
             return;
         }
-        playlistAPI.show(name).thenCompose(result -> switch (result) {
+        playlists(player).show(name).thenCompose(result -> switch (result) {
             case PlaylistResult.Shown(var snapshot) ->
-                    playlistAPI.setShuffle(name, !snapshot.isShuffle());
+                    playlists(player).setShuffle(name, !snapshot.isShuffle());
             default -> CompletableFuture.completedFuture(result);
         }).thenAccept(ignored -> onEntityIfOnline(player, () -> render(player, gui, gui.view(), gui.page())));
     }
@@ -753,7 +759,7 @@ final class GuiController {
         renderPage(player, gui, view, token, SongsData.empty(), PlaylistData.browserLoading(), null,
                 StatsData.empty(), SettingsData.empty());
         UUID playerId = player.getUniqueId();
-        playlistAPI.list().whenComplete((listResult, listError) -> {
+        playlists(player).list().whenComplete((listResult, listError) -> {
             if (listError != null) {
                 onEntityIfOnline(player, () -> {
                     if (gui.matchesToken(token)) {
@@ -766,7 +772,7 @@ final class GuiController {
             }
             List<PlaylistInfo> infos = listResult instanceof PlaylistResult.Listed(var listed)
                     ? listed : List.of();
-            playlistAPI.getActive(playerId).whenComplete((activeResult, activeError) -> {
+            playlists(player).getActive(playerId).whenComplete((activeResult, activeError) -> {
                 if (!gui.matchesToken(token)) {
                     return;
                 }
@@ -785,7 +791,7 @@ final class GuiController {
         renderPage(player, gui, view, token, SongsData.empty(), PlaylistData.playlistLoading(playlistName), null,
                 StatsData.empty(), SettingsData.empty());
         UUID playerId = player.getUniqueId();
-        playlistAPI.show(playlistName).whenComplete((showResult, showError) -> {
+        playlists(player).show(playlistName).whenComplete((showResult, showError) -> {
             if (showError != null) {
                 renderPlaylistError(player, gui, view, token, playlistName, messages.format("errors.internal"));
                 return;
@@ -794,21 +800,23 @@ final class GuiController {
                 renderPlaylistError(player, gui, view, token, playlistName, messages.format("errors.internal"));
                 return;
             }
-            playlistAPI.getActive(playerId).whenComplete((activeResult, activeError) -> {
-                if (!gui.matchesToken(token)) {
-                    return;
-                }
-                String currentSongId = null;
-                boolean playing = false;
-                int currentIndex = -1;
-                if (activeResult instanceof PlaylistResult.Active(var active)
-                        && active.getPlaylistName().equalsIgnoreCase(playlistName)) {
-                    currentSongId = active.getCurrentSongId();
-                    playing = active.isActive();
-                    currentIndex = active.getCurrentIndex();
-                }
-                provisionPlaylistContent(player, gui, view, token, snapshot, playlistName,
-                        currentSongId, playing, currentIndex, requestedPage);
+            playlists(player).getActive(playerId).whenComplete((activeResult, activeError) -> {
+                platform.runOnEntity(player, () -> {
+                    if (!player.isOnline() || !gui.matchesToken(token)) {
+                        return;
+                    }
+                    String currentSongId = null;
+                    boolean playing = false;
+                    int currentIndex = -1;
+                    if (activeResult instanceof PlaylistResult.Active(var active)
+                            && active.getPlaylistName().equalsIgnoreCase(playlistName)) {
+                        currentSongId = active.getCurrentSongId();
+                        playing = active.isActive();
+                        currentIndex = active.getCurrentIndex();
+                    }
+                    provisionPlaylistContent(player, gui, view, token, snapshot, playlistName,
+                            currentSongId, playing, currentIndex, requestedPage);
+                });
             });
         });
     }
@@ -954,7 +962,7 @@ final class GuiController {
         renderPage(player, gui, view, token, SongsData.empty(), PlaylistData.empty(), null, StatsData.loadingState(),
                 SettingsData.empty());
         UUID playerId = player.getUniqueId();
-        playlistAPI.list().whenComplete((listResult, listError) -> {
+        playlists(player).list().whenComplete((listResult, listError) -> {
             if (listError != null) {
                 onEntityIfOnline(player, () -> {
                     if (gui.matchesToken(token)) {
@@ -992,7 +1000,7 @@ final class GuiController {
         renderPage(player, gui, view, token, SongsData.empty(), PlaylistData.empty(), null, StatsData.empty(),
                 settingsData);
         UUID playerId = player.getUniqueId();
-        playlistAPI.getActive(playerId).whenComplete((activeResult, activeError) ->
+        playlists(player).getActive(playerId).whenComplete((activeResult, activeError) ->
                 musicAPI.getSessionAsync(playerId).whenComplete((session, sessionError) -> {
                     if (activeError != null || sessionError != null || !gui.matchesToken(token)) {
                         return;
@@ -1090,7 +1098,7 @@ final class GuiController {
         }
         SettingsData settingsData = SettingsData.of(settingsAPI.getSettings(player.getUniqueId()));
         UUID playerId = player.getUniqueId();
-        playlistAPI.getActive(playerId).whenComplete((activeResult, activeError) ->
+        playlists(player).getActive(playerId).whenComplete((activeResult, activeError) ->
                 musicAPI.getSessionAsync(playerId).whenComplete((session, sessionError) -> {
                     if (activeError != null || sessionError != null) {
                         return;
@@ -1232,7 +1240,7 @@ final class GuiController {
             });
             return;
         }
-        playlistAPI.create(name).whenComplete((result, error) -> {
+        playlists(player).create(name).whenComplete((result, error) -> {
             if (error != null) {
                 onEntityIfOnline(player, () -> {
                     player.sendMessage(messages.prefixed("errors.internal"));
@@ -1290,7 +1298,7 @@ final class GuiController {
     private void editPlaylist(Player player, PlayerGui gui, String name) {
         gui.setPlaylistName(name);
         gui.setEditorCreateMode(false);
-        playlistAPI.show(name).whenComplete((result, error) -> {
+        playlists(player).show(name).whenComplete((result, error) -> {
             if (result instanceof PlaylistResult.Shown(var snapshot)) {
                 gui.setPlaylistSelection(new ArrayList<>(snapshot.getEffectiveOrder()));
                 gui.setPlaylistSongs(new ArrayList<>(snapshot.getEffectiveOrder()));
@@ -1340,7 +1348,7 @@ final class GuiController {
             });
             return;
         }
-        playlistAPI.rename(from, to).whenComplete((result, error) -> {
+        playlists(player).rename(from, to).whenComplete((result, error) -> {
             if (error != null) {
                 onEntityIfOnline(player, () -> {
                     player.sendMessage(messages.prefixed("errors.internal"));
@@ -1372,7 +1380,7 @@ final class GuiController {
     /** Playlist primary Play: start playing the named playlist. */
     private void playPlaylist(Player player, PlayerGui gui, String name) {
         UUID playerId = player.getUniqueId();
-        playlistAPI.start(playerId, name).whenComplete((result, error) -> {
+        playlists(player).start(playerId, name).whenComplete((result, error) -> {
             String feedback;
             if (error != null) {
                 feedback = messages.prefixed("errors.internal");
@@ -1396,7 +1404,7 @@ final class GuiController {
 
     /** Playlist primary Stop: stop the player's active session. */
     private void stopPlaylist(Player player, PlayerGui gui) {
-        playlistAPI.stop(player.getUniqueId()).whenComplete((result, error) -> {
+        playlists(player).stop(player.getUniqueId()).whenComplete((result, error) -> {
             String feedback = error != null
                     ? messages.prefixed("errors.internal")
                     : switch (result) {
@@ -1472,9 +1480,9 @@ final class GuiController {
         gui.stack().pop(); // drop "confirm"
 
         CompletableFuture<PlaylistResult> future = switch (pending.kind()) {
-            case DELETE_PLAYLIST -> playlistAPI.delete(pending.playlistName());
-            case CLEAR_PLAYLIST -> playlistAPI.clear(pending.playlistName());
-            case SAVE_PLAYLIST -> playlistAPI.setSongs(pending.playlistName(), gui.playlistSelection());
+            case DELETE_PLAYLIST -> playlists(player).delete(pending.playlistName());
+            case CLEAR_PLAYLIST -> playlists(player).clear(pending.playlistName());
+            case SAVE_PLAYLIST -> playlists(player).setSongs(pending.playlistName(), gui.playlistSelection());
         };
         future.whenComplete((result, error) -> {
             String feedback = error != null ? messages.prefixed("errors.internal")
@@ -1595,6 +1603,6 @@ final class GuiController {
     );
 
     private static String IconFactory_color(String text) {
-        return org.bukkit.ChatColor.translateAlternateColorCodes('&', text);
+        return com.tofemusic.messages.Messages.colorize(text);
     }
 }

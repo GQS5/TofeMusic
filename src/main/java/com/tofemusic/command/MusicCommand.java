@@ -25,7 +25,6 @@ import org.bukkit.entity.Player;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -91,7 +90,7 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
             case ParsedCommand.Resume() -> resume(sender);
             case ParsedCommand.List(int page) -> list(sender, page);
             case ParsedCommand.Info(String song) -> info(sender, song);
-            case ParsedCommand.Reload(String ignored) -> reload(sender);
+            case ParsedCommand.Reload(String scope) -> reload(sender, scope);
             case ParsedCommand.Gui() -> openGui(sender);
             case ParsedCommand.Playlist(PlaylistAction action, List<String> playlistArgs) ->
                     playlist(sender, action, playlistArgs);
@@ -112,25 +111,26 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         Player player = (Player) sender;
         UUID id = player.getUniqueId();
 
-        Optional<PlaybackSession> current = api.getSession(id);
-        if (current.isPresent() && current.get().isActive()) {
-            deliver(player, messages.prefixed("play.already-playing"));
-            return;
-        }
-
-        api.play(id, song).whenComplete((result, error) -> {
-            if (error != null) {
-                deliver(player, messages.prefixed("play.parse-failed", "song", song, "reason", safeReason(error)));
+        api.getSessionAsync(id).thenAccept(current -> {
+            if (current.isPresent() && current.get().isActive()) {
+                deliver(player, messages.prefixed("play.already-playing"));
                 return;
             }
-            switch (result) {
-                case PlaybackStartResult.Started(PlaybackSession session) ->
-                        deliver(player, messages.prefixed("play.started", "song", session.getSong().id()));
-                case PlaybackStartResult.NotFound(String name) ->
-                        deliver(player, messages.prefixed("play.not-found", "song", name));
-                case PlaybackStartResult.ParseFailed(String songId, String message) ->
-                        deliver(player, messages.prefixed("play.parse-failed", "song", songId, "reason", message));
-            }
+
+            api.play(id, song).whenComplete((result, error) -> {
+                if (error != null) {
+                    deliver(player, messages.prefixed("play.parse-failed", "song", song, "reason", safeReason(error)));
+                    return;
+                }
+                switch (result) {
+                    case PlaybackStartResult.Started(PlaybackSession session) ->
+                            deliver(player, messages.prefixed("play.started", "song", session.getSong().id()));
+                    case PlaybackStartResult.NotFound(String name) ->
+                            deliver(player, messages.prefixed("play.not-found", "song", name));
+                    case PlaybackStartResult.ParseFailed(String songId, String message) ->
+                            deliver(player, messages.prefixed("play.parse-failed", "song", songId, "reason", message));
+                }
+            });
         });
     }
 
@@ -142,15 +142,12 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         UUID playerId = player.getUniqueId();
         if (fadeManager != null) {
             fadeManager.startFadeOut(playerId);
-            fadeManager.scheduleAfterFade(playerId, () -> {
-                api.stop(playerId);
-                playlistAPI.stop(playerId);
-            });
-            deliver(player, messages.prefixed("stop.stopped"));
-        } else if (api.stop(playerId)) {
+            fadeManager.scheduleAfterFade(playerId, () ->
+                    api.stopAsync(playerId).thenRun(() -> playlistAPI.stop(playerId)));
             deliver(player, messages.prefixed("stop.stopped"));
         } else {
-            deliver(player, messages.prefixed("stop.nothing-playing"));
+            api.stopAsync(playerId).thenAccept(stopped -> deliver(player,
+                    messages.prefixed(stopped ? "stop.stopped" : "stop.nothing-playing")));
         }
     }
 
@@ -161,17 +158,18 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         Player player = (Player) sender;
         UUID id = player.getUniqueId();
 
-        Optional<PlaybackSession> session = api.getSession(id);
-        if (session.isEmpty()) {
-            deliver(player, messages.prefixed("pause.nothing-playing"));
-            return;
-        }
-        if (session.get().getState() == PlaybackState.PAUSED) {
-            deliver(player, messages.prefixed("pause.already-paused"));
-            return;
-        }
-        api.pause(id);
-        deliver(player, messages.prefixed("pause.paused"));
+        api.getSessionAsync(id).thenAccept(session -> {
+            if (session.isEmpty()) {
+                deliver(player, messages.prefixed("pause.nothing-playing"));
+                return;
+            }
+            if (session.get().getState() == PlaybackState.PAUSED) {
+                deliver(player, messages.prefixed("pause.already-paused"));
+                return;
+            }
+            api.pauseAsync(id);
+            deliver(player, messages.prefixed("pause.paused"));
+        });
     }
 
     private void resume(CommandSender sender) {
@@ -181,17 +179,18 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         Player player = (Player) sender;
         UUID id = player.getUniqueId();
 
-        Optional<PlaybackSession> session = api.getSession(id);
-        if (session.isEmpty()) {
-            deliver(player, messages.prefixed("resume.nothing-playing"));
-            return;
-        }
-        if (session.get().getState() == PlaybackState.PLAYING) {
-            deliver(player, messages.prefixed("resume.already-playing"));
-            return;
-        }
-        api.resume(id);
-        deliver(player, messages.prefixed("resume.resumed"));
+        api.getSessionAsync(id).thenAccept(session -> {
+            if (session.isEmpty()) {
+                deliver(player, messages.prefixed("resume.nothing-playing"));
+                return;
+            }
+            if (session.get().getState() == PlaybackState.PLAYING) {
+                deliver(player, messages.prefixed("resume.already-playing"));
+                return;
+            }
+            api.resumeAsync(id);
+            deliver(player, messages.prefixed("resume.resumed"));
+        });
     }
 
     private void list(CommandSender sender, int page) {
@@ -224,14 +223,31 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         });
     }
 
-    private void reload(CommandSender sender) {
+    private void reload(CommandSender sender, String scope) {
         if (!guard(sender, MusicSubcommand.RELOAD)) {
             return;
         }
-        Set<String> before = Set.copyOf(api.listSongs());
-        api.reloadSongs();
-        Set<String> after = Set.copyOf(api.listSongs());
-        deliver(sender, ReloadFormatter.format(messages, before, after, api.getActiveSessionCount()));
+        // The library rescan touches the filesystem; never do that on a
+        // region/entity thread. The common pool is used only for this
+        // administrative operation.
+        java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            Set<String> before = Set.copyOf(api.listSongs());
+            api.reloadSongs();
+            Set<String> after = Set.copyOf(api.listSongs());
+            List<String> lines = new ArrayList<>(
+                    ReloadFormatter.format(messages, before, after, api.getActiveSessionCount()));
+            if ("all".equalsIgnoreCase(scope)) {
+                lines.add(messages.format("reload.restart-required"));
+            }
+            return lines;
+        }).whenComplete((lines, error) -> {
+            if (error != null) {
+                logger.log(Level.SEVERE, "TofeMusic: reload failed", error);
+                deliver(sender, messages.prefixed("errors.internal"));
+                return;
+            }
+            deliver(sender, lines);
+        });
     }
 
     private void openGui(CommandSender sender) {
@@ -274,59 +290,66 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         }
         Player player = playerOnly ? (Player) sender : null;
         UUID playerId = player == null ? null : player.getUniqueId();
+        com.tofemusic.api.PlaylistAPI scoped = player == null
+                ? playlistAPI : playlistAPI.forPlayer(playerId);
         switch (action) {
-            case STATUS -> reply(sender, playlistAPI.getActive(playerId));
-            case CREATE -> reply(sender, playlistAPI.create(join(args)));
-            case DELETE -> reply(sender, playlistAPI.delete(join(args)));
-            case RENAME -> reply(sender, rename(args));
-            case LIST -> reply(sender, playlistAPI.list());
-            case SHOW -> reply(sender, playlistAPI.show(join(args)));
-            case ADD -> reply(sender, add(args));
-            case REMOVE -> reply(sender, remove(args));
-            case CLEAR -> reply(sender, playlistAPI.clear(join(args)));
-            case PLAY -> reply(sender, playlistAPI.start(playerId, join(args)));
+            case STATUS -> reply(sender, scoped.getActive(playerId));
+            case CREATE -> reply(sender, scoped.create(join(args)));
+            case DELETE -> reply(sender, scoped.delete(join(args)));
+            case RENAME -> reply(sender, rename(scoped, args));
+            case LIST -> reply(sender, scoped.list());
+            case SHOW -> reply(sender, scoped.show(join(args)));
+            case ADD -> reply(sender, add(scoped, args));
+            case REMOVE -> reply(sender, remove(scoped, args));
+            case CLEAR -> reply(sender, scoped.clear(join(args)));
+            case PLAY -> reply(sender, scoped.start(playerId, join(args)));
             case STOP -> reply(sender, playlistAPI.stop(playerId));
             case PAUSE -> reply(sender, playlistAPI.pause(playerId));
             case RESUME -> reply(sender, playlistAPI.resume(playerId));
             case NEXT -> reply(sender, playlistAPI.next(playerId));
             case PREVIOUS -> reply(sender, playlistAPI.previous(playerId));
-            case SHUFFLE -> reply(sender, shuffle(args));
-            case REPEAT -> reply(sender, repeat(args));
+            case SHUFFLE -> reply(sender, shuffle(scoped, args));
+            case REPEAT -> reply(sender, repeat(scoped, args));
             case HELP -> deliver(sender, PlaylistFormatter.help(messages));
         }
     }
 
-    private java.util.concurrent.CompletableFuture<PlaylistResult> rename(List<String> args) {
+    private java.util.concurrent.CompletableFuture<PlaylistResult> rename(
+            com.tofemusic.api.PlaylistAPI scoped, List<String> args) {
         String from = args.get(0);
         String to = join(args.subList(1, args.size()));
-        return playlistAPI.rename(from, to);
+        return scoped.rename(from, to);
     }
 
-    private java.util.concurrent.CompletableFuture<PlaylistResult> add(List<String> args) {
+    private java.util.concurrent.CompletableFuture<PlaylistResult> add(
+            com.tofemusic.api.PlaylistAPI scoped, List<String> args) {
         String name = args.get(0);
         String song = join(args.subList(1, args.size()));
-        return playlistAPI.addSong(name, song);
+        return scoped.addSong(name, song);
     }
 
-    private java.util.concurrent.CompletableFuture<PlaylistResult> remove(List<String> args) {
+    private java.util.concurrent.CompletableFuture<PlaylistResult> remove(
+            com.tofemusic.api.PlaylistAPI scoped, List<String> args) {
         String name = args.get(0);
-        return playlistAPI.removeSong(name, Integer.parseInt(args.get(1)));
+        return scoped.removeSong(name, Integer.parseInt(args.get(1)));
     }
 
-    private java.util.concurrent.CompletableFuture<PlaylistResult> shuffle(List<String> args) {
+    private java.util.concurrent.CompletableFuture<PlaylistResult> shuffle(
+            com.tofemusic.api.PlaylistAPI scoped, List<String> args) {
         String name = args.get(0);
         if (args.size() >= 2) {
             boolean on = args.get(1).equalsIgnoreCase("on");
-            return playlistAPI.setShuffle(name, on);
+            return scoped.setShuffle(name, on);
         }
-        return playlistAPI.show(name).thenCompose(result -> switch (result) {
+        return scoped.show(name).thenCompose(result -> switch (result) {
             case PlaylistResult.Shown(var snapshot) ->
-                    playlistAPI.setShuffle(name, !snapshot.isShuffle());
+                    scoped.setShuffle(name, !snapshot.isShuffle());
             default -> java.util.concurrent.CompletableFuture.completedFuture(result);
         });
     }
 
-    private java.util.concurrent.CompletableFuture<PlaylistResult> repeat(List<String> args) {
+    private java.util.concurrent.CompletableFuture<PlaylistResult> repeat(
+            com.tofemusic.api.PlaylistAPI scoped, List<String> args) {
         String name = args.get(0);
         if (args.size() >= 2) {
             PlaylistRepeat mode = switch (args.get(1).toLowerCase(Locale.ROOT)) {
@@ -335,11 +358,11 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
                 case "none" -> PlaylistRepeat.NONE;
                 default -> PlaylistRepeat.NONE;
             };
-            return playlistAPI.setRepeat(name, mode);
+            return scoped.setRepeat(name, mode);
         }
-        return playlistAPI.show(name).thenCompose(result -> switch (result) {
+        return scoped.show(name).thenCompose(result -> switch (result) {
             case PlaylistResult.Shown(var snapshot) ->
-                    playlistAPI.setRepeat(name, snapshot.getRepeat().next());
+                    scoped.setRepeat(name, snapshot.getRepeat().next());
             default -> java.util.concurrent.CompletableFuture.completedFuture(result);
         });
     }
@@ -458,7 +481,10 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> songs = new ArrayList<>(api.listSongs());
         songs.sort(String.CASE_INSENSITIVE_ORDER);
-        List<String> playlists = new ArrayList<>(playlistAPI.playlistNames());
+        com.tofemusic.api.PlaylistAPI scoped = sender instanceof Player player
+                ? playlistAPI.forPlayer(player.getUniqueId())
+                : playlistAPI;
+        List<String> playlists = new ArrayList<>(scoped.playlistNames());
         playlists.sort(String.CASE_INSENSITIVE_ORDER);
         return MusicTabCompleter.complete(args, sender::hasPermission, songs, playlists);
     }

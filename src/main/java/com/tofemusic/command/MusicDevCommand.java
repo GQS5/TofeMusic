@@ -62,28 +62,32 @@ public final class MusicDevCommand implements CommandExecutor, TabCompleter {
     }
 
     private void autotest(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage("Only players can run the autotest.");
+            return;
+        }
         if (args.length < 2) {
             sender.sendMessage("Usage: /musicdev autotest <song>");
             return;
         }
         String songName = args[1];
-        UUID testId = UUID.randomUUID();
-        sender.sendMessage("Autotest: playing '" + songName + "' for test player " + testId);
+        UUID testId = player.getUniqueId();
+        sender.sendMessage("Autotest: playing '" + songName + "' for " + player.getName());
         api.play(testId, songName).whenComplete((result, error) -> {
             if (error != null) {
-                sender.sendMessage("Autotest failed: " + error.getMessage());
+                deliver(sender, "Autotest failed: " + error.getMessage());
                 return;
             }
             switch (result) {
                 case PlaybackStartResult.Started(PlaybackSession session) -> {
                     Song song = session.getSong();
-                    sender.sendMessage("Autotest: playing '" + song.id() + "' ("
+                    deliver(sender, "Autotest: playing '" + song.id() + "' ("
                             + song.noteCount() + " notes, " + song.lengthTicks() + " ticks)");
                 }
                 case PlaybackStartResult.NotFound(String name) ->
-                        sender.sendMessage("Autotest: unknown song '" + name + "'");
+                        deliver(sender, "Autotest: unknown song '" + name + "'");
                 case PlaybackStartResult.ParseFailed(String id, String message) ->
-                        sender.sendMessage("Autotest: parse failed '" + id + "': " + message);
+                        deliver(sender, "Autotest: parse failed '" + id + "': " + message);
             }
         });
     }
@@ -118,33 +122,18 @@ public final class MusicDevCommand implements CommandExecutor, TabCompleter {
     }
 
     private void stop(CommandSender sender) {
-        requirePlayer(sender).ifPresent(player -> {
-            if (api.stop(player.getUniqueId())) {
-                deliver(player, "Playback stopped.");
-            } else {
-                deliver(player, "Nothing is playing.");
-            }
-        });
+        requirePlayer(sender).ifPresent(player -> api.stopAsync(player.getUniqueId())
+                .thenAccept(stopped -> deliver(player, stopped ? "Playback stopped." : "Nothing is playing.")));
     }
 
     private void pause(CommandSender sender) {
-        requirePlayer(sender).ifPresent(player -> {
-            if (api.pause(player.getUniqueId())) {
-                deliver(player, "Playback paused.");
-            } else {
-                deliver(player, "Nothing to pause.");
-            }
-        });
+        requirePlayer(sender).ifPresent(player -> api.pauseAsync(player.getUniqueId())
+                .thenAccept(paused -> deliver(player, paused ? "Playback paused." : "Nothing to pause.")));
     }
 
     private void resume(CommandSender sender) {
-        requirePlayer(sender).ifPresent(player -> {
-            if (api.resume(player.getUniqueId())) {
-                deliver(player, "Playback resumed.");
-            } else {
-                deliver(player, "Nothing to resume.");
-            }
-        });
+        requirePlayer(sender).ifPresent(player -> api.resumeAsync(player.getUniqueId())
+                .thenAccept(resumed -> deliver(player, resumed ? "Playback resumed." : "Nothing to resume.")));
     }
 
     private void info(CommandSender sender, String[] args) {
@@ -159,7 +148,18 @@ public final class MusicDevCommand implements CommandExecutor, TabCompleter {
                 return;
             }
             switch (result) {
-                case SongLoadResult.Loaded(Song song) -> deliver(sender, describe(sender, song));
+                case SongLoadResult.Loaded(Song song) -> {
+                    List<String> lines = describe(song);
+                    if (sender instanceof Player player) {
+                        api.getSessionAsync(player.getUniqueId()).thenAccept(session -> {
+                            session.ifPresent(s -> lines.add("Active session: state=" + s.getState()
+                                    + " progress=" + String.format("%.1f", s.getProgress() * 100) + "%"));
+                            deliver(sender, lines.toArray(new String[0]));
+                        });
+                    } else {
+                        deliver(sender, lines.toArray(new String[0]));
+                    }
+                }
                 case SongLoadResult.NotFound() -> deliver(sender,
                         "Unknown song '" + songName + "'. Available: " + String.join(", ", api.listSongs()));
                 case SongLoadResult.ParseFailed(String id, String message) ->
@@ -168,7 +168,7 @@ public final class MusicDevCommand implements CommandExecutor, TabCompleter {
         });
     }
 
-    private String[] describe(CommandSender sender, Song s) {
+    private List<String> describe(Song s) {
         SongMetadata m = s.metadata();
         List<String> lines = new ArrayList<>();
         lines.add("Song '" + s.id() + "':");
@@ -182,18 +182,20 @@ public final class MusicDevCommand implements CommandExecutor, TabCompleter {
         lines.add("Cache: " + stats.size() + "/" + stats.maxEntries()
                 + " | Hits: " + stats.hits() + " | Misses: " + stats.misses()
                 + " | Evictions: " + stats.evictions());
-
-        if (sender instanceof Player player) {
-            api.getSession(player.getUniqueId()).ifPresent(session ->
-                    lines.add("Active session: state=" + session.getState()
-                            + " progress=" + String.format("%.1f", session.getProgress() * 100) + "%"));
-        }
-        return lines.toArray(new String[0]);
+        return lines;
     }
 
     private void reload(CommandSender sender) {
-        api.reloadSongs();
-        sender.sendMessage("Song library reloaded. " + api.listSongs().size() + " song(s) available.");
+        java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            api.reloadSongs();
+            return api.listSongs().size();
+        }).whenComplete((count, error) -> {
+            if (error != null) {
+                deliver(sender, "Reload failed: " + error.getMessage());
+                return;
+            }
+            deliver(sender, "Song library reloaded. " + count + " song(s) available.");
+        });
     }
 
     private String displayAuthor(Song song) {
@@ -239,6 +241,9 @@ public final class MusicDevCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (!sender.hasPermission("tofemusic.dev")) {
+            return List.of();
+        }
         if (args.length == 1) {
             return filter(SUBCOMMANDS, args[0]);
         }

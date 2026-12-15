@@ -18,7 +18,6 @@ import com.tofemusic.gui.menu.Slots;
 import com.tofemusic.gui.menu.TransportContext;
 import com.tofemusic.gui.render.IconFactory;
 import com.tofemusic.gui.render.InventoryRenderer;
-import com.tofemusic.gui.render.ItemActionMap;
 import com.tofemusic.gui.render.MenuPageDiff;
 import com.tofemusic.gui.view.ConfirmView;
 import com.tofemusic.gui.view.CreatePlaylistView;
@@ -143,7 +142,7 @@ class LiveTransportRefreshTest {
         views.put("confirm", new ConfirmView());
         views.put("stats", new StatsView());
         InventoryRenderer renderer = new InventoryRenderer(new IconFactory());
-        return new GuiController(views, renderer, new ItemActionMap(), MESSAGES, SETTINGS, musicAPI,
+        return new GuiController(views, renderer, MESSAGES, SETTINGS, musicAPI,
                 playlistAPI, DIRECT, anvil, favoritesAPI, statsAPI, settingsAPI);
     }
 

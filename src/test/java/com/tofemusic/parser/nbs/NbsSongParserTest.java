@@ -61,6 +61,16 @@ class NbsSongParserTest {
     }
 
     @Test
+    void parsesNonAsciiMetadataAsUtf8() throws Exception {
+        TestSongs.NbsSpec spec = new TestSongs.NbsSpec(10, 1, 20.0, "أغنية الليل", "مؤلف", "", "",
+                false, 0, 0, notes(0, 9));
+        Song song = parse(write(spec));
+
+        assertEquals("أغنية الليل", song.metadata().title());
+        assertEquals("مؤلف", song.metadata().author());
+    }
+
+    @Test
     void parsesLoopMetadata() throws Exception {
         TestSongs.NbsSpec spec = new TestSongs.NbsSpec(10, 1, 20.0, "Loop", "",
                 "", "", true, 3, 4, notes(0, 9));

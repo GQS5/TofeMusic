@@ -25,7 +25,8 @@ public record PlayerSettings(
         boolean autoResume,
         boolean autoPlayNext,
         int pageSize,
-        boolean actionBarEnabled) {
+        boolean actionBarEnabled,
+        boolean discoEnabled) {
 
     public static final int VOLUME_MIN = 0;
     public static final int VOLUME_MAX = 100;
@@ -49,7 +50,7 @@ public record PlayerSettings(
                           boolean overlayEnabled, OverlayStyle overlayStyle, boolean autoResume,
                           boolean autoPlayNext, int pageSize) {
         this(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled, overlayStyle,
-                autoResume, autoPlayNext, pageSize, true);
+                autoResume, autoPlayNext, pageSize, true, true);
     }
 
     /** Defaults used by {@code PlayerSettings.defaults()}. */
@@ -61,8 +62,13 @@ public record PlayerSettings(
 
     /** Defaults with the server-configured page size for new players. */
     public static PlayerSettings defaults(int pageSize) {
+        return defaults(pageSize, OverlayStyle.BOSSBAR);
+    }
+
+    /** Defaults with the server-configured page size and overlay channel. */
+    public static PlayerSettings defaults(int pageSize, OverlayStyle overlayStyle) {
         return new PlayerSettings(VOLUME_MAX, 1.0, RepeatMode.NONE, false, true,
-                OverlayStyle.BOSSBAR, false, false, pageSize, true);
+                overlayStyle == null ? OverlayStyle.BOSSBAR : overlayStyle, false, false, pageSize, true, true);
     }
 
     /** The next snapshot when the given setting is advanced (left-click). */
@@ -78,6 +84,7 @@ public record PlayerSettings(
             case AUTO_PLAY_NEXT -> withAutoPlayNext(!autoPlayNext);
             case PAGE_SIZE -> withPageSize(cycleForward(pageSize, PAGE_SIZES));
             case ACTION_BAR -> withActionBarEnabled(!actionBarEnabled);
+            case DISCO -> withDiscoEnabled(!discoEnabled);
         };
     }
 
@@ -97,57 +104,63 @@ public record PlayerSettings(
             case AUTO_PLAY_NEXT -> withAutoPlayNext(!autoPlayNext);
             case PAGE_SIZE -> withPageSize(cycleBackward(pageSize, PAGE_SIZES));
             case ACTION_BAR -> withActionBarEnabled(!actionBarEnabled);
+            case DISCO -> withDiscoEnabled(!discoEnabled);
         };
     }
 
     private PlayerSettings withVolume(int volume) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled, discoEnabled);
     }
 
     private PlayerSettings withSpeed(double playbackSpeed) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled, discoEnabled);
     }
 
     private PlayerSettings withRepeat(RepeatMode repeatMode) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled, discoEnabled);
     }
 
     private PlayerSettings withShuffle(boolean shuffle) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled, discoEnabled);
     }
 
     private PlayerSettings withOverlayEnabled(boolean overlayEnabled) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled, discoEnabled);
     }
 
     private PlayerSettings withOverlayStyle(OverlayStyle overlayStyle) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled, discoEnabled);
     }
 
     private PlayerSettings withAutoResume(boolean autoResume) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled, discoEnabled);
     }
 
     private PlayerSettings withAutoPlayNext(boolean autoPlayNext) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled, discoEnabled);
     }
 
     private PlayerSettings withPageSize(int pageSize) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled, discoEnabled);
     }
 
     private PlayerSettings withActionBarEnabled(boolean actionBarEnabled) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
-                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled);
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled, discoEnabled);
+    }
+
+    private PlayerSettings withDiscoEnabled(boolean discoEnabled) {
+        return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
+                overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled, discoEnabled);
     }
 
     private static RepeatMode previousRepeat(RepeatMode mode) {

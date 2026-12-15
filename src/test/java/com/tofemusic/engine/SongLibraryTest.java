@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -168,6 +169,22 @@ class SongLibraryTest {
             }
             assertInstanceOf(SongLoadResult.NotFound.class,
                     library.loadAsync("missing").get(5, TimeUnit.SECONDS));
+        } finally {
+            library.shutdown();
+        }
+    }
+
+    @Test
+    void dotsInsideSongNamesAreNotTreatedAsExtensions() throws Exception {
+        Path dir = Files.createTempDirectory("tofemusic-normalize-dots");
+        Files.write(dir.resolve("Mr. Sandman.fake"), new byte[]{1});
+
+        SongLibrary library = new SongLibrary(dir, new SongCache(8),
+                List.of(fakeParser(new AtomicReference<>(), new AtomicInteger(), 0)), LOG);
+        try {
+            assertTrue(library.contains("Mr. Sandman"));
+            assertFalse(library.contains("Mr"), "the dot is part of the name, not an extension");
+            assertEquals(Set.of("mr. sandman"), Set.copyOf(library.listSongs()));
         } finally {
             library.shutdown();
         }

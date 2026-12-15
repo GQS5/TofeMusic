@@ -26,19 +26,27 @@ public final class BukkitActionBarDisplay implements ActionBarDisplay {
     @Override
     public void show(UUID playerId, String miniMessage) {
         Player player = Bukkit.getPlayer(playerId);
-        if (player == null || !player.isOnline()) {
+        if (player == null) {
             return;
         }
         Component component = MiniMessage.miniMessage().deserialize(miniMessage);
-        platform.runOnEntity(player, () -> player.sendActionBar(component));
+        platform.runOnEntity(player, () -> {
+            if (player.isOnline()) {
+                player.sendActionBar(component);
+            }
+        });
     }
 
     @Override
     public void clear(UUID playerId) {
         Player player = Bukkit.getPlayer(playerId);
-        if (player == null || !player.isOnline()) {
+        if (player == null) {
             return;
         }
-        platform.runOnEntity(player, () -> player.sendActionBar(Component.empty()));
+        platform.runOnEntity(player, () -> {
+            if (player.isOnline()) {
+                player.sendActionBar(Component.empty());
+            }
+        });
     }
 }

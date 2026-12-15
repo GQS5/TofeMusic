@@ -1,6 +1,7 @@
 package com.tofemusic.messages;
 
-import org.bukkit.ChatColor;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
@@ -15,6 +16,11 @@ import java.util.Map;
  * or a thrown exception.
  */
 public final class Messages {
+
+    private static final LegacyComponentSerializer AMPERSAND = LegacyComponentSerializer.builder()
+            .character('&').hexColors().useUnusualXRepeatedCharacterHexFormat().build();
+    private static final LegacyComponentSerializer SECTION = LegacyComponentSerializer.builder()
+            .character('\u00a7').hexColors().useUnusualXRepeatedCharacterHexFormat().build();
 
     private static final Map<String, String> FALLBACKS = Map.ofEntries(
             Map.entry("prefix", "&8[&bTofeMusic&8]&r "),
@@ -75,6 +81,7 @@ public final class Messages {
             Map.entry("reload.playing-none", "none"),
             Map.entry("reload.usage", "&cUsage: &f/music reload [songs|all]"),
             Map.entry("reload.unknown-scope", "&cUnknown reload scope &f{value}&c. Usage: &f/music reload [songs|all]"),
+            Map.entry("reload.restart-required", "&7config.yml and messages.yml require a server restart."),
             Map.entry("help.header", "&6&lTofeMusic &f&lv{version}&r&6:"),
             Map.entry("help.subheader", "&7Available commands:"),
             Map.entry("help.line", "&f{syntax}&7 - {description} &8({permission})"),
@@ -257,6 +264,8 @@ public final class Messages {
             Map.entry("gui.settings.auto-resume.lore", "&7Resume your last song when you rejoin."),
             Map.entry("gui.settings.auto-play-next", "&fAuto play next"),
             Map.entry("gui.settings.auto-play-next.lore", "&7Play the next song automatically."),
+            Map.entry("gui.settings.disco", "&fDisco music"),
+            Map.entry("gui.settings.disco.lore", "&7Play region/disco music while inside a disco region."),
             Map.entry("gui.settings.page-size", "&fPage size"),
             Map.entry("gui.settings.page-size.lore", "&7Songs per page in the library."),
             Map.entry("gui.settings.hint", "&7Control center"),
@@ -479,7 +488,24 @@ public final class Messages {
             Map.entry("gui.stats.state.stopped", "&7Not playing"),
             Map.entry("gui.stats.state.finished", "&7Finished"),
             Map.entry("gui.stats.time.long", "{h}h {m}m"),
-            Map.entry("gui.stats.time.short", "{m}m {s}s")
+            Map.entry("gui.stats.time.short", "{m}m {s}s"),
+
+            Map.entry("disco.player-only", "&cOnly players can use this command."),
+            Map.entry("disco.pos1", "&aDisco corner 1 set to &f{pos}&a."),
+            Map.entry("disco.pos2", "&aDisco corner 2 set to &f{pos}&a."),
+            Map.entry("disco.need-positions", "&cSet both corners first with &f/musicdisco pos1&c and &f/musicdisco pos2&c."),
+            Map.entry("disco.world-mismatch", "&cBoth corners must be in the same world."),
+            Map.entry("disco.invalid-name", "&cInvalid region name. Use letters, numbers, '-' or '_' (max 32)."),
+            Map.entry("disco.unknown-playlist", "&cUnknown server playlist &f{playlist}&c."),
+            Map.entry("disco.created", "&aDisco region &f{region}&a created with playlist &f{playlist}&a."),
+            Map.entry("disco.deleted", "&aDisco region &f{region}&a deleted."),
+            Map.entry("disco.toggled", "&aDisco region &f{region}&a is now &f{state}&a."),
+            Map.entry("disco.playlist-set", "&aDisco region &f{region}&a now plays &f{playlist}&a."),
+            Map.entry("disco.unknown-region", "&cUnknown disco region &f{region}&c."),
+            Map.entry("disco.usage", "&cUsage: &f/musicdisco <pos1|pos2|create|delete|toggle|playlist|list>"),
+            Map.entry("disco.list.header", "&6Disco regions &7({count})&6:"),
+            Map.entry("disco.list.entry", "&7- &f{region}&7: &f{playlist}&7 [{world}] {state}"),
+            Map.entry("disco.list.empty", "&7No disco regions defined.")
     );
 
     private final Map<String, String> templates;
@@ -519,13 +545,7 @@ public final class Messages {
     }
 
     public String format(String key, Map<String, String> placeholders) {
-        String message = get(key);
-        for (Map.Entry<String, String> entry : placeholders.entrySet()) {
-            String placeholder = "{" + entry.getKey() + "}";
-            String value = entry.getValue() == null ? "" : entry.getValue();
-            message = message.replace(placeholder, value);
-        }
-        return ChatColor.translateAlternateColorCodes('&', message);
+        return colorize(raw(key, placeholders));
     }
 
     public String format(String key, String... pairs) {
@@ -537,6 +557,23 @@ public final class Messages {
      * Used by the now-playing overlay, which colorizes the result itself.
      */
     public String plainFormat(String key, Map<String, String> placeholders) {
+        return raw(key, placeholders);
+    }
+
+    public String plainFormat(String key, String... pairs) {
+        return plainFormat(key, toMap(pairs));
+    }
+
+    /** Formats with the global prefix prepended (for single-line feedback). */
+    public String prefixed(String key, Map<String, String> placeholders) {
+        return colorize(get("prefix") + raw(key, placeholders));
+    }
+
+    public String prefixed(String key, String... pairs) {
+        return prefixed(key, toMap(pairs));
+    }
+
+    private String raw(String key, Map<String, String> placeholders) {
         String message = get(key);
         for (Map.Entry<String, String> entry : placeholders.entrySet()) {
             String placeholder = "{" + entry.getKey() + "}";
@@ -546,18 +583,23 @@ public final class Messages {
         return message;
     }
 
-    public String plainFormat(String key, String... pairs) {
-        return plainFormat(key, toMap(pairs));
+    /**
+     * Translates legacy color codes with Adventure and returns the section-sign
+     * form Bukkit's string APIs still expect.
+     */
+    public static String colorize(String text) {
+        return SECTION.serialize(toComponent(text));
     }
 
-    /** Formats with the global prefix prepended (for single-line feedback). */
-    public String prefixed(String key, Map<String, String> placeholders) {
-        String prefix = get("prefix");
-        return ChatColor.translateAlternateColorCodes('&', prefix + format(key, placeholders));
-    }
-
-    public String prefixed(String key, String... pairs) {
-        return prefixed(key, toMap(pairs));
+    /**
+     * Parses a legacy string into an Adventure component. Accepts both
+     * {@code &}-coded templates and already-translated section-sign text.
+     */
+    public static Component toComponent(String text) {
+        if (text == null) {
+            return Component.empty();
+        }
+        return (text.indexOf('\u00a7') >= 0 ? SECTION : AMPERSAND).deserialize(text);
     }
 
     private static Map<String, String> toMap(String... pairs) {

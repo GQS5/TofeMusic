@@ -161,7 +161,7 @@ public final class TestSongs {
     }
 
     private static void writeString(OutputStream out, String value) throws IOException {
-        byte[] bytes = value == null ? new byte[0] : value.getBytes(StandardCharsets.ISO_8859_1);
+        byte[] bytes = value == null ? new byte[0] : value.getBytes(StandardCharsets.UTF_8);
         writeInt(out, bytes.length);
         out.write(bytes);
     }

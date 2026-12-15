@@ -17,7 +17,7 @@ public final class TofeMusicConfig {
     private String guiOverlayStyle = "bossbar";
     private int guiNowPlayingTimeoutSeconds = 5;
     private List<String> guiOverlayGradient = List.of("ff0000", "00ff00", "0000ff");
-    private int guiPageSize = 24;
+    private int guiPageSize = 12;
     private boolean guiMiniPlayerEnabled = false;
     private int guiAccentArgb = 0xFF55FFFF;
     private String guiFrameMaterial = "accent";
@@ -44,7 +44,7 @@ public final class TofeMusicConfig {
         if (gradient != null && !gradient.isEmpty()) {
             guiOverlayGradient = List.copyOf(gradient);
         }
-        guiPageSize = Math.max(1, config.getInt("gui.page-size", 24));
+        guiPageSize = Math.max(1, config.getInt("gui.page-size", 12));
         guiMiniPlayerEnabled = config.getBoolean("gui.mini-player", false);
         String accentHex = config.getString("gui.accent-color", "55ffff");
         guiAccentArgb = parseHexColor(accentHex);

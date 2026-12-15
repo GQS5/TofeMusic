@@ -95,6 +95,7 @@ reload:
   playing-none: "none"
   usage: "&cUsage: &f/music reload [songs|all]"
   unknown-scope: "&cUnknown reload scope &f{value}&c. Usage: &f/music reload [songs|all]"
+  restart-required: "&7config.yml and messages.yml require a server restart."
 
 help:
   header: "&6&lTofeMusic &f&lv{version}&r&6:"
@@ -275,6 +276,8 @@ gui:
     auto-resume.lore: "&7Resume your last song when you rejoin."
     auto-play-next: "&fAuto play next"
     auto-play-next.lore: "&7Play the next song automatically."
+    disco: "&fDisco music"
+    disco.lore: "&7Play region/disco music while inside a disco region."
     page-size: "&fPage size"
     page-size.lore: "&7Songs per page in the library."
     hint: "&7Left-click: next value · Right-click: previous value"
@@ -438,3 +441,22 @@ gui:
     enabled: "Enabled"
     disabled: "Disabled"
     highlight: "&e{value}"
+
+disco:
+  player-only: "&cOnly players can use this command."
+  pos1: "&aDisco corner 1 set to &f{pos}&a."
+  pos2: "&aDisco corner 2 set to &f{pos}&a."
+  need-positions: "&cSet both corners first with &f/musicdisco pos1&c and &f/musicdisco pos2&c."
+  world-mismatch: "&cBoth corners must be in the same world."
+  invalid-name: "&cInvalid region name. Use letters, numbers, '-' or '_' (max 32)."
+  unknown-playlist: "&cUnknown server playlist &f{playlist}&c."
+  created: "&aDisco region &f{region}&a created with playlist &f{playlist}&a."
+  deleted: "&aDisco region &f{region}&a deleted."
+  toggled: "&aDisco region &f{region}&a is now &f{state}&a."
+  playlist-set: "&aDisco region &f{region}&a now plays &f{playlist}&a."
+  unknown-region: "&cUnknown disco region &f{region}&c."
+  usage: "&cUsage: &f/musicdisco <pos1|pos2|create|delete|toggle|playlist|list>"
+  list:
+    header: "&6Disco regions &7({count})&6:"
+    entry: "&7- &f{region}&7: &f{playlist}&7 [{world}] {state}"
+    empty: "&7No disco regions defined."

@@ -30,18 +30,24 @@ public final class SettingsService implements SettingsAPI {
 
     @Override
     public PlayerSettings next(UUID playerId, SettingKey key) {
-        PlayerSettings current = store.getOrCreate(playerId);
-        PlayerSettings updated = current.next(key);
-        store.put(playerId, updated);
-        return updated;
+        PlayerSettings updated = store.update(playerId, current -> current.next(key));
+        return updated != null ? updated : store.getOrCreate(playerId);
     }
 
     @Override
     public PlayerSettings previous(UUID playerId, SettingKey key) {
-        PlayerSettings current = store.getOrCreate(playerId);
-        PlayerSettings updated = current.previous(key);
-        store.put(playerId, updated);
-        return updated;
+        PlayerSettings updated = store.update(playerId, current -> current.previous(key));
+        return updated != null ? updated : store.getOrCreate(playerId);
+    }
+
+    /** Loads the player's data into memory (called on join). */
+    public void preload(UUID playerId) {
+        store.preload(playerId);
+    }
+
+    /** Drops the player's in-memory data after pending work landed (called on quit). */
+    public void unload(UUID playerId) {
+        store.unload(playerId);
     }
 
     /** Flushes pending writes and shuts down the persistence I/O thread. */

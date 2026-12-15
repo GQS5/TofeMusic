@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets;
 
 final class NbsBinaryReader implements AutoCloseable {
 
-    private static final Charset STRING_CHARSET = StandardCharsets.ISO_8859_1;
+    private static final Charset STRING_CHARSET = StandardCharsets.UTF_8;
 
     private final InputStream in;
 

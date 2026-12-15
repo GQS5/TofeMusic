@@ -25,6 +25,13 @@ public final class FoliaPlatformScheduler implements PlatformScheduler {
 
     @Override
     public void runOnEntity(Entity entity, Runnable task) {
-        entity.getScheduler().run(plugin, ignored -> task.run(), null);
+        runOnEntity(entity, task, null);
+    }
+
+    @Override
+    public void runOnEntity(Entity entity, Runnable task, Runnable retired) {
+        entity.getScheduler().run(plugin,
+                ignored -> task.run(),
+                retired);
     }
 }

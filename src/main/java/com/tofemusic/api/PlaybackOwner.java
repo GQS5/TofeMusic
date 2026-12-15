@@ -31,5 +31,24 @@ public interface PlaybackOwner {
 
     Optional<PlaybackSession> getSession(UUID playerId);
 
+    /**
+     * Non-blocking session read. Production implementations override this;
+     * the default is a synchronous fallback for simple/test owners and must
+     * not be called from a server region thread when it blocks.
+     */
+    default CompletableFuture<Optional<PlaybackSession>> getSessionAsync(UUID playerId) {
+        return CompletableFuture.completedFuture(getSession(playerId));
+    }
+
+    /** True when the caller already runs on the playback owner thread. */
+    default boolean isOwnerThread() {
+        return true;
+    }
+
+    /** Runs {@code task} on the playback owner thread (inline by default). */
+    default void executeOnOwner(Runnable task) {
+        task.run();
+    }
+
     Collection<String> listSongs();
 }

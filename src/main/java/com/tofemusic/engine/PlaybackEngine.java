@@ -273,7 +273,9 @@ public final class PlaybackEngine {
             try {
                 action.invoke(listener);
             } catch (RuntimeException e) {
-                e.printStackTrace();
+                java.util.logging.Logger.getLogger("TofeMusic").log(
+                        java.util.logging.Level.WARNING,
+                        "TofeMusic: playback listener " + listener.getClass().getName() + " threw", e);
             }
         }
     }

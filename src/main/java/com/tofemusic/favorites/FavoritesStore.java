@@ -1,5 +1,7 @@
 package com.tofemusic.favorites;
 
+import com.tofemusic.storage.PlayerDataCache;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -11,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -21,14 +24,17 @@ import java.util.logging.Logger;
  * ({@code TofeMusic-FavoritesIO}) so neither the plugin main thread nor the
  * playback owner thread ever blocks on disk. Writes are atomic (temp file +
  * {@code ATOMIC_MOVE}) and queued in order; in-memory state is the read source
- * of truth and is always updated synchronously before a write is queued.
+ * of truth and is updated synchronously before a write is queued.
+ *
+ * <p>In-memory entries are evicted on quit and reloaded on join through the
+ * shared {@link PlayerDataCache}, so memory tracks active players only.</p>
  */
 public final class FavoritesStore {
 
     private final Path directory;
     private final ExecutorService ioExecutor;
     private final Logger logger;
-    private final ConcurrentHashMap<UUID, Set<String>> favorites = new ConcurrentHashMap<>();
+    private final PlayerDataCache<Set<String>> favorites;
 
     public FavoritesStore(Path directory, Logger logger) {
         this.directory = directory;
@@ -38,6 +44,10 @@ public final class FavoritesStore {
             thread.setDaemon(true);
             return thread;
         });
+        this.favorites = new PlayerDataCache<>(ioExecutor,
+                this::readFile,
+                () -> ConcurrentHashMap.newKeySet(),
+                this::scheduleSave);
     }
 
     /** Synchronous load of every favorites file. Called once at enable time. */
@@ -68,57 +78,86 @@ public final class FavoritesStore {
             logger.warning("TofeMusic: skipping non-player favorites file " + fileName);
             return;
         }
-        try {
-            String content = Files.readString(path, StandardCharsets.UTF_8);
-            Set<String> ids = FavoritesYaml.deserialize(content);
-            favorites.put(playerId, newConcurrentKeySet(ids));
-        } catch (FavoritesFormatException | IOException e) {
-            logger.log(Level.WARNING, "TofeMusic: skipping unreadable favorites file " + fileName + ": "
-                    + (e.getMessage() == null ? e : e.getMessage()));
+        Set<String> loaded = readFile(playerId);
+        if (loaded != null) {
+            favorites.putLoaded(playerId, loaded);
         }
     }
 
-    private static Set<String> newConcurrentKeySet(Set<String> source) {
-        Set<String> set = ConcurrentHashMap.newKeySet();
-        set.addAll(source);
-        return set;
+    private Set<String> readFile(UUID playerId) {
+        Path path = directory.resolve(playerId + ".yml");
+        if (!Files.isRegularFile(path)) {
+            return null;
+        }
+        try {
+            String content = Files.readString(path, StandardCharsets.UTF_8);
+            Set<String> set = ConcurrentHashMap.newKeySet();
+            set.addAll(FavoritesYaml.deserialize(content));
+            return set;
+        } catch (FavoritesFormatException | IOException e) {
+            logger.log(Level.WARNING, "TofeMusic: skipping unreadable favorites file "
+                    + path.getFileName() + ": " + (e.getMessage() == null ? e : e.getMessage()));
+            return null;
+        }
+    }
+
+    private void scheduleSave(UUID playerId, Set<String> value) {
+        Path target = directory.resolve(playerId + ".yml");
+        String content = FavoritesYaml.serialize(value);
+        ioExecutor.execute(() -> writeFile(target, content));
     }
 
     public boolean contains(UUID playerId, String songId) {
         if (playerId == null) {
             return false;
         }
-        Set<String> set = favorites.get(playerId);
+        Set<String> set = favorites.peek(playerId);
         return set != null && set.contains(songId);
     }
 
     /** Adds a favorite; returns true when it was newly added. */
-    public synchronized boolean add(UUID playerId, String songId) {
+    public boolean add(UUID playerId, String songId) {
         if (playerId == null || songId == null || songId.isBlank()) {
             return false;
         }
-        Set<String> set = favorites.computeIfAbsent(playerId, ignored -> ConcurrentHashMap.newKeySet());
-        boolean changed = set.add(songId);
-        if (changed) {
-            scheduleSave(playerId, set);
-        }
-        return changed;
+        AtomicBoolean changed = new AtomicBoolean();
+        favorites.mutate(playerId, set -> {
+            changed.set(set.add(songId));
+            return set;
+        });
+        return changed.get();
     }
 
     /** Removes a favorite; returns true when it was present. */
-    public synchronized boolean remove(UUID playerId, String songId) {
-        if (playerId == null) {
+    public boolean remove(UUID playerId, String songId) {
+        if (playerId == null || songId == null) {
             return false;
         }
-        Set<String> set = favorites.get(playerId);
-        if (set == null) {
+        AtomicBoolean changed = new AtomicBoolean();
+        favorites.mutate(playerId, set -> {
+            changed.set(set.remove(songId));
+            return set;
+        });
+        return changed.get();
+    }
+
+    /** Adds or removes the song atomically; returns its new state. */
+    public boolean toggle(UUID playerId, String songId) {
+        if (playerId == null || songId == null || songId.isBlank()) {
             return false;
         }
-        boolean changed = set.remove(songId);
-        if (changed) {
-            scheduleSave(playerId, set);
-        }
-        return changed;
+        AtomicBoolean state = new AtomicBoolean();
+        favorites.mutate(playerId, set -> {
+            if (set.contains(songId)) {
+                set.remove(songId);
+                state.set(false);
+            } else {
+                set.add(songId);
+                state.set(true);
+            }
+            return set;
+        });
+        return state.get();
     }
 
     /** An immutable snapshot of the player's favorite song ids. */
@@ -126,7 +165,7 @@ public final class FavoritesStore {
         if (playerId == null) {
             return Set.of();
         }
-        Set<String> set = favorites.get(playerId);
+        Set<String> set = favorites.peek(playerId);
         return set == null ? Set.of() : Set.copyOf(set);
     }
 
@@ -134,8 +173,18 @@ public final class FavoritesStore {
         if (playerId == null) {
             return 0;
         }
-        Set<String> set = favorites.get(playerId);
+        Set<String> set = favorites.peek(playerId);
         return set == null ? 0 : set.size();
+    }
+
+    /** Loads the player's data into memory (called on join). */
+    public void preload(UUID playerId) {
+        favorites.preload(playerId);
+    }
+
+    /** Drops the player's in-memory data after pending work landed (called on quit). */
+    public void unload(UUID playerId) {
+        favorites.unload(playerId);
     }
 
     /** Waits for all queued writes to land. Called on disable. */
@@ -150,12 +199,6 @@ public final class FavoritesStore {
     public void shutdown() {
         flush();
         ioExecutor.shutdownNow();
-    }
-
-    private void scheduleSave(UUID playerId, Set<String> set) {
-        Path target = directory.resolve(playerId + ".yml");
-        String content = FavoritesYaml.serialize(set);
-        ioExecutor.execute(() -> writeFile(target, content));
     }
 
     private void writeFile(Path target, String content) {

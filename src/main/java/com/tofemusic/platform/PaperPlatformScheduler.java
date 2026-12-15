@@ -14,7 +14,7 @@ public final class PaperPlatformScheduler implements PlatformScheduler {
     @Override
     public Task runRepeating(Runnable task, long periodTicks) {
         var bukkitTask = plugin.getServer().getScheduler()
-                .runTaskTimer(plugin, task, periodTicks, periodTicks);
+                .runTaskTimer(plugin, task, 1L, periodTicks);
         return bukkitTask::cancel;
     }
 

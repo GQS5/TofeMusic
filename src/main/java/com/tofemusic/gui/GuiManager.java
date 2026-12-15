@@ -9,7 +9,6 @@ import com.tofemusic.favorites.FavoritesAPI;
 import com.tofemusic.gui.input.AnvilPrompt;
 import com.tofemusic.gui.render.IconFactory;
 import com.tofemusic.gui.render.InventoryRenderer;
-import com.tofemusic.gui.render.ItemActionMap;
 import com.tofemusic.gui.view.ConfirmView;
 import com.tofemusic.gui.view.CreatePlaylistView;
 import com.tofemusic.gui.view.MainMenuView;
@@ -88,8 +87,7 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
 
         IconFactory iconFactory = new IconFactory(settings.frameMaterial());
         InventoryRenderer renderer = new InventoryRenderer(iconFactory);
-        ItemActionMap itemActions = new ItemActionMap();
-        this.controller = new GuiController(views, renderer, itemActions, messages, settings, musicAPI,
+        this.controller = new GuiController(views, renderer, messages, settings, musicAPI,
                 playlistAPI, platform, anvilPrompt, favoritesAPI, statsAPI, settingsAPI);
 
         musicAPI.addListener(this);
@@ -163,6 +161,18 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
     public void shutdown() {
         musicAPI.removeListener(this);
         playlistAPI.removeListener(this);
+        for (Map.Entry<UUID, PlayerGui> entry : guis.entrySet()) {
+            anvilPrompt.close(entry.getKey());
+            Player player = playerLookup.apply(entry.getKey());
+            if (player == null) {
+                continue;
+            }
+            try {
+                platform.runOnEntity(player, player::closeInventory);
+            } catch (RuntimeException e) {
+                logger.log(Level.FINE, "TofeMusic: could not close GUI inventory during shutdown", e);
+            }
+        }
         guis.clear();
     }
 
@@ -228,11 +238,11 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
             return;
         }
         Player player = playerLookup.apply(playerId);
-        if (player == null || !player.isOnline()) {
+        if (player == null) {
             return;
         }
         platform.runOnEntity(player, () -> {
-            if (gui.inventory() != null) {
+            if (player.isOnline() && gui.inventory() != null) {
                 controller.refreshBar(player, gui);
             }
         });
@@ -261,10 +271,13 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
                 continue;
             }
             Player player = playerLookup.apply(entry.getKey());
-            if (player == null || !player.isOnline()) {
+            if (player == null) {
                 continue;
             }
             platform.runOnEntity(player, () -> {
+                if (!player.isOnline()) {
+                    return;
+                }
                 if ("stats".equals(gui.view())) {
                     controller.refreshStatsLive(player, gui);
                 } else if ("now-playing".equals(gui.view())) {

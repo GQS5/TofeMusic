@@ -24,7 +24,8 @@ gui:
   # Persistent action bar showing the current song and progress to every
   # listener for the whole song duration. Set false to disable it.
   action-bar: true
-  # Now-playing notification channel: actionbar, bossbar, or off.
+  # Default now-playing notification channel: actionbar, bossbar, or off.
+  # Players can override the channel and disable the overlay from the Settings menu.
   overlay-style: bossbar
   # How long the now-playing toast stays visible (seconds).
   now-playing-timeout-seconds: 5
@@ -34,8 +35,8 @@ gui:
     - "ff0000"
     - "00ff00"
     - "0000ff"
-  # Number of songs per page in the song browser (fixed 7x3 card grid).
-  page-size: 21
+  # Number of songs per page in the song browser (max 12 for the 9x2 content grid).
+  page-size: 12
   # Future: persistent actionbar mini-player. Not active in v0.5.0.
   mini-player: false
   # Accent color for the main menu, as a hex RGB string (no # prefix).

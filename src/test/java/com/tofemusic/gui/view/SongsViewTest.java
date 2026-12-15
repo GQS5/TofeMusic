@@ -69,6 +69,17 @@ class SongsViewTest {
     }
 
     @Test
+    void oversizedRequestedPageSizeIsClampedToTheGrid() {
+        ViewRequest request = new ViewRequest("songs", 1, null, 0L, 0xFF55FFFF, 24, Set.of(),
+                songsFor(names(30)));
+        assertEquals(Slots.PAGE_SIZE, request.pageSize());
+
+        MenuPage page = view.render(messages, request);
+        assertEquals("song-11", page.slots().get(Slots.cardSlot(11)).item().name(),
+                "the last grid card holds song 11, not an overflowing song");
+    }
+
+    @Test
     void fullLibraryCapsAtTwelveRowsPerPage() {
         MenuPage page = render(1, songsFor(names(30)));
         int rowCount = 0;

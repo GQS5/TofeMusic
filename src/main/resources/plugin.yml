@@ -10,11 +10,14 @@ commands:
   music:
     description: TofeMusic player commands.
     usage: /<command> <play|stop|pause|resume|list|info|playlist|reload|gui|help>
-    permission: tofemusic.use
   musicdev:
     description: TofeMusic development and testing commands.
     usage: /<command> <play|stop|pause|resume|info|reload> [song]
     permission: tofemusic.dev
+  musicdisco:
+    description: Manage disco regions.
+    usage: /<command> <pos1|pos2|create|delete|toggle|playlist|list>
+    permission: tofemusic.disco
 
 permissions:
   tofemusic.use:
@@ -61,6 +64,10 @@ permissions:
       tofemusic.playlist: true
       tofemusic.reload: true
       tofemusic.gui: true
+      tofemusic.disco: true
+  tofemusic.disco:
+    description: Manage disco regions.
+    default: op
   tofemusic.dev:
     description: Access to TofeMusic development commands.
     default: op
