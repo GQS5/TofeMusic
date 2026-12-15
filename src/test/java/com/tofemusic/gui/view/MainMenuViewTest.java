@@ -121,18 +121,15 @@ class MainMenuViewTest {
     }
 
     @Test
-    void searchCardIsRemovedFromMain() {
+    void searchCardOpensSearchFromMain() {
         Messages messages = Messages.defaults();
         Set<String> perms = Set.of("tofemusic.play", "tofemusic.playlist");
         ViewRequest request = new ViewRequest("main", 1, null, 0L, 0xFF55FFFF, 24, perms);
         MenuPage page = view.render(messages, request);
 
-        List<MenuSlot> slots = page.slots();
-        for (int i = Slots.CONTENT_FIRST; i <= Slots.CONTENT_LAST; i++) {
-            if (slots.get(i).item().name().contains("Search")) {
-                assertTrue(false, "Search should no longer be on the main menu");
-            }
-        }
+        int slot = findSlotNamed(page, "Search");
+        assertTrue(slot >= 0, "Search card should be on the main menu");
+        assertInstanceOf(MenuAction.Search.class, page.actionAt(slot));
     }
 
     @Test
@@ -250,8 +247,8 @@ class MainMenuViewTest {
                 enabledCount++;
             }
         }
-        assertEquals(5, enabledCount,
-                "Songs, Favorites, Playlists, Statistics and Settings should all be clickable");
+        assertEquals(6, enabledCount,
+                "Songs, Favorites, Playlists, Statistics, Settings and Search should all be clickable");
     }
 
     @Test

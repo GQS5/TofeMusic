@@ -102,8 +102,9 @@ public final class PlaylistView implements MenuView {
                 .paging(prev, indicator, next)
                 .primary(primary, primaryAction);
         for (int i = 0; i < slice.items().size(); i++) {
+            int position = (slice.page() - 1) * request.pageSize() + i + 1;
             builder.slot(Slots.cardSlot(i), rows.get(i),
-                    new MenuAction.PlaySong(slice.items().get(i)));
+                    new MenuAction.PlayPlaylistAt(playlistName, position));
         }
         return builder.build();
     }

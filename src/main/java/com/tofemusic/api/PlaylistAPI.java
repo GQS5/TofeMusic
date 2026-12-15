@@ -49,6 +49,11 @@ public interface PlaylistAPI {
 
     CompletableFuture<PlaylistResult> start(UUID playerId, String name);
 
+    /** Starts a playlist at a 1-based song index (clamped to the playlist bounds). */
+    default CompletableFuture<PlaylistResult> startAt(UUID playerId, String name, int index) {
+        return start(playerId, name);
+    }
+
     CompletableFuture<PlaylistResult> stop(UUID playerId);
 
     CompletableFuture<PlaylistResult> pause(UUID playerId);

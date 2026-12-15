@@ -52,6 +52,10 @@ debug:
   # Near-zero overhead when false.
   playback-profiler: false
 
+playlists:
+  # Maximum number of personal playlists each player (or the server scope) can keep.
+  max-per-player: 5
+
 playback:
   fade:
     # When true, songs fade in on start and fade out on stop or transition.

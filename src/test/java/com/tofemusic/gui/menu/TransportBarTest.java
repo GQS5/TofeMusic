@@ -88,6 +88,25 @@ class TransportBarTest {
     }
 
     @Test
+    void directSessionShowsSessionRepeatAndRandomShuffle() {
+        TransportContext ctx = new TransportContext(PlaybackState.PLAYING, "song-1", false,
+                PlaylistRepeat.NONE, false, false, 0, 0, com.tofemusic.model.RepeatMode.ALL);
+        BarLayout bar = TransportBar.build(messages, ctx);
+        assertTrue(item(bar, Slots.BAR_REPEAT).name().contains("All"),
+                "direct session shows its own repeat mode: " + item(bar, Slots.BAR_REPEAT).name());
+        assertTrue(item(bar, Slots.BAR_SHUFFLE).name().contains("Random"),
+                "direct session shuffle means a random song");
+    }
+
+    @Test
+    void idleTrackControlsAreVisuallyDisabled() {
+        BarLayout bar = TransportBar.build(messages, TransportContext.idle());
+        assertTrue(item(bar, Slots.BAR_PREV).lore().get(0).contains("Unavailable"));
+        assertTrue(item(bar, Slots.BAR_NEXT).lore().get(0).contains("Unavailable"));
+        assertTrue(item(bar, Slots.BAR_FAVORITE).lore().get(0).contains("Unavailable"));
+    }
+
+    @Test
     void favoriteShowsOnStateWhenCurrentSongIsFavorite() {
         TransportContext ctx = new TransportContext(PlaybackState.PLAYING, "song-1",
                 true, PlaylistRepeat.NONE, false, true, 0, 0);

@@ -427,14 +427,18 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
 
     private void help(CommandSender sender, String topic) {
         if (topic == null) {
-            deliver(sender, MusicHelpFormatter.help(messages, version));
+            List<String> lines = new ArrayList<>(MusicHelpFormatter.help(messages, version));
+            if (sender.hasPermission("tofemusic.disco")) {
+                lines.add(messages.format("help.disco"));
+            }
+            deliver(sender, lines);
         } else {
             deliver(sender, MusicHelpFormatter.helpFor(messages, version, topic));
         }
     }
 
     private boolean guard(CommandSender sender, MusicSubcommand sub) {
-        if (!sender.hasPermission(sub.permission())) {
+        if (sub.permission() != null && !sender.hasPermission(sub.permission())) {
             deliver(sender, messages.prefixed("errors.no-permission", "permission", sub.permission()));
             return false;
         }

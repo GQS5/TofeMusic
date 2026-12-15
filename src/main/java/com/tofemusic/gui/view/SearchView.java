@@ -52,7 +52,7 @@ public final class SearchView implements MenuView {
         MenuItem artists = new MenuItem(Icon.of(IconRegistry.ARTIST), messages.format("gui.search.artists"),
                 List.of(messages.format("gui.search.artists.lore")));
         MenuItem genres = new MenuItem(Icon.of(IconRegistry.SONGS), messages.format("gui.search.genres"),
-                List.of(messages.format("gui.search.genres.lore")));
+                List.of(messages.format("gui.search.genres.lore"), messages.format("gui.soon")));
         MenuItem favorites = new MenuItem(Icon.of(IconRegistry.FAVORITE), messages.format("gui.search.favorites"),
                 List.of(messages.format("gui.search.favorites.lore")));
         MenuItem recommended = new MenuItem(Icon.of(IconRegistry.NOW_PLAYING), messages.format("gui.search.recommended"),

@@ -106,6 +106,8 @@ help:
   detail.description: "&6{description}"
   detail.syntax: "&7Example: &f{value}"
   detail.permission: "&7Permission: &f{value}"
+  no-permission: "none"
+  disco: "&7Disco regions: &f/musicdisco <pos1|pos2|create|delete|toggle|playlist|list>"
   desc:
     play: "Play a song"
     stop: "Stop the current song"
@@ -195,6 +197,7 @@ gui:
   title: "&bTofeMusic"
   disabled: "&cThe GUI is disabled in the server config."
   loading: "&fLoading…"
+  soon: "&7Coming soon."
   error:
     retry: "&fRetry"
   bar:
@@ -219,6 +222,12 @@ gui:
     favorite.lore: "&7Toggle favorite for the current song."
     shuffle: "&fShuffle"
     shuffle.lore: "&7Random order."
+    shuffle.playlist: "&fPlaylist shuffle"
+    shuffle.random: "&fRandom song"
+    prev.disabled: "&8Previous"
+    next.disabled: "&8Next"
+    favorite.disabled: "&8Favorite"
+    disabled.lore: "&8Unavailable right now."
     status:
       title: "&fNow playing"
       status: "{marker} &f{song}"
@@ -460,3 +469,30 @@ disco:
     header: "&6Disco regions &7({count})&6:"
     entry: "&7- &f{region}&7: &f{playlist}&7 [{world}] {state}"
     empty: "&7No disco regions defined."
+
+musicdev:
+  usage: "&cUsage: &f/musicdev {sub}"
+  play:
+    started: "&aNow playing &f{song}&a by &f{author}&a (&f{notes}&a notes, &f{ticks}&a ticks)."
+    failed: "&cCould not start playback: &f{reason}"
+  autotest:
+    start: "&7Autotest: playing &f{song}&7 for &f{player}&7."
+    playing: "&7Autotest: &f{song}&7 (&f{notes}&7 notes, &f{ticks}&7 ticks)."
+    unknown: "&cAutotest: unknown song &f{song}&c."
+    parse-failed: "&cAutotest: could not parse &f{song}&c: &f{reason}"
+    failed: "&cAutotest failed: &f{reason}"
+  song:
+    unknown: "&cUnknown song &f{song}&c. Available: &f{songs}"
+    load-failed: "&cCould not load &f{song}&c: &f{reason}"
+  info:
+    header: "&6Song &f{song}&6:"
+    title: "&7  Title: &f{title}&7 | Author: &f{author}&7 | Original: &f{original}"
+    tempo: "&7  Tempo: &f{tempo}&7 tps | Format &fv{format}"
+    length: "&7  Length: &f{ticks}&7 ticks (&f~{seconds}s&7)"
+    layers: "&7  Layers: &f{layers}&7 | Notes: &f{notes}&7 | Loop: &f{loop}"
+    instruments: "&7  Instruments: &f{instruments}"
+    cache: "&7Cache: &f{size}&7/&f{max}&7 | Hits: &f{hits}&7 | Misses: &f{misses}&7 | Evictions: &f{evictions}"
+    session: "&7Active session: &f{state}&7 progress &f{progress}%"
+  reload:
+    done: "&aSong library reloaded. &f{count}&a song(s) available."
+    failed: "&cReload failed: &f{reason}"

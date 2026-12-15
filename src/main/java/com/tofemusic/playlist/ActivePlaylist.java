@@ -54,6 +54,10 @@ final class ActivePlaylist {
         return effectiveOrder.isEmpty();
     }
 
+    synchronized int size() {
+        return effectiveOrder.size();
+    }
+
     synchronized UUID playerId() {
         return playerId;
     }

@@ -932,6 +932,16 @@ class PlaylistCoordinatorTest {
         }
     }
 
+    @Test
+    void startAtBeginsFromTheRequestedSong() throws Exception {
+        try (Fixture fixture = new Fixture(3)) {
+            seedPlaylist(fixture, "p", "song0", "song1", "song2");
+            PlaylistResult result = fixture.coordinator.startAt(PID, "p", 3).get(5, TimeUnit.SECONDS);
+            assertInstanceOf(PlaylistResult.Started.class, result);
+            awaitTrue(() -> activeSongIs(fixture, "song2") != null, "starts at song2");
+        }
+    }
+
     private final class FixtureWithSettings implements AutoCloseable {
 
         final TestSongs.FakePlatform platform = new TestSongs.FakePlatform();

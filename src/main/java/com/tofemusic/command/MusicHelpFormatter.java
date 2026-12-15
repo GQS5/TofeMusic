@@ -22,7 +22,7 @@ public final class MusicHelpFormatter {
             lines.add(messages.format("help.line",
                     "syntax", "/music " + sub.syntax(),
                     "description", messages.get(sub.descriptionKey()),
-                    "permission", sub.permission()));
+                    "permission", sub.permission() == null ? messages.get("help.no-permission") : sub.permission()));
         }
         lines.add(messages.format("help.footer"));
         return lines;

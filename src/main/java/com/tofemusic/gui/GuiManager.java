@@ -49,8 +49,12 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
     private final MusicAPI musicAPI;
     private final PlaylistAPI playlistAPI;
     private final Map<UUID, PlayerGui> guis = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastClick = new ConcurrentHashMap<>();
     private final Function<UUID, Player> playerLookup;
     private long lastStatsTick;
+
+    /** Minimum gap between two GUI actions from the same player. */
+    private static final long CLICK_COOLDOWN_MS = 150;
 
     public GuiManager(MusicAPI musicAPI, PlaylistAPI playlistAPI, PlatformScheduler platform,
                       Messages messages, GuiSettings settings, Logger logger, AnvilPrompt anvilPrompt,
@@ -116,6 +120,7 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
 
     public void close(Player player) {
         UUID id = player.getUniqueId();
+        lastClick.remove(id);
         anvilPrompt.close(id);
         PlayerGui gui = guis.remove(id);
         if (gui != null) {
@@ -141,6 +146,11 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
         if (gui.currentPage() == null) {
             return;
         }
+        long now = System.currentTimeMillis();
+        Long previous = lastClick.put(player.getUniqueId(), now);
+        if (previous != null && now - previous < CLICK_COOLDOWN_MS) {
+            return;
+        }
         MenuAction action = gui.currentPage().actionAt(slot);
         if (action instanceof MenuAction.Close) {
             player.closeInventory();
@@ -154,6 +164,7 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
             action = new MenuAction.PreviousSetting(key);
         }
         if (action != null) {
+            player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 0.5f, 1.0f);
             controller.handle(player, gui, action);
         }
     }
@@ -174,6 +185,7 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
             }
         }
         guis.clear();
+        lastClick.clear();
     }
 
     // ------------------------------------------------------------------

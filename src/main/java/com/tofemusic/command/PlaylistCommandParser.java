@@ -30,11 +30,13 @@ public final class PlaylistCommandParser {
         return switch (action) {
             case STATUS, LIST, STOP, PAUSE, RESUME, NEXT, PREVIOUS -> ParsedCommand.playlist(action, List.of());
             case CREATE, DELETE, SHOW, CLEAR, PLAY -> requireTokens(action, rest, 1);
-            case RENAME -> requireTokens(action, rest, 2);
-            case ADD -> requireTokens(action, rest, 2);
+            case RENAME -> parseRename(action, rest);
+            case ADD -> parseAdd(action, rest);
             case REMOVE -> parseRemove(action, rest);
-            case SHUFFLE -> parseShuffle(action, rest);
-            case REPEAT -> parseRepeat(action, rest);
+            case SHUFFLE -> parseOption(action, rest, java.util.Set.of("on", "off"),
+                    "playlist.errors.shuffle-value");
+            case REPEAT -> parseOption(action, rest, java.util.Set.of("none", "all", "one"),
+                    "playlist.errors.repeat-value");
             case HELP -> ParsedCommand.playlist(action, topic(rest));
         };
     }
@@ -80,40 +82,80 @@ public final class PlaylistCommandParser {
         return name;
     }
 
-    private static ParsedCommand parseShuffle(PlaylistAction action, String[] rest) {
+    /**
+     * Rename: the first quoted-or-single token is the old name, everything
+     * after it is the new name. {@code rename "My Mix" New Name} works.
+     */
+    private static ParsedCommand parseRename(PlaylistAction action, String[] rest) {
+        List<String> tokens = tokenize(rest);
+        if (tokens.size() < 2) {
+            return usage(action);
+        }
+        String from = tokens.get(0);
+        String to = String.join(" ", tokens.subList(1, tokens.size()));
+        return ParsedCommand.playlist(action, List.of(from, to));
+    }
+
+    /** Add: the first quoted-or-single token is the playlist, the rest is the song. */
+    private static ParsedCommand parseAdd(PlaylistAction action, String[] rest) {
+        List<String> tokens = tokenize(rest);
+        if (tokens.size() < 2) {
+            return usage(action);
+        }
+        String name = tokens.get(0);
+        String song = String.join(" ", tokens.subList(1, tokens.size()));
+        return ParsedCommand.playlist(action, List.of(name, song));
+    }
+
+    /**
+     * Shuffle/repeat: when the last token is a known value it is the option and
+     * everything before it is the playlist name; otherwise the whole input is
+     * the playlist name and the option is toggled.
+     */
+    private static ParsedCommand parseOption(PlaylistAction action, String[] rest,
+                                             java.util.Set<String> values, String errorKey) {
         if (rest.length < 1) {
             return usage(action);
         }
-        if (rest.length >= 2) {
-            String value = rest[1].toLowerCase(Locale.ROOT);
-            if (!value.equals("on") && !value.equals("off")) {
-                return ParsedCommand.error("playlist.errors.shuffle-value", Map.of("value", rest[1]));
+        String last = rest[rest.length - 1].toLowerCase(Locale.ROOT);
+        if (values.contains(last)) {
+            String name = String.join(" ", java.util.Arrays.copyOf(rest, rest.length - 1)).trim();
+            if (name.isEmpty()) {
+                return usage(action);
             }
-            return ParsedCommand.playlist(action, lowercased(rest));
+            return ParsedCommand.playlist(action, List.of(name, last));
         }
-        return ParsedCommand.playlist(action, tokens(rest));
+        return ParsedCommand.playlist(action, List.of(String.join(" ", rest)));
     }
 
-    private static ParsedCommand parseRepeat(PlaylistAction action, String[] rest) {
-        if (rest.length < 1) {
-            return usage(action);
-        }
-        if (rest.length >= 2) {
-            String value = rest[1].toLowerCase(Locale.ROOT);
-            if (!value.equals("none") && !value.equals("all") && !value.equals("one")) {
-                return ParsedCommand.error("playlist.errors.repeat-value", Map.of("value", rest[1]));
+    /**
+     * Splits already space-split Bukkit args into logical tokens, honoring
+     * double quotes so a playlist name with spaces stays one token.
+     */
+    static List<String> tokenize(String[] tokens) {
+        List<String> result = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean inQuotes = false;
+        for (String token : tokens) {
+            for (int i = 0; i < token.length(); i++) {
+                char c = token.charAt(i);
+                if (c == '"') {
+                    inQuotes = !inQuotes;
+                } else {
+                    current.append(c);
+                }
             }
-            return ParsedCommand.playlist(action, lowercased(rest));
+            if (inQuotes) {
+                current.append(' ');
+            } else if (current.length() > 0) {
+                result.add(current.toString());
+                current.setLength(0);
+            }
         }
-        return ParsedCommand.playlist(action, tokens(rest));
-    }
-
-    private static List<String> lowercased(String[] rest) {
-        List<String> normalized = new ArrayList<>(List.of(rest));
-        if (!normalized.isEmpty()) {
-            normalized.set(normalized.size() - 1, normalized.get(normalized.size() - 1).toLowerCase(Locale.ROOT));
+        if (current.length() > 0) {
+            result.add(current.toString().trim());
         }
-        return List.copyOf(normalized);
+        return result;
     }
 
     private static List<String> topic(String[] rest) {

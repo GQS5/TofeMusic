@@ -9,7 +9,7 @@ author: Tofe
 commands:
   music:
     description: TofeMusic player commands.
-    usage: /<command> <play|stop|pause|resume|list|info|playlist|reload|gui|help>
+    usage: /<command> <play|stop|pause|resume|list|info|playlist|reload|gui|toggle|help>
   musicdev:
     description: TofeMusic development and testing commands.
     usage: /<command> <play|stop|pause|resume|info|reload> [song]

@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-15
+
+### Added
+
+- Search card on the main menu.
+- Configurable personal playlist cap: `playlists.max-per-player` in `config.yml`.
+- Playlist rows start playback at the clicked song (`PlaylistAPI#startAt`).
+
+### Changed
+
+- The transport bar reflects context: playlist repeat/shuffle while a playlist is active, session repeat/random song otherwise.
+- Unavailable transport controls render as visually disabled.
+- `/music help` is available without a permission and mentions `/musicdisco`.
+- `/musicdev` output is localized through `messages.yml`.
+- GUI clicks play a click sound and are throttled to one action per 150 ms.
+- Display-only GUI buttons (lyrics, genres) say "Coming soon".
+
+### Fixed
+
+- Playlist commands handle multi-word names for `add`, `rename`, `shuffle` and `repeat` (quoted names supported).
+- `/music stop` during a fade could fire two stopped events.
+
 ## [0.7.0] - 2026-12-15
 
 Includes the unreleased 4-row GUI work that followed `v0.6.1-alpha`.

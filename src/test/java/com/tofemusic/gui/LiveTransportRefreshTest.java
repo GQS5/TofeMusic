@@ -419,7 +419,7 @@ class LiveTransportRefreshTest {
             assertEquals(PlaylistRepeat.ONE, ctx.playlistRepeat());
             assertTrue(ctx.playlistShuffle());
             assertOnlyBarSlotsChange(beforePlaylist.get(i), guis.get(i).currentPage(),
-                    Slots.BAR_REPEAT, Slots.BAR_PREV, Slots.BAR_NEXT, Slots.BAR_STATUS);
+                    Slots.BAR_REPEAT, Slots.BAR_PREV, Slots.BAR_NEXT, Slots.BAR_SHUFFLE, Slots.BAR_STATUS);
         }
     }
 

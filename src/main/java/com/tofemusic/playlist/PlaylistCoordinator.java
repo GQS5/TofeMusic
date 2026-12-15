@@ -62,6 +62,7 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
     private final Random random;
     private final SettingsAPI settingsApi;
     private final long fadeDelayMillis;
+    private final int maxPlaylists;
     private final ScheduledExecutorService delayScheduler;
     private final Map<UUID, ActivePlaylist> active = new ConcurrentHashMap<>();
     private final Map<UUID, PlaylistAPI> ownerViews = new ConcurrentHashMap<>();
@@ -82,17 +83,28 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
 
     public PlaylistCoordinator(PlaybackOwner engine, PlaylistStore store, Logger logger, SettingsAPI settingsApi,
                                long fadeDelayMillis) {
-        this(engine, store, logger, new Random(), settingsApi, fadeDelayMillis);
+        this(engine, store, logger, new Random(), settingsApi, fadeDelayMillis, MAX_PLAYLISTS);
+    }
+
+    public PlaylistCoordinator(PlaybackOwner engine, PlaylistStore store, Logger logger, SettingsAPI settingsApi,
+                               long fadeDelayMillis, int maxPlaylists) {
+        this(engine, store, logger, new Random(), settingsApi, fadeDelayMillis, maxPlaylists);
     }
 
     PlaylistCoordinator(PlaybackOwner engine, PlaylistStore store, Logger logger, Random random,
                         SettingsAPI settingsApi, long fadeDelayMillis) {
+        this(engine, store, logger, random, settingsApi, fadeDelayMillis, MAX_PLAYLISTS);
+    }
+
+    PlaylistCoordinator(PlaybackOwner engine, PlaylistStore store, Logger logger, Random random,
+                        SettingsAPI settingsApi, long fadeDelayMillis, int maxPlaylists) {
         this.engine = engine;
         this.store = store;
         this.logger = logger;
         this.random = random;
         this.settingsApi = settingsApi;
         this.fadeDelayMillis = fadeDelayMillis;
+        this.maxPlaylists = Math.max(1, maxPlaylists);
         this.delayScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "TofeMusic-PlaylistDelay");
             t.setDaemon(true);
@@ -114,8 +126,8 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
         try {
             String valid = PlaylistNames.validateName(name);
             synchronized (crudLock) {
-                if (store.size(scoped) >= MAX_PLAYLISTS) {
-                    return CompletableFuture.completedFuture(new PlaylistResult.LimitReached(MAX_PLAYLISTS));
+                if (store.size(scoped) >= maxPlaylists) {
+                    return CompletableFuture.completedFuture(new PlaylistResult.LimitReached(maxPlaylists));
                 }
                 Playlist playlist = new Playlist(valid, List.of(), PlaylistRepeat.NONE, false);
                 return store.createIfAbsent(scoped, playlist)
@@ -403,6 +415,15 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
     }
 
     public CompletableFuture<PlaylistResult> startFor(UUID playerId, UUID owner, String name) {
+        return startAtFor(playerId, owner, name, 1);
+    }
+
+    @Override
+    public CompletableFuture<PlaylistResult> startAt(UUID playerId, String name, int index) {
+        return startAtFor(playerId, PlaylistStore.SERVER_OWNER, name, index);
+    }
+
+    public CompletableFuture<PlaylistResult> startAtFor(UUID playerId, UUID owner, String name, int index) {
         UUID scoped = scope(owner);
         Optional<Playlist> stored = store.get(scoped, name);
         if (stored.isEmpty()) {
@@ -416,12 +437,13 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
                 || (settingsApi != null && settingsApi.getSettings(playerId).shuffle());
         ActivePlaylist activePlaylist = new ActivePlaylist(playerId, scoped, playlist.getName(),
                 playlist.getSongIds(), playlist.getRepeat(), effectiveShuffle, random);
+        int zeroBased = Math.min(Math.max(0, index - 1), Math.max(0, activePlaylist.size() - 1));
         activePlaylist.markRestarting();
         ActivePlaylist replaced = active.put(playerId, activePlaylist);
         if (replaced != null) {
             engine.stopAsync(playerId);
         }
-        return playAt(playerId, activePlaylist, 0,
+        return playAt(playerId, activePlaylist, zeroBased,
                 PlaylistResult.Started::new, "playlist.errors.no-playable");
     }
 
@@ -910,6 +932,11 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
         @Override
         public CompletableFuture<PlaylistResult> start(UUID playerId, String name) {
             return startFor(playerId, owner, name);
+        }
+
+        @Override
+        public CompletableFuture<PlaylistResult> startAt(UUID playerId, String name, int index) {
+            return startAtFor(playerId, owner, name, index);
         }
 
         @Override

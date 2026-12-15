@@ -168,6 +168,9 @@ class GuiNavigationTest {
                 assertNotNull(slot.action(), "Statistics card should have an action");
                 assertInstanceOf(MenuAction.Open.class, slot.action());
                 assertEquals("stats", ((MenuAction.Open) slot.action()).viewId());
+            } else if (slot.item().name().contains("Search")) {
+                assertNotNull(slot.action(), "Search card should have an action");
+                assertInstanceOf(MenuAction.Search.class, slot.action());
             } else if (!"filler".equals(slot.item().icon().key())) {
                 assertNull(slot.action(), "Coming-soon card [" + slot.item().name() + "] must be disabled");
             }

@@ -126,7 +126,8 @@ public final class TofeMusicPlugin extends JavaPlugin {
         PlaylistStore playlistStore = new PlaylistStore(playlistsDirectory, getLogger());
         playlistStore.loadAll();
         long fadeDelayMs = fadeConfig.fadeEnabled() ? fadeConfig.fadeDurationMillis() : 0;
-        playlistCoordinator = new PlaylistCoordinator(musicAPI, playlistStore, getLogger(), settingsService, fadeDelayMs);
+        playlistCoordinator = new PlaylistCoordinator(musicAPI, playlistStore, getLogger(), settingsService,
+                fadeDelayMs, config.getMaxPlaylistsPerPlayer());
         musicAPI.addListener(playlistCoordinator);
         musicAPI.addListener(fadeManager);
 
@@ -149,14 +150,14 @@ public final class TofeMusicPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(
                 new PlayerDataListener(musicAPI, settingsService, favoritesService, statsTracker), this);
 
-        MusicDevCommand command = new MusicDevCommand(musicAPI, platform);
+        Messages messages = loadMessages();
+
+        MusicDevCommand command = new MusicDevCommand(musicAPI, platform, messages);
         PluginCommand pluginCommand = getCommand("musicdev");
         if (pluginCommand != null) {
             pluginCommand.setExecutor(command);
             pluginCommand.setTabCompleter(command);
         }
-
-        Messages messages = loadMessages();
         GuiSettings guiSettings = new GuiSettings(
                 config.isGuiEnabled(),
                 overlayStyle,

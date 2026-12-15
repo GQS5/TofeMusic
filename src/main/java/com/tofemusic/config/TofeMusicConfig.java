@@ -22,6 +22,7 @@ public final class TofeMusicConfig {
     private int guiAccentArgb = 0xFF55FFFF;
     private String guiFrameMaterial = "accent";
     private boolean playbackProfilerEnabled;
+    private int maxPlaylistsPerPlayer = 5;
 
     private boolean fadeEnabled = true;
     private long fadeDurationMs = 2000;
@@ -51,6 +52,7 @@ public final class TofeMusicConfig {
         guiFrameMaterial = config.getString("gui.frame-material", "black_stained_glass_pane");
 
         playbackProfilerEnabled = config.getBoolean("debug.playback-profiler", false);
+        maxPlaylistsPerPlayer = Math.max(1, config.getInt("playlists.max-per-player", 5));
 
         fadeEnabled = config.getBoolean("playback.fade.enabled", true);
         fadeDurationMs = Math.max(100, config.getLong("playback.fade.duration", 2000));
@@ -134,6 +136,11 @@ public final class TofeMusicConfig {
 
     public boolean isPlaybackProfilerEnabled() {
         return playbackProfilerEnabled;
+    }
+
+    /** Maximum number of playlists a single owner (player or the server) may keep. */
+    public int getMaxPlaylistsPerPlayer() {
+        return maxPlaylistsPerPlayer;
     }
 
     public boolean isFadeEnabled() {

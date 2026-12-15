@@ -91,7 +91,7 @@ public final class NowPlayingView implements MenuView {
 
         MenuItem lyrics = new MenuItem(Icon.of(IconRegistry.LYRICS),
                 messages.format("gui.now-playing.lyrics"),
-                List.of(messages.format("gui.now-playing.lyrics.lore")));
+                List.of(messages.format("gui.now-playing.lyrics.lore"), messages.format("gui.soon")));
 
         MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.now-playing.breadcrumb"));
         MenuItem back = new MenuItem(Icon.of(IconRegistry.BACK), messages.format("gui.nav.back"),

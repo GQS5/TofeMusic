@@ -152,6 +152,7 @@ final class GuiController {
             case MenuAction.Cancel() -> cancel(player, gui);
             case MenuAction.SelectSongForPlaylist(String songName) -> toggleSelection(player, gui, songName);
             case MenuAction.PlayPlaylist(String name) -> playPlaylist(player, gui, name);
+            case MenuAction.PlayPlaylistAt(String name, int index) -> playPlaylistAt(player, gui, name, index);
             case MenuAction.StopPlaylist() -> stopPlaylist(player, gui);
             case MenuAction.SelectAllSongs() -> selectAllSongs(player, gui);
             case MenuAction.ClearAllSongs() -> clearSelection(player, gui);
@@ -311,7 +312,7 @@ final class GuiController {
         boolean favorite = currentSongId != null
                 && favoritesAPI.list(player.getUniqueId()).contains(currentSongId);
         return new TransportContext(state, currentSongId, playlistActive, repeat, shuffle, favorite,
-                positionSeconds, lengthSeconds);
+                positionSeconds, lengthSeconds, musicAPI.getRepeat(player.getUniqueId()));
     }
 
     private void renderPlain(Player player, PlayerGui gui, MenuView view, long token, SongsData songs) {
@@ -1400,6 +1401,13 @@ final class GuiController {
                 render(player, gui, gui.view(), gui.page());
             });
         });
+    }
+
+    /** Playlist row click: start the playlist at the clicked song. */
+    private void playPlaylistAt(Player player, PlayerGui gui, String name, int index) {
+        playlists(player).startAt(player.getUniqueId(), name, index)
+                .whenComplete((result, error) -> onEntityIfOnline(player,
+                        () -> render(player, gui, gui.view(), gui.page())));
     }
 
     /** Playlist primary Stop: stop the player's active session. */

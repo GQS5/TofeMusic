@@ -20,7 +20,9 @@ class MusicHelpFormatterTest {
         for (MusicSubcommand sub : MusicSubcommand.values()) {
             String joined = String.join("\n", lines);
             assertTrue(joined.contains("/music " + sub.syntax()), "help mentions " + sub.sub());
-            assertTrue(joined.contains(sub.permission()), "help shows permission " + sub.permission());
+            if (sub.permission() != null) {
+                assertTrue(joined.contains(sub.permission()), "help shows permission " + sub.permission());
+            }
         }
     }
 

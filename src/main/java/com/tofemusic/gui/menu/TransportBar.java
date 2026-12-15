@@ -26,15 +26,20 @@ public final class TransportBar {
                         List.of(messages.format("gui.bar.close.lore"))),
                 new MenuAction.Close()));
 
+        String repeatMode = ctx.playlistActive()
+                ? repeatName(messages, ctx.playlistRepeat())
+                : repeatName(messages, ctx.sessionRepeat());
         slots.add(MenuSlot.of(Slots.BAR_REPEAT,
                 new MenuItem(Icon.of(IconRegistry.REPEAT),
-                        messages.format("gui.bar.repeat", "mode", repeatName(messages, ctx.playlistRepeat())),
+                        messages.format("gui.bar.repeat", "mode", repeatMode),
                         List.of(messages.format("gui.bar.repeat.lore"))),
                 new MenuAction.Repeat()));
 
         slots.add(MenuSlot.of(Slots.BAR_PREV,
-                new MenuItem(Icon.of(IconRegistry.PREV), messages.format("gui.bar.prev"),
-                        List.of(messages.format("gui.bar.prev.lore"))),
+                ctx.playlistActive()
+                        ? new MenuItem(Icon.of(IconRegistry.PREV), messages.format("gui.bar.prev"),
+                                List.of(messages.format("gui.bar.prev.lore")))
+                        : disabled(messages, IconRegistry.PREV, "gui.bar.prev.disabled"),
                 ctx.playlistActive() ? new MenuAction.PreviousTrack() : null));
 
         MenuItem playPause = playing
@@ -45,25 +50,35 @@ public final class TransportBar {
         slots.add(MenuSlot.of(Slots.BAR_PLAY, playPause, new MenuAction.PlayPause()));
 
         slots.add(MenuSlot.of(Slots.BAR_NEXT,
-                new MenuItem(Icon.of(IconRegistry.NEXT), messages.format("gui.bar.next"),
-                        List.of(messages.format("gui.bar.next.lore"))),
+                ctx.playlistActive()
+                        ? new MenuItem(Icon.of(IconRegistry.NEXT), messages.format("gui.bar.next"),
+                                List.of(messages.format("gui.bar.next.lore")))
+                        : disabled(messages, IconRegistry.NEXT, "gui.bar.next.disabled"),
                 ctx.playlistActive() ? new MenuAction.NextTrack() : null));
 
         slots.add(MenuSlot.of(Slots.BAR_FAVORITE,
-                new MenuItem(Icon.of(IconRegistry.FAVORITE),
-                        ctx.currentSongFavorite()
-                                ? messages.format("gui.bar.favorite.on")
-                                : messages.format("gui.bar.favorite"),
-                        List.of(messages.format("gui.bar.favorite.lore"))),
+                ctx.hasActiveSession()
+                        ? new MenuItem(Icon.of(IconRegistry.FAVORITE),
+                                ctx.currentSongFavorite()
+                                        ? messages.format("gui.bar.favorite.on")
+                                        : messages.format("gui.bar.favorite"),
+                                List.of(messages.format("gui.bar.favorite.lore")))
+                        : disabled(messages, IconRegistry.FAVORITE, "gui.bar.favorite.disabled"),
                 ctx.hasActiveSession() ? new MenuAction.FavoriteCurrent() : null));
 
         slots.add(MenuSlot.of(Slots.BAR_SHUFFLE,
-                new MenuItem(Icon.of(IconRegistry.SHUFFLE), messages.format("gui.bar.shuffle"),
+                new MenuItem(Icon.of(IconRegistry.SHUFFLE),
+                        messages.format(ctx.playlistActive() ? "gui.bar.shuffle.playlist" : "gui.bar.shuffle.random"),
                         List.of(messages.format("gui.bar.shuffle.lore"))),
                 new MenuAction.Shuffle()));
 
         slots.add(MenuSlot.of(Slots.BAR_STATUS, statusItem(messages, ctx), new MenuAction.Open("now-playing")));
         return new BarLayout(slots);
+    }
+
+    private static MenuItem disabled(Messages messages, String iconKey, String reasonKey) {
+        return new MenuItem(Icon.of(iconKey), messages.format(reasonKey),
+                List.of(messages.format("gui.bar.disabled.lore")));
     }
 
     private static MenuItem statusItem(Messages messages, TransportContext ctx) {
@@ -93,6 +108,11 @@ public final class TransportBar {
     }
 
     private static String repeatName(Messages messages, PlaylistRepeat repeat) {
+        String mode = repeat == null ? "none" : repeat.name().toLowerCase(Locale.ROOT);
+        return messages.format("gui.bar.repeat.mode." + mode);
+    }
+
+    private static String repeatName(Messages messages, com.tofemusic.model.RepeatMode repeat) {
         String mode = repeat == null ? "none" : repeat.name().toLowerCase(Locale.ROOT);
         return messages.format("gui.bar.repeat.mode." + mode);
     }

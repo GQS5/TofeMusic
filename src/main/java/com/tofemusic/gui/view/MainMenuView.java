@@ -26,7 +26,8 @@ public final class MainMenuView implements MenuView {
             new Destination(1, "favorites", "gui.main.favorites", "gui.main.favorites.lore", IconRegistry.FAVORITE, null),
             new Destination(2, "playlists", "gui.main.playlists", "gui.main.playlists.lore", IconRegistry.PLAYLISTS, "tofemusic.playlist"),
             new Destination(3, "stats", "gui.main.statistics", "gui.main.statistics.lore", IconRegistry.STATISTICS, null),
-            new Destination(4, "settings", "gui.main.settings", "gui.main.settings.lore", IconRegistry.SETTINGS, null)
+            new Destination(4, "settings", "gui.main.settings", "gui.main.settings.lore", IconRegistry.SETTINGS, null),
+            new Destination(5, "search", "gui.main.search", "gui.main.search.lore", IconRegistry.SEARCH, null)
     );
 
     @Override

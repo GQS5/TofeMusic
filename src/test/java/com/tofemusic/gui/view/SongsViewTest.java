@@ -235,7 +235,7 @@ class SongsViewTest {
         assertInstanceOf(MenuAction.Shuffle.class, page.actionAt(Slots.BAR_SHUFFLE));
         assertInstanceOf(MenuAction.Search.class, page.actionAt(Slots.PRIMARY));
         assertTrue(page.slots().get(Slots.BAR_REPEAT).item().name().contains("Repeat"));
-        assertTrue(page.slots().get(Slots.BAR_SHUFFLE).item().name().contains("Shuffle"));
+        assertTrue(page.slots().get(Slots.BAR_SHUFFLE).item().name().contains("Random"));
         assertTrue(page.slots().get(Slots.PRIMARY).item().name().contains("Search"));
     }
 

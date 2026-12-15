@@ -99,22 +99,33 @@ class PlaylistCommandParserTest {
         assertEquals(List.of("p", "on"), parse("playlist", "shuffle", "p", "on").args());
         assertEquals(List.of("p", "off"), parse("playlist", "shuffle", "p", "OFF").args());
         assertEquals(List.of("p"), parse("playlist", "shuffle", "p").args(), "value optional");
-        assertEquals("playlist.errors.shuffle-value",
-                error("playlist", "shuffle", "p", "sometimes").messageKey());
+        assertEquals(List.of("My Cool Playlist", "on"),
+                parse("playlist", "shuffle", "My", "Cool", "Playlist", "on").args(),
+                "multi-word names work when a value is present");
+        assertEquals(List.of("p sometimes"), parse("playlist", "shuffle", "p", "sometimes").args(),
+                "an unknown trailing token is part of the name");
     }
 
     @Test
     void repeatValidatesValue() {
         assertEquals(List.of("p", "all"), parse("playlist", "repeat", "p", "all").args());
-        assertEquals("playlist.errors.repeat-value",
-                error("playlist", "repeat", "p", "twice").messageKey());
+        assertEquals(List.of("My Playlist", "one"),
+                parse("playlist", "repeat", "My", "Playlist", "one").args());
+        assertEquals(List.of("p twice"), parse("playlist", "repeat", "p", "twice").args(),
+                "an unknown trailing token is part of the name");
     }
 
     @Test
     void addParsesPlaylistAndSong() {
         ParsedCommand.Playlist playlist = parse("playlist", "add", "p", "My", "Song");
-        assertEquals(List.of("p", "My", "Song"), playlist.args());
+        assertEquals(List.of("p", "My Song"), playlist.args());
         assertEquals("playlist.errors.usage", error("playlist", "add", "p").messageKey());
+    }
+
+    @Test
+    void renameSupportsQuotedMultiWordNames() {
+        assertEquals(List.of("Old Name", "New Name"),
+                parse("playlist", "rename", "\"Old", "Name\"", "New", "Name").args());
     }
 
     @Test

@@ -95,7 +95,8 @@ public final class MusicTabCompleter {
     private static List<String> allowedSubcommands(Predicate<String> hasPermission, String prefix) {
         List<String> result = new ArrayList<>();
         for (MusicSubcommand sub : MusicSubcommand.values()) {
-            if (hasPermission.test(sub.permission()) && startsWithIgnoreCase(sub.sub(), prefix)) {
+            if ((sub.permission() == null || hasPermission.test(sub.permission()))
+                    && startsWithIgnoreCase(sub.sub(), prefix)) {
                 result.add(sub.sub());
             }
         }

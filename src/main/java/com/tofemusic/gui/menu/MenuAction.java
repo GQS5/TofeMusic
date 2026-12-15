@@ -7,7 +7,8 @@ public sealed interface MenuAction permits MenuAction.Open, MenuAction.Back, Men
         MenuAction.OpenPlaylists, MenuAction.CreatePlaylist, MenuAction.OpenPlaylist,
         MenuAction.EditPlaylist, MenuAction.RenamePlaylist, MenuAction.DeletePlaylist,
         MenuAction.ClearPlaylist, MenuAction.Confirm, MenuAction.Cancel,
-        MenuAction.SelectSongForPlaylist, MenuAction.PlayPlaylist, MenuAction.StopPlaylist,
+        MenuAction.SelectSongForPlaylist, MenuAction.PlayPlaylist, MenuAction.PlayPlaylistAt,
+        MenuAction.StopPlaylist,
         MenuAction.SelectAllSongs, MenuAction.ClearAllSongs, MenuAction.NextSetting,
         MenuAction.PreviousSetting, MenuAction.PlayPause, MenuAction.PreviousTrack,
         MenuAction.NextTrack, MenuAction.FavoriteCurrent {
@@ -79,6 +80,9 @@ public sealed interface MenuAction permits MenuAction.Open, MenuAction.Back, Men
 
     /** Playlist view primary Play; starts playing the named playlist. */
     record PlayPlaylist(String name) implements MenuAction {}
+
+    /** Playlist row click; starts the named playlist at a 1-based song index. */
+    record PlayPlaylistAt(String name, int index) implements MenuAction {}
 
     /** Playlist view primary Stop; stops the player's active playlist session. */
     record StopPlaylist() implements MenuAction {}
