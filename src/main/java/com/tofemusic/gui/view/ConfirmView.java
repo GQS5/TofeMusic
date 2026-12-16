@@ -6,18 +6,14 @@ import com.tofemusic.gui.menu.MenuAction;
 import com.tofemusic.gui.menu.MenuItem;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.PageState;
-import com.tofemusic.gui.menu.Slots;
-import com.tofemusic.gui.menu.TransportBar;
 import com.tofemusic.messages.Messages;
 
 import java.util.List;
 
 /**
  * The generic confirmation screen reused for every destructive or commit action
- * (delete playlist, clear playlist, editor save/overwrite). Renders only what
- * the controller puts in {@link ConfirmData}: a title, a lore line, and
- * Confirm/Cancel labels. Confirm fires the pending action; Cancel (or Back)
- * abandons it without an API call.
+ * (delete playlist, clear playlist, editor save/overwrite). Confirm fires the
+ * pending action; Cancel (or Back) abandons it without an API call.
  */
 public final class ConfirmView implements MenuView {
 
@@ -55,15 +51,11 @@ public final class ConfirmView implements MenuView {
                 List.of(messages.format("gui.confirm.cancel.lore")));
         MenuItem ok = new MenuItem(Icon.of(IconRegistry.CONFIRM), confirmLabel,
                 List.of(messages.format("gui.confirm.confirm.lore")));
-        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.confirm.breadcrumb"));
-        return new MenuPage.Builder(ID, PARENT_ID)
+
+        return MenuFrame.titled(messages, request, ID, PARENT_ID, messages.format("gui.confirm.breadcrumb"))
                 .state(PageState.CONFIRM)
-                .breadcrumb(messages.format("gui.confirm.breadcrumb"))
-                .accent(request.accentArgb())
-                .bar(TransportBar.build(messages, request.transport()))
-                .content(List.of(illustration))
-                .header(header)
-                .slot(Slots.BACK, cancel, new MenuAction.Cancel())
+                .center(illustration)
+                .back(cancel, new MenuAction.Cancel())
                 .primary(ok, new MenuAction.Confirm())
                 .build();
     }

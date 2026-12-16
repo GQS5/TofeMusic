@@ -5,6 +5,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * One rendered screen: a full 54-slot model made of the fixed header, the
+ * content grid and the permanent transport bar. Views build pages through the
+ * {@link Builder}; the renderer only ever reads the finished page.
+ */
 public final class MenuPage {
 
     private final String id;
@@ -81,9 +86,9 @@ public final class MenuPage {
 
     /**
      * A copy of this page with the player bar rebuilt from {@code bar}; every
-     * non-bar slot (header, content, context) is preserved exactly. Used to
-     * refresh only the bar on live transport changes so the rest of the page
-     * stays untouched (and the diff renders only the changed bar slots).
+     * non-bar slot (header and content) is preserved exactly. Used to refresh
+     * only the bar on live transport changes so the rest of the page stays
+     * untouched (and the diff renders only the changed bar slots).
      */
     public MenuPage withBar(BarLayout bar) {
         Builder copy = new Builder(id, parentId)
@@ -147,8 +152,8 @@ public final class MenuPage {
         }
 
         /**
-         * Fills the content row (row 2) with up to {@link Slots#PAGE_SIZE}
-         * cards. Card {@code i} lands in {@link Slots#cardSlot(int)}.
+         * Fills the content grid with up to {@link Slots#PAGE_SIZE} cards.
+         * Card {@code i} lands in {@link Slots#cardSlot(int)}.
          */
         public Builder content(List<MenuItem> contentItems) {
             if (contentItems == null) {
@@ -159,6 +164,16 @@ public final class MenuPage {
                 slots.put(slot, MenuSlot.of(slot, contentItems.get(i)));
             }
             return this;
+        }
+
+        /** A single card in the visual centre of the content grid. */
+        public Builder center(MenuItem item) {
+            return slot(Slots.centerSlot(), item);
+        }
+
+        /** A single clickable card in the visual centre of the content grid. */
+        public Builder center(MenuItem item, MenuAction action) {
+            return slot(Slots.centerSlot(), item, action);
         }
 
         public Builder slot(int slot, MenuItem item) {
@@ -175,43 +190,23 @@ public final class MenuPage {
             return this;
         }
 
-        /** A dynamic context-row control (row 3). Offset 0 = slot 21. */
-        public Builder context(int slotOffset, MenuItem item, MenuAction action) {
-            int actual = Slots.CONTEXT_FIRST + slotOffset;
-            if (actual >= Slots.CONTEXT_FIRST && actual <= Slots.CONTEXT_LAST) {
-                slots.put(actual, MenuSlot.of(actual, item, action));
-            }
-            return this;
-        }
-
-        /** A display-only context-row item (row 3). Offset 0 = slot 21. */
-        public Builder context(int slotOffset, MenuItem item) {
-            return context(slotOffset, item, null);
-        }
-
-        /** Fills the dynamic context row (21-26) with display-only items. */
-        public Builder contextRow(List<MenuItem> items) {
-            if (items == null) {
-                return this;
-            }
-            for (int i = 0; i < items.size() && Slots.CONTEXT_FIRST + i <= Slots.CONTEXT_LAST; i++) {
-                context(i, items.get(i));
-            }
-            return this;
-        }
-
         public Builder back(MenuItem item) {
             slots.put(Slots.BACK, MenuSlot.of(Slots.BACK, item, new MenuAction.Back()));
             return this;
         }
 
-        public Builder breadcrumb(MenuItem item) {
-            slots.put(Slots.BREADCRUMB, MenuSlot.of(Slots.BREADCRUMB, item));
+        public Builder back(MenuItem item, MenuAction action) {
+            slots.put(Slots.BACK, MenuSlot.of(Slots.BACK, item, action));
             return this;
         }
 
-        public Builder currentPage(MenuItem item) {
-            slots.put(Slots.CURRENT_PAGE, MenuSlot.of(Slots.CURRENT_PAGE, item));
+        public Builder title(MenuItem item) {
+            slots.put(Slots.TITLE, MenuSlot.of(Slots.TITLE, item));
+            return this;
+        }
+
+        public Builder pageIndicator(MenuItem item) {
+            slots.put(Slots.PAGE_INDICATOR, MenuSlot.of(Slots.PAGE_INDICATOR, item));
             return this;
         }
 
@@ -221,10 +216,10 @@ public final class MenuPage {
             return this;
         }
 
-        /** A header left-cluster control (slots 1-3). Offset 0 = slot 1. */
-        public Builder headerContext(int slotOffset, MenuItem item, MenuAction action) {
-            int actual = Slots.HEADER_CONTEXT_FIRST + slotOffset;
-            if (actual >= Slots.HEADER_CONTEXT_FIRST && actual <= Slots.HEADER_CONTEXT_LAST) {
+        /** A header secondary action (slots 1-3). Offset 0 = slot 1. */
+        public Builder secondary(int slotOffset, MenuItem item, MenuAction action) {
+            int actual = Slots.SECONDARY_FIRST + slotOffset;
+            if (actual >= Slots.SECONDARY_FIRST && actual <= Slots.SECONDARY_LAST) {
                 slots.put(actual, MenuSlot.of(actual, item, action));
             }
             return this;
@@ -235,7 +230,7 @@ public final class MenuPage {
             return this;
         }
 
-        /** Fills the permanent player bar (27-34) from a {@link BarLayout}. */
+        /** Fills the permanent player bar (45-53) from a {@link BarLayout}. */
         public Builder bar(BarLayout bar) {
             if (bar == null) {
                 return this;
@@ -249,20 +244,8 @@ public final class MenuPage {
         }
 
         public Builder paging(MenuItem prev, MenuItem indicator, MenuItem next) {
-            slots.put(Slots.PAGE_PREV, MenuSlot.of(Slots.PAGE_PREV, prev, new MenuAction.PreviousPage()));
-            slots.put(Slots.CURRENT_PAGE, MenuSlot.of(Slots.CURRENT_PAGE, indicator));
-            slots.put(Slots.PAGE_NEXT, MenuSlot.of(Slots.PAGE_NEXT, next, new MenuAction.NextPage()));
-            return this;
-        }
-
-        public Builder header(MenuItem item) {
-            slots.put(Slots.BREADCRUMB, MenuSlot.of(Slots.BREADCRUMB, item));
-            return this;
-        }
-
-        public Builder hints(MenuItem item) {
-            slots.put(Slots.CONTEXT_FIRST, MenuSlot.of(Slots.CONTEXT_FIRST, item));
-            return this;
+            pageIndicator(indicator);
+            return pageArrows(prev, next);
         }
 
         Map<Integer, MenuSlot> buildSlots() {
@@ -274,20 +257,20 @@ public final class MenuPage {
         }
 
         /**
-         * Locks the permanent player bar: every built page must carry the
-         * transport actions on slots 27-33 so no view can accidentally drop it.
+         * Locks the permanent player bar: every built page must carry the nine
+         * transport slots so no view can accidentally drop or move one.
          */
         private void requireBar() {
-            int[] barActions = {Slots.BAR_CLOSE, Slots.BAR_REPEAT, Slots.BAR_PLAY,
-                    Slots.BAR_SHUFFLE};
-            for (int slot : barActions) {
+            int[] withAction = {Slots.BAR_CLOSE, Slots.BAR_REPEAT, Slots.BAR_PLAY,
+                    Slots.BAR_SHUFFLE, Slots.BAR_NOW_PLAYING};
+            for (int slot : withAction) {
                 MenuSlot entry = slots.get(slot);
                 if (entry == null || entry.action() == null) {
                     throw new IllegalStateException("MenuPage '" + id
                             + "' is missing the player bar transport action at slot " + slot);
                 }
             }
-            for (int slot : new int[]{Slots.BAR_PREV, Slots.BAR_NEXT, Slots.BAR_FAVORITE}) {
+            for (int slot = Slots.BAR_FIRST; slot <= Slots.BAR_LAST; slot++) {
                 if (!slots.containsKey(slot)) {
                     throw new IllegalStateException("MenuPage '" + id
                             + "' is missing the player bar slot " + slot);

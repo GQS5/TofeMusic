@@ -139,7 +139,7 @@ class MainMenuViewTest {
         ViewRequest request = new ViewRequest("main", 1, null, 0L, 0xFF55FFFF, 24, perms);
         MenuPage page = view.render(messages, request);
 
-        MenuAction action = page.actionAt(Slots.BAR_STATUS);
+        MenuAction action = page.actionAt(Slots.BAR_NOW_PLAYING);
         assertNotNull(action, "now-playing should have an action in the player bar");
         assertInstanceOf(MenuAction.Open.class, action);
         assertEquals("now-playing", ((MenuAction.Open) action).viewId());
@@ -168,41 +168,46 @@ class MainMenuViewTest {
     }
 
     @Test
-    void contextStripRemainsDecorative() {
+    void emptyContentSlotsRemainDecorative() {
         Messages messages = Messages.defaults();
         ViewRequest request = requestWithPermissions();
         MenuPage page = view.render(messages, request);
 
         List<MenuSlot> slots = page.slots();
-        for (int i = Slots.CONTEXT_FIRST; i <= Slots.CONTEXT_LAST; i++) {
+        int used = 0;
+        for (int i = Slots.CONTENT_FIRST; i <= Slots.CONTENT_LAST; i++) {
             MenuSlot slot = slots.get(i);
-            assertNull(slot.action(), "context slot " + i + " carries no action");
-            assertEquals("filler", slot.item().icon().key(),
-                    "context slot " + i + " is filler by default");
+            if (!"filler".equals(slot.item().icon().key())) {
+                used++;
+                assertNotNull(slot.action(), "live card [" + slot.item().name() + "] is clickable");
+            } else {
+                assertNull(slot.action(), "empty slot " + i + " carries no action");
+            }
         }
+        assertEquals(6, used, "six destination cards fill the hub grid");
     }
 
     @Test
-    void headerRowStaysEmptyOnMain() {
+    void headerCarriesTheTitle() {
         Messages messages = Messages.defaults();
         ViewRequest request = requestWithPermissions();
         MenuPage page = view.render(messages, request);
 
-        MenuSlot headerSlot = page.slots().get(Slots.HEADER);
-        assertEquals("filler", headerSlot.item().icon().key(), "main menu row 1 stays empty");
-        assertNull(headerSlot.action(), "row 1 has no action on main");
+        MenuSlot headerSlot = page.slots().get(Slots.TITLE);
+        assertTrue(headerSlot.item().name().contains("Main"), "header shows the screen title");
+        assertNull(headerSlot.action(), "the title has no action");
     }
 
     @Test
-    void contextRowHasNoHintsChip() {
+    void secondaryHeaderSlotsStayEmptyOnMain() {
         Messages messages = Messages.defaults();
         ViewRequest request = requestWithPermissions();
         MenuPage page = view.render(messages, request);
 
-        MenuSlot hintsSlot = page.slots().get(Slots.HINTS);
+        MenuSlot hintsSlot = page.slots().get(Slots.SECONDARY_FIRST);
         assertNotNull(hintsSlot.item());
         assertEquals("filler", hintsSlot.item().icon().key(), "the old hints chip was removed");
-        assertNull(hintsSlot.action(), "the context row is display-only by default");
+        assertNull(hintsSlot.action(), "secondary header slots are empty by default");
     }
 
     @Test

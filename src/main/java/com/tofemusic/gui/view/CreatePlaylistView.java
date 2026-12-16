@@ -6,8 +6,6 @@ import com.tofemusic.gui.menu.MenuAction;
 import com.tofemusic.gui.menu.MenuItem;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.PageState;
-import com.tofemusic.gui.menu.Slots;
-import com.tofemusic.gui.menu.TransportBar;
 import com.tofemusic.messages.Messages;
 
 import java.util.List;
@@ -34,20 +32,17 @@ public final class CreatePlaylistView implements MenuView {
 
     @Override
     public MenuPage render(Messages messages, ViewRequest request) {
-        MenuItem intro = new MenuItem(Icon.of(IconRegistry.PLAYLIST), messages.format("gui.playlists.create.intro"),
+        MenuItem intro = new MenuItem(Icon.of(IconRegistry.PLAYLIST),
+                messages.format("gui.playlists.create.intro"),
                 List.of(messages.format("gui.playlists.create.intro.lore")));
         MenuItem enterName = new MenuItem(Icon.of(IconRegistry.RENAME),
                 messages.format("gui.playlists.create.enter-name"),
                 List.of(messages.format("gui.playlists.create.enter-name.lore")));
-        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.playlists.create.breadcrumb"));
-        return new MenuPage.Builder(ID, PARENT_ID)
+        return MenuFrame.titled(messages, request, ID, PARENT_ID,
+                        messages.format("gui.playlists.create.breadcrumb"))
                 .state(PageState.CONTENT)
-                .breadcrumb(messages.format("gui.playlists.create.breadcrumb"))
-                .accent(request.accentArgb())
-                .bar(TransportBar.build(messages, request.transport()))
-                .content(List.of(intro))
-                .header(header)
-                .back(PlaylistBrowserView.backItem(messages))
+                .center(intro)
+                .back(MenuFrame.backItem(messages))
                 .primary(enterName, new MenuAction.CreatePlaylist())
                 .build();
     }

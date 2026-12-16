@@ -21,6 +21,7 @@ import com.tofemusic.gui.view.MenuView;
 import com.tofemusic.gui.view.PlaylistBrowserView;
 import com.tofemusic.gui.view.PlaylistEditorView;
 import com.tofemusic.gui.view.PlaylistView;
+import com.tofemusic.gui.view.SettingsCategoryView;
 import com.tofemusic.gui.view.SettingsView;
 import com.tofemusic.gui.view.SongsView;
 import com.tofemusic.messages.Messages;
@@ -107,6 +108,7 @@ class SettingsGuiFlowTest {
         views.put("main", new MainMenuView());
         views.put("songs", new SongsView());
         views.put("settings", new SettingsView());
+        views.put("settings-category", new SettingsCategoryView());
         views.put("playlists", new PlaylistBrowserView());
         views.put("playlist", new PlaylistView());
         views.put("create-playlist", new CreatePlaylistView());
@@ -129,12 +131,17 @@ class SettingsGuiFlowTest {
         controller.handle(fakePlayer.player(), gui, new MenuAction.Open("settings"));
     }
 
+    private void openCategory(String category) {
+        controller.handle(fakePlayer.player(), gui, new MenuAction.OpenSettingsCategory(category));
+        assertEquals("settings-category", gui.view(), "category card opens its page");
+    }
+
     @Test
     void openSettingsFromMainNavigatesAndBackReturnsToMain() {
         newController();
         openSettingsFromMain();
         assertEquals("settings", gui.view(), "Settings card opens the settings view");
-        assertEquals(PlayerSettings.defaults(), settingsStore.get(fakePlayer.player().getUniqueId()),
+        assertEquals(PlayerSettings.defaults(24), settingsStore.get(fakePlayer.player().getUniqueId()),
                 "settings provisioned from the per-player snapshot");
 
         controller.handle(fakePlayer.player(), gui, new MenuAction.Back());
@@ -145,6 +152,7 @@ class SettingsGuiFlowTest {
     void leftClickOnVolumeRowAdvancesTheValueAndRerenders() {
         newController();
         openSettingsFromMain();
+        openCategory("audio");
         UUID id = fakePlayer.player().getUniqueId();
 
         controller.handle(fakePlayer.player(), gui, new MenuAction.NextSetting("VOLUME"));
@@ -162,6 +170,7 @@ class SettingsGuiFlowTest {
     void rightClickIsRemappedToPreviousInDispatch() {
         newController();
         openSettingsFromMain();
+        openCategory("playback");
         UUID id = fakePlayer.player().getUniqueId();
 
         controller.handle(fakePlayer.player(), gui, new MenuAction.NextSetting("SPEED"));
@@ -175,6 +184,7 @@ class SettingsGuiFlowTest {
     void booleanSettingTogglesOnBothClicks() {
         newController();
         openSettingsFromMain();
+        openCategory("playback");
         UUID id = fakePlayer.player().getUniqueId();
 
         controller.handle(fakePlayer.player(), gui, new MenuAction.NextSetting("SHUFFLE"));
@@ -188,10 +198,11 @@ class SettingsGuiFlowTest {
     void changesPersistThroughTheStoreAndSurviveReload() {
         newController();
         openSettingsFromMain();
+        openCategory("playback");
         UUID id = fakePlayer.player().getUniqueId();
 
         controller.handle(fakePlayer.player(), gui, new MenuAction.NextSetting("REPEAT"));
-        controller.handle(fakePlayer.player(), gui, new MenuAction.PreviousSetting("VOLUME"));
+        controller.handle(fakePlayer.player(), gui, new MenuAction.NextSetting("SHUFFLE"));
         settingsStore.flush();
 
         SettingsStore reloaded = new SettingsStore(tempDir.resolve("settings"),
@@ -199,7 +210,7 @@ class SettingsGuiFlowTest {
         reloaded.loadAll();
         PlayerSettings restored = reloaded.get(id);
         assertEquals(RepeatMode.ONE, restored.repeatMode());
-        assertEquals(90, restored.volume());
+        assertTrue(restored.shuffle());
         reloaded.shutdown();
     }
 
@@ -207,10 +218,11 @@ class SettingsGuiFlowTest {
     void unknownSettingKeyIsIgnored() {
         newController();
         openSettingsFromMain();
+        openCategory("audio");
         UUID id = fakePlayer.player().getUniqueId();
 
         controller.handle(fakePlayer.player(), gui, new MenuAction.NextSetting("BOGUS"));
-        assertEquals(PlayerSettings.defaults(), settingsStore.get(id), "unknown key changes nothing");
+        assertEquals(PlayerSettings.defaults(24), settingsStore.get(id), "unknown key changes nothing");
     }
 
     private static MenuAction actionAtContentRow(PlayerGui gui, String label) {

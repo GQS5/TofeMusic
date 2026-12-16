@@ -53,7 +53,7 @@ class SettingsServiceTest {
     @Test
     void unsetPlayerGetsDefaults() {
         SettingsService service = newService();
-        assertEquals(PlayerSettings.defaults(), service.getSettings(playerId()));
+        assertEquals(PlayerSettings.defaults(24), service.getSettings(playerId()));
     }
 
     @Test
@@ -180,13 +180,16 @@ class SettingsServiceTest {
         UUID id = playerId();
 
         PlayerSettings s = service.next(id, SettingKey.PAGE_SIZE);
-        assertEquals(12, s.pageSize(), "page size stays on the only configured value");
+        assertEquals(27, s.pageSize(), "the configured default (24 -> 18) advances to the next size");
 
         s = service.next(id, SettingKey.PAGE_SIZE);
-        assertEquals(12, s.pageSize(), "page size remains stable when cycled again");
+        assertEquals(36, s.pageSize(), "page size advances through the allowed values");
+
+        s = service.next(id, SettingKey.PAGE_SIZE);
+        assertEquals(9, s.pageSize(), "page size wraps back to the smallest value");
 
         s = service.previous(id, SettingKey.PAGE_SIZE);
-        assertEquals(12, s.pageSize(), "backward cycling also stays on the configured value");
+        assertEquals(36, s.pageSize(), "backward cycling reverses the step");
     }
 
     @Test
@@ -226,7 +229,7 @@ class SettingsServiceTest {
         PlayerSettings after = service.next(id, SettingKey.VOLUME);
 
         assertNotSame(before, after, "next returns a new snapshot");
-        assertEquals(PlayerSettings.defaults(), before, "the original snapshot is untouched");
+        assertEquals(PlayerSettings.defaults(24), before, "the original snapshot is untouched");
 
         PlayerSettings again = service.next(id, SettingKey.VOLUME);
         assertEquals(after.volume(), again.volume(), "stored snapshot advances from the previous change");
@@ -256,7 +259,7 @@ class SettingsServiceTest {
         PlayerSettings snapshot = service.getSettings(id);
         service.next(id, SettingKey.SPEED);
         service.next(id, SettingKey.SPEED);
-        assertEquals(PlayerSettings.defaults(), snapshot,
+        assertEquals(PlayerSettings.defaults(24), snapshot,
                 "a snapshot taken before mutations never changes");
     }
 }

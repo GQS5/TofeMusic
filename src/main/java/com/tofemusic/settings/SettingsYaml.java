@@ -45,7 +45,7 @@ public final class SettingsYaml {
         OverlayStyle overlayStyle = OverlayStyle.BOSSBAR;
         boolean autoResume = false;
         boolean autoPlayNext = false;
-        int pageSize = 12;
+        int pageSize = 36;
         boolean actionBarEnabled = true;
         boolean discoEnabled = true;
 

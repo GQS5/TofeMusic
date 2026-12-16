@@ -71,13 +71,14 @@ class GuiNavigationTest {
     }
 
     @Test
-    void mainMenuHeaderRowStaysEmpty() {
+    void mainMenuHeaderCarriesTheTitle() {
         MainMenuView main = new MainMenuView();
         ViewRequest req = requestFor("main", Set.of("tofemusic.play", "tofemusic.playlist"));
         MenuPage page = main.render(messages, req);
 
-        MenuSlot headerSlot = page.slots().get(Slots.HEADER);
-        assertEquals("filler", headerSlot.item().icon().key());
+        MenuSlot headerSlot = page.slots().get(Slots.TITLE);
+        assertTrue(headerSlot.item().name().contains("Main"));
+        assertNull(headerSlot.action(), "the title is display-only");
         assertTrue(page.breadcrumb().contains("Main"));
     }
 
@@ -87,7 +88,7 @@ class GuiNavigationTest {
         ViewRequest req = requestFor("settings", Set.of());
         MenuPage page = settings.render(messages, req);
 
-        MenuSlot headerSlot = page.slots().get(Slots.HEADER);
+        MenuSlot headerSlot = page.slots().get(Slots.TITLE);
         assertNotNull(headerSlot.item());
         assertTrue(headerSlot.item().name().contains("Settings"));
     }
@@ -98,8 +99,8 @@ class GuiNavigationTest {
         ViewRequest req = requestFor("main", Set.of("tofemusic.play", "tofemusic.playlist"));
         MenuPage page = main.render(messages, req);
 
-        MenuSlot songsSlot = page.slots().get(Slots.cardSlot(0));
-        MenuSlot nowPlayingSlot = page.slots().get(Slots.BAR_STATUS);
+        MenuSlot songsSlot = findCard(page, "Songs");
+        MenuSlot nowPlayingSlot = page.slots().get(Slots.BAR_NOW_PLAYING);
 
         assertNotNull(songsSlot.item());
         assertInstanceOf(MenuAction.Open.class, songsSlot.action());
@@ -204,6 +205,16 @@ class GuiNavigationTest {
         for (int i = Slots.CONTENT_FIRST; i <= Slots.CONTENT_LAST; i++) {
             MenuSlot slot = page.slots().get(i);
             if (slot.item().name().contains("Settings")) {
+                return slot;
+            }
+        }
+        return null;
+    }
+
+    private static MenuSlot findCard(MenuPage page, String name) {
+        for (int i = Slots.CONTENT_FIRST; i <= Slots.CONTENT_LAST; i++) {
+            MenuSlot slot = page.slots().get(i);
+            if (slot.item().name().contains(name)) {
                 return slot;
             }
         }

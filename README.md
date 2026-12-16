@@ -3,13 +3,13 @@
 A format-agnostic, thread-safe music engine for Minecraft servers built on
 **Paper** and **Folia**.
 
-> **Status: v0.7.1 — command and menu polish.**
+> **Status: v0.8.0 — menu rebuild.**
 
 ## Current version
 
 | Field | Value |
 | --- | --- |
-| Version | **v0.7.1** |
+| Version | **v0.8.0** |
 | Development status | Alpha; playback engine unchanged |
 | Minecraft | 1.21.x (`api-version: '1.21'`) |
 | Java | **21** (JDK 21 toolchain) |
@@ -63,7 +63,7 @@ A format-agnostic, thread-safe music engine for Minecraft servers built on
 
 ## Quick start (server owners)
 
-1. Drop the `TofeMusic-0.7.1.jar` into your `plugins` folder.
+1. Drop the `TofeMusic-0.8.0.jar` into your `plugins` folder.
 2. Start the server once, then put `.nbs` files into `plugins/TofeMusic/songs/`.
 3. Run `/music reload` (or restart), then `/music list`.
 4. Use `/music play <song>` to play. Everything else is in `/music help`.

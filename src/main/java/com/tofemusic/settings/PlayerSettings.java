@@ -35,8 +35,8 @@ public record PlayerSettings(
     /** The allowed playback-speed values, in cycle order. */
     public static final List<Double> SPEEDS = List.of(0.5, 0.75, 1.0, 1.25, 1.5, 2.0);
 
-    /** The allowed per-player page-size values, in cycle order. */
-    public static final List<Integer> PAGE_SIZES = List.of(12);
+    /** The allowed per-player page-size values, in cycle order (whole content rows). */
+    public static final List<Integer> PAGE_SIZES = List.of(9, 18, 27, 36);
 
     public PlayerSettings {
         volume = normalizeVolume(volume);
@@ -54,7 +54,7 @@ public record PlayerSettings(
     }
 
     /** Defaults used by {@code PlayerSettings.defaults()}. */
-    private static final int DEFAULT_PAGE_SIZE = 12;
+    private static final int DEFAULT_PAGE_SIZE = 36;
 
     public static PlayerSettings defaults() {
         return defaults(DEFAULT_PAGE_SIZE);
@@ -236,8 +236,18 @@ public record PlayerSettings(
         return best;
     }
 
+    /**
+     * Snaps a page size down to a supported value: never larger than what was
+     * asked for, so a server-configured cap is never exceeded.
+     */
     private static int nearestPageSize(int value) {
-        return PAGE_SIZES.get(nearestIndex(value, PAGE_SIZES));
+        int best = PAGE_SIZES.get(0);
+        for (int size : PAGE_SIZES) {
+            if (size <= value) {
+                best = size;
+            }
+        }
+        return best;
     }
 
     private static int normalizeVolume(int value) {

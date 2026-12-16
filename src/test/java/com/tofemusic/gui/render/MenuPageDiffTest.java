@@ -45,7 +45,7 @@ class MenuPageDiffTest {
         List<Integer> changed = MenuPageDiff.changedSlots(before, after);
         assertFalse(changed.isEmpty(), "nav band differs after the breadcrumb changes");
         assertTrue(changed.contains(Slots.PAGE_INDICATOR), "page indicator slot changes");
-        assertTrue(changed.contains(Slots.HEADER), "header slot changes with the breadcrumb");
+        assertTrue(changed.contains(Slots.TITLE), "header slot changes with the breadcrumb");
         assertFalse(changed.contains(Slots.BACK), "back button stays put");
     }
 
@@ -105,7 +105,7 @@ class MenuPageDiffTest {
                 .breadcrumb(breadcrumb)
                 .back(row("Back"))
                 .paging(row("Prev"), row(breadcrumb), row("Next"))
-                .header(row(breadcrumb))
+                .title(row(breadcrumb))
                 .bar(testBar())
                 .build();
     }
@@ -123,7 +123,7 @@ class MenuPageDiffTest {
                 MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), null),
                 MenuSlot.of(Slots.BAR_FAVORITE, MenuItem.of(Icon.of("favorite"), "Favorite"), null),
                 MenuSlot.of(Slots.BAR_SHUFFLE, MenuItem.of(Icon.of("shuffle"), "Shuffle"), new MenuAction.Shuffle()),
-                MenuSlot.of(Slots.BAR_STATUS, MenuItem.of(Icon.of("status"), "Status"), null)));
+                MenuSlot.of(Slots.BAR_NOW_PLAYING, MenuItem.of(Icon.of("now-playing"), "Now Playing"), new MenuAction.Open("now-playing")),                MenuSlot.of(Slots.BAR_STATUS, MenuItem.of(Icon.of("status"), "Status"), null)));
     }
 
     private static List<Integer> fullSlots() {

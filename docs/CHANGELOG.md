@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-16
+
+### Changed
+
+- **GUI rebuilt on one 54-slot frame**: every screen shares the same header (back, title, page band, primary verb), a 9x4 content grid, and a 9-slot transport bar.
+- Settings is two levels: category cards with live value summaries, then one page per category.
+- Search is a verb now: it opens the input prompt from wherever you are and shows one results list (the old hub with duplicate entries is gone).
+- Playlist rows start at the first content slot; the playlist summary moved into the title lore.
+- Statistics cards use a centred 3x3 block.
+- Now Playing shows summary cards plus a clickable queue window around the current song.
+- Empty, loading and error states share one centred layout with a standard back/retry band.
+- Page size snaps to whole rows; the per-player page size (9/18/27/36) is honoured under the server cap.
+- Bar Repeat/Shuffle act on the active playlist, then the open playlist, then the session.
+- The bar's now-playing button opens the player screen; the status item is display-only.
+
+### Fixed
+
+- Duplicate entries and dead buttons in the old search hub, playlist summary card and settings section list.
+
 ## [0.7.1] - 2026-12-15
 
 ### Added

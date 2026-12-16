@@ -3,6 +3,7 @@ package com.tofemusic.gui;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.TransportContext;
 import com.tofemusic.gui.menu.ViewStack;
+import com.tofemusic.gui.view.SettingsCategory;
 import com.tofemusic.gui.view.StatsData;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -30,6 +31,7 @@ public final class PlayerGui {
     private List<String> playlistSongs = new ArrayList<>();
     private PendingConfirm pendingConfirm;
     private StatsData statsData;
+    private SettingsCategory settingsCategory;
     private volatile TransportContext transport = TransportContext.idle();
 
     /** The kind of destructive/save action a Confirm dialog will execute. */
@@ -187,6 +189,15 @@ public final class PlayerGui {
         this.statsData = statsData;
     }
 
+    /** The Settings category currently open, if any. */
+    public SettingsCategory settingsCategory() {
+        return settingsCategory;
+    }
+
+    public void setSettingsCategory(SettingsCategory settingsCategory) {
+        this.settingsCategory = settingsCategory;
+    }
+
     /**
      * The latest live transport snapshot; every page render bakes it into the
      * player bar. Updated by the controller's transport refresher (playback /
@@ -221,6 +232,7 @@ public final class PlayerGui {
         playlistSongs = new ArrayList<>();
         pendingConfirm = null;
         statsData = null;
+        settingsCategory = null;
         transport = TransportContext.idle();
     }
 }

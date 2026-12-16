@@ -16,7 +16,7 @@ public record ViewRequest(String viewId, int page, String query, long renderToke
             playerPermissions = Set.of();
         }
         playerPermissions = Collections.unmodifiableSet(playerPermissions);
-        pageSize = Math.max(1, Math.min(pageSize, Slots.PAGE_SIZE));
+        pageSize = Slots.normalizePageSize(pageSize);
         page = Math.max(1, page);
         if (songs == null) {
             songs = SongsData.empty();

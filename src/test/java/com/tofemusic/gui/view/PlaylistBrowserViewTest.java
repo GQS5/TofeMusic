@@ -43,7 +43,7 @@ class PlaylistBrowserViewTest {
     void emptyStateShowsCreateRemedy() {
         MenuPage page = render(PlaylistData.browser(List.of(), null));
         assertEquals(PageState.EMPTY, page.state());
-        assertTrue(page.slots().get(Slots.cardSlot(0)).item().name().contains("No playlists"),
+        assertTrue(page.slots().get(Slots.centerSlot()).item().name().contains("No playlists"),
                 "empty state title");
         assertInstanceOf(MenuAction.CreatePlaylist.class, page.actionAt(Slots.PRIMARY),
                 "empty state keeps Create as the primary action");
@@ -57,17 +57,19 @@ class PlaylistBrowserViewTest {
                 new PlaylistInfo("Chill", 1, PlaylistRepeat.NONE, true));
         MenuPage page = render(PlaylistData.browser(infos, null));
 
-        MenuSlot summary = page.slots().get(Slots.cardSlot(0));
-        assertTrue(summary.item().name().contains("Library overview"));
+        MenuSlot title = page.slots().get(Slots.TITLE);
+        assertTrue(title.item().name().contains("Playlists"));
+        assertTrue(title.item().lore().stream().anyMatch(l -> l.contains("2") && l.contains("4")),
+                "title lore summarizes playlist and song counts: " + title.item().lore());
 
-        MenuSlot row0 = page.slots().get(Slots.cardSlot(1));
+        MenuSlot row0 = page.slots().get(Slots.cardSlot(0));
         assertTrue(row0.item().name().contains("Roadtrip"));
         assertTrue(row0.item().lore().stream().anyMatch(l -> l.contains("3") && l.contains("songs")),
                 "row shows the song count");
         assertTrue(row0.item().lore().stream().anyMatch(l -> l.contains("Repeat") && l.contains("All")),
                 "row shows the repeat mode");
-        assertInstanceOf(MenuAction.OpenPlaylist.class, page.actionAt(Slots.cardSlot(1)));
-        assertEquals("Roadtrip", ((MenuAction.OpenPlaylist) page.actionAt(Slots.cardSlot(1))).name());
+        assertInstanceOf(MenuAction.OpenPlaylist.class, page.actionAt(Slots.cardSlot(0)));
+        assertEquals("Roadtrip", ((MenuAction.OpenPlaylist) page.actionAt(Slots.cardSlot(0))).name());
     }
 
     @Test
@@ -76,9 +78,9 @@ class PlaylistBrowserViewTest {
                 new PlaylistInfo("A", 1, PlaylistRepeat.NONE, true),
                 new PlaylistInfo("B", 1, PlaylistRepeat.NONE, false));
         MenuPage page = render(PlaylistData.browser(infos, null));
-        assertTrue(page.slots().get(Slots.cardSlot(1)).item().lore().stream()
+        assertTrue(page.slots().get(Slots.cardSlot(0)).item().lore().stream()
                 .anyMatch(l -> l.contains("Shuffle") && l.contains("On")));
-        assertTrue(page.slots().get(Slots.cardSlot(2)).item().lore().stream()
+        assertTrue(page.slots().get(Slots.cardSlot(1)).item().lore().stream()
                 .anyMatch(l -> l.contains("Shuffle") && l.contains("Off")));
     }
 
@@ -86,7 +88,7 @@ class PlaylistBrowserViewTest {
     void activePlaylistCarriesMarkerAndGlow() {
         List<PlaylistInfo> infos = List.of(new PlaylistInfo("Roadtrip", 2, PlaylistRepeat.NONE, false));
         MenuPage page = render(PlaylistData.browser(infos, "Roadtrip"));
-        MenuSlot row = page.slots().get(Slots.cardSlot(1));
+        MenuSlot row = page.slots().get(Slots.cardSlot(0));
         assertTrue(row.item().name().contains("\u25B6"), "active playlist carries a play marker");
         assertTrue(row.item().icon().glowing(), "active playlist row glows");
     }
@@ -95,14 +97,14 @@ class PlaylistBrowserViewTest {
     void loadingStateShowsLoadingPage() {
         MenuPage page = render(PlaylistData.browserLoading());
         assertEquals(PageState.LOADING, page.state());
-        assertTrue(page.slots().get(Slots.cardSlot(0)).item().name().contains("Loading"));
+        assertTrue(page.slots().get(Slots.centerSlot()).item().name().contains("Loading"));
     }
 
     @Test
     void errorStateShowsReasonAndRetry() {
         MenuPage page = render(PlaylistData.browserError("boom"));
         assertEquals(PageState.ERROR, page.state());
-        assertTrue(page.slots().get(Slots.cardSlot(0)).item().lore().stream().anyMatch(l -> l.contains("boom")));
+        assertTrue(page.slots().get(Slots.centerSlot()).item().lore().stream().anyMatch(l -> l.contains("boom")));
         assertInstanceOf(MenuAction.Refresh.class, page.actionAt(Slots.PRIMARY));
     }
 
@@ -142,8 +144,8 @@ class PlaylistBrowserViewTest {
     @Test
     void headerShowsPlaylistsBreadcrumb() {
         MenuPage page = render(PlaylistData.browser(List.of(), null));
-        assertNotNull(page.slots().get(Slots.HEADER).item());
-        assertTrue(page.slots().get(Slots.HEADER).item().name().contains("Playlists"));
-        assertNull(page.slots().get(Slots.HEADER).action(), "header is display-only");
+        assertNotNull(page.slots().get(Slots.TITLE).item());
+        assertTrue(page.slots().get(Slots.TITLE).item().name().contains("Playlists"));
+        assertNull(page.slots().get(Slots.TITLE).action(), "header is display-only");
     }
 }

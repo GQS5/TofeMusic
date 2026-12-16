@@ -86,7 +86,7 @@ class MultiPlayerIsolationTest {
 
     @Test
     void defaultSettingsAreIdenticalForNewPlayers() {
-        store = new SettingsStore(tempDir, LOGGER, 24);
+        store = new SettingsStore(tempDir, LOGGER, 36);
         service = new SettingsService(store);
         UUID alice = UUID.randomUUID();
         UUID bob = UUID.randomUUID();

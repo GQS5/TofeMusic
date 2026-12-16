@@ -17,11 +17,11 @@ class TransportBarTest {
     private final Messages messages = Messages.defaults();
 
     @Test
-    void idleBarCoversSlotsFortyFiveToFiftyTwo() {
+    void idleBarCoversTheWholeBottomRow() {
         BarLayout bar = TransportBar.build(messages, TransportContext.idle());
-        assertEquals(8, bar.slots().size());
+        assertEquals(9, bar.slots().size());
         assertEquals(Slots.BAR_CLOSE, bar.slots().get(0).slot());
-        assertEquals(Slots.BAR_STATUS, bar.slots().get(7).slot());
+        assertEquals(Slots.BAR_STATUS, bar.slots().get(8).slot());
         for (MenuSlot slot : bar.slots()) {
             assertTrue(slot.slot() >= Slots.BAR_FIRST && slot.slot() <= Slots.BAR_LAST,
                     "bar slot " + slot.slot() + " must live inside the reserved row");
@@ -35,9 +35,10 @@ class TransportBarTest {
         assertEquals(new MenuAction.Repeat(), action(bar, Slots.BAR_REPEAT));
         assertEquals(new MenuAction.PlayPause(), action(bar, Slots.BAR_PLAY));
         assertEquals(new MenuAction.Shuffle(), action(bar, Slots.BAR_SHUFFLE));
-        assertInstanceOf(MenuAction.Open.class, action(bar, Slots.BAR_STATUS));
-        assertTrue(action(bar, Slots.BAR_STATUS) instanceof MenuAction.Open open
+        assertInstanceOf(MenuAction.Open.class, action(bar, Slots.BAR_NOW_PLAYING));
+        assertTrue(action(bar, Slots.BAR_NOW_PLAYING) instanceof MenuAction.Open open
                 && "now-playing".equals(open.viewId()));
+        assertNull(action(bar, Slots.BAR_STATUS), "status is display-only");
     }
 
     @Test

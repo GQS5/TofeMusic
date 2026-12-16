@@ -89,7 +89,7 @@ class SettingsYamlTest {
     @Test
     void outOfRangePageSizeSnapsToConfiguredValue() {
         PlayerSettings settings = SettingsYaml.deserialize("page-size: -5\n");
-        assertEquals(12, settings.pageSize());
+        assertEquals(9, settings.pageSize());
     }
 
     @Test
@@ -107,6 +107,6 @@ class SettingsYamlTest {
         PlayerSettings restored = SettingsYaml.deserialize(
                 "# player settings\nvolume: 60 # loud\npage-size: 12\n");
         assertEquals(60, restored.volume());
-        assertEquals(12, restored.pageSize());
+        assertEquals(9, restored.pageSize());
     }
 }

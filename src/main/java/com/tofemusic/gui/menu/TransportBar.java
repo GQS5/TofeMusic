@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Pure, headless builder for the permanent player bar (slots 27-34). The single
+ * Pure, headless builder for the permanent player bar (slots 45-53). The single
  * place that encodes the transport state machine: active playlist session vs
  * direct session vs idle. Unit-testable without Bukkit.
  */
@@ -20,7 +20,7 @@ public final class TransportBar {
     public static BarLayout build(Messages messages, TransportContext ctx) {
         boolean playing = ctx.isPlaying();
 
-        List<MenuSlot> slots = new ArrayList<>(8);
+        List<MenuSlot> slots = new ArrayList<>(9);
         slots.add(MenuSlot.of(Slots.BAR_CLOSE,
                 new MenuItem(Icon.of(IconRegistry.CLOSE), messages.format("gui.bar.close"),
                         List.of(messages.format("gui.bar.close.lore"))),
@@ -72,7 +72,13 @@ public final class TransportBar {
                         List.of(messages.format("gui.bar.shuffle.lore"))),
                 new MenuAction.Shuffle()));
 
-        slots.add(MenuSlot.of(Slots.BAR_STATUS, statusItem(messages, ctx), new MenuAction.Open("now-playing")));
+        slots.add(MenuSlot.of(Slots.BAR_NOW_PLAYING,
+                new MenuItem(Icon.of(IconRegistry.NOW_PLAYING),
+                        messages.format("gui.bar.now-playing"),
+                        List.of(messages.format("gui.bar.now-playing.lore"))),
+                new MenuAction.Open("now-playing")));
+
+        slots.add(MenuSlot.of(Slots.BAR_STATUS, statusItem(messages, ctx)));
         return new BarLayout(slots);
     }
 

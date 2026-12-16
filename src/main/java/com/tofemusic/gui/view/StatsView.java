@@ -7,20 +7,18 @@ import com.tofemusic.gui.menu.MenuItem;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.PageState;
 import com.tofemusic.gui.menu.Slots;
-import com.tofemusic.gui.menu.TransportBar;
-import com.tofemusic.model.PlaybackState;
 import com.tofemusic.messages.Messages;
+import com.tofemusic.model.PlaybackState;
 import com.tofemusic.stats.PlayerStats;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Statistics menu: one statistic per item, read-only. Rows 1-6 are static
- * values from the immutable {@link PlayerStats} snapshot plus the playlist
- * count; rows 7-8 (now-playing progress bar and countdown timer) are live and
- * refreshed by the single global {@code GuiTicker} while the menu is open. No
- * playback controls live here — the menu is deliberately display-only.
+ * The Statistics menu: read-only cards in a centred 3x3 block. Static values
+ * come from the immutable {@link PlayerStats} snapshot plus the playlist count;
+ * the now-playing progress and countdown are refreshed live by the shared
+ * {@code GuiTicker} while the menu is open.
  */
 public final class StatsView implements MenuView {
 
@@ -55,27 +53,25 @@ public final class StatsView implements MenuView {
 
     private MenuPage contentPage(Messages messages, ViewRequest request, StatsData data) {
         PlayerStats stats = data.stats();
-        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.stats.breadcrumb"));
-        MenuItem back = new MenuItem(Icon.of(IconRegistry.BACK), messages.format("gui.nav.back"),
-                List.of(messages.format("gui.nav.back.lore")));
+        List<MenuItem> cards = List.of(
+                listeningItem(messages, stats.totalListeningMillis()),
+                playedItem(messages, stats.songsPlayed()),
+                mostPlayedSongItem(messages, stats),
+                mostPlayedArtistItem(messages, stats),
+                recentItem(messages, stats),
+                currentStateItem(messages, data),
+                playlistCountItem(messages, data.playlistCount()),
+                progressItem(messages, data),
+                countdownItem(messages, data));
 
-        MenuPage.Builder builder = new MenuPage.Builder(ID, PARENT_ID)
+        MenuPage.Builder builder = MenuFrame.titled(messages, request, ID, PARENT_ID,
+                        messages.format("gui.stats.breadcrumb"))
                 .state(PageState.CONTENT)
-                .breadcrumb(messages.format("gui.stats.breadcrumb"))
-                .accent(request.accentArgb())
-                .content(List.of(
-                        listeningItem(messages, stats.totalListeningMillis()),
-                        playedItem(messages, stats.songsPlayed()),
-                        mostPlayedSongItem(messages, stats),
-                        mostPlayedArtistItem(messages, stats),
-                        recentItem(messages, stats),
-                        currentStateItem(messages, data),
-                        playlistCountItem(messages, data.playlistCount()),
-                        progressItem(messages, data),
-                        countdownItem(messages, data)))
-                .bar(TransportBar.build(messages, request.transport()))
-                .header(header)
-                .back(back);
+                .back(MenuFrame.backItem(messages));
+        List<Integer> slots = MenuFrame.centeredGrid(cards.size(), 3);
+        for (int i = 0; i < cards.size(); i++) {
+            builder.slot(Slots.cardSlot(slots.get(i)), cards.get(i));
+        }
         return builder.build();
     }
 
@@ -166,35 +162,18 @@ public final class StatsView implements MenuView {
     }
 
     private MenuPage loadingPage(Messages messages, ViewRequest request) {
-        MenuItem loading = new MenuItem(Icon.of(IconRegistry.NOTE), messages.format("gui.loading"),
-                List.of(messages.format("gui.stats.loading.lore")));
-        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.stats.breadcrumb"));
-        return new MenuPage.Builder(ID, PARENT_ID)
-                .state(PageState.LOADING)
-                .breadcrumb(messages.format("gui.stats.breadcrumb"))
-                .accent(request.accentArgb())
-                .bar(TransportBar.build(messages, request.transport()))
-                .content(List.of(loading))
-                .header(header)
-                .back(backItem(messages))
-                .build();
+        return MenuFrame.state(messages, request, ID, PARENT_ID, PageState.LOADING,
+                messages.format("gui.stats.breadcrumb"),
+                MenuFrame.loadingCard(messages, "gui.stats.loading.lore"),
+                MenuFrame.backItem(messages), new MenuAction.Back(), null, null);
     }
 
     private MenuPage errorPage(Messages messages, ViewRequest request, String reason) {
-        MenuItem error = new MenuItem(Icon.of(IconRegistry.CLOSE), messages.format("gui.stats.error"),
-                List.of(messages.format("gui.stats.error.lore", "reason", reason)));
-        MenuItem retry = MenuItem.of(Icon.of(IconRegistry.REFRESH), messages.format("gui.error.retry"));
-        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.stats.breadcrumb"));
-        return new MenuPage.Builder(ID, PARENT_ID)
-                .state(PageState.ERROR)
-                .breadcrumb(messages.format("gui.stats.breadcrumb"))
-                .accent(request.accentArgb())
-                .bar(TransportBar.build(messages, request.transport()))
-                .content(List.of(error))
-                .header(header)
-                .back(backItem(messages))
-                .primary(retry, new MenuAction.Refresh())
-                .build();
+        return MenuFrame.state(messages, request, ID, PARENT_ID, PageState.ERROR,
+                messages.format("gui.stats.breadcrumb"),
+                MenuFrame.errorCard(messages, "gui.stats.error", reason),
+                MenuFrame.backItem(messages), new MenuAction.Back(),
+                MenuFrame.retryItem(messages), new MenuAction.Refresh());
     }
 
     /** Formats a listening-time total as "Xh Ym" (>= 1h) or "Ym Zs". */
@@ -223,10 +202,5 @@ public final class StatsView implements MenuView {
     /** Formats seconds as "m:ss". */
     public static String formatClock(double seconds) {
         return SongsView.formatDuration(seconds);
-    }
-
-    private static MenuItem backItem(Messages messages) {
-        return new MenuItem(Icon.of(IconRegistry.BACK), messages.format("gui.nav.back"),
-                List.of(messages.format("gui.nav.back.lore")));
     }
 }

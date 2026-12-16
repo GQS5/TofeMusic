@@ -10,10 +10,13 @@ public sealed interface MenuAction permits MenuAction.Open, MenuAction.Back, Men
         MenuAction.SelectSongForPlaylist, MenuAction.PlayPlaylist, MenuAction.PlayPlaylistAt,
         MenuAction.StopPlaylist,
         MenuAction.SelectAllSongs, MenuAction.ClearAllSongs, MenuAction.NextSetting,
-        MenuAction.PreviousSetting, MenuAction.PlayPause, MenuAction.PreviousTrack,
-        MenuAction.NextTrack, MenuAction.FavoriteCurrent {
+        MenuAction.PreviousSetting, MenuAction.OpenSettingsCategory, MenuAction.PlayPause,
+        MenuAction.PreviousTrack, MenuAction.NextTrack, MenuAction.FavoriteCurrent {
 
     record Open(String viewId) implements MenuAction {}
+
+    /** Settings hub category card; opens that category's page. */
+    record OpenSettingsCategory(String category) implements MenuAction {}
 
     record Back() implements MenuAction {}
 
@@ -33,13 +36,13 @@ public sealed interface MenuAction permits MenuAction.Open, MenuAction.Back, Men
     /** Right-click a song row in the Songs menu; toggles its favorite state. */
     record ToggleFavorite(String songName) implements MenuAction {}
 
-    /** Context strip slot 24; cycles the session repeat mode (none/one/all). */
+    /** Bar Repeat: cycles the active playlist's repeat, or the session repeat when none is active. */
     record Repeat() implements MenuAction {}
 
-    /** Context strip slot 25; plays a random song from the current library. */
+    /** Bar Shuffle: toggles the active playlist's shuffle, or plays a random visible song. */
     record Shuffle() implements MenuAction {}
 
-    /** Context strip slot 26; opens the anvil search prompt. */
+    /** Opens the anvil search prompt. */
     record Search() implements MenuAction {}
 
     /** Search mode: leave the filtered view and show the full library again. */

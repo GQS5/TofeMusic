@@ -58,37 +58,37 @@ class SongsViewTest {
     }
 
     @Test
-    void contentPageHoldsTwelveSongs() {
-        MenuPage page = render(1, songsFor(names(24)));
+    void contentPageFillsTheGrid() {
+        MenuPage page = render(1, songsFor(names(40)));
         for (int i = 0; i < Slots.PAGE_SIZE; i++) {
             MenuSlot slot = page.slots().get(Slots.cardSlot(i));
             assertTrue(slot.item().name().contains("song-"),
                     "content card " + i + " should hold a song row");
         }
-        assertFalse(hasSongRow(page, Slots.CONTEXT_FIRST), "context row is not a song row");
+        assertFalse(hasSongRow(page, Slots.BAR_STATUS), "the transport bar is not a song row");
     }
 
     @Test
-    void oversizedRequestedPageSizeIsClampedToTheGrid() {
+    void oversizedRequestedPageSizeIsSnappedToWholeRows() {
         ViewRequest request = new ViewRequest("songs", 1, null, 0L, 0xFF55FFFF, 24, Set.of(),
                 songsFor(names(30)));
-        assertEquals(Slots.PAGE_SIZE, request.pageSize());
+        assertEquals(18, request.pageSize(), "24 snaps down to two whole rows");
 
         MenuPage page = view.render(messages, request);
         assertEquals("song-11", page.slots().get(Slots.cardSlot(11)).item().name(),
-                "the last grid card holds song 11, not an overflowing song");
+                "card 11 still holds song 11");
     }
 
     @Test
-    void fullLibraryCapsAtTwelveRowsPerPage() {
-        MenuPage page = render(1, songsFor(names(30)));
+    void fullLibraryCapsAtTheGridSize() {
+        MenuPage page = render(1, songsFor(names(50)));
         int rowCount = 0;
         for (int i = 0; i < Slots.PAGE_SIZE; i++) {
             if (page.slots().get(Slots.cardSlot(i)).item().name().contains("song-")) {
                 rowCount++;
             }
         }
-        assertEquals(Slots.PAGE_SIZE, rowCount, "page 1 of 30 songs should show exactly 12 rows");
+        assertEquals(Slots.PAGE_SIZE, rowCount, "a full page shows exactly one song per grid card");
     }
 
     @Test
@@ -96,18 +96,18 @@ class SongsViewTest {
         MenuPage page = render(1, songsFor(names(40)));
         assertInstanceOf(MenuAction.PreviousPage.class, page.actionAt(Slots.PAGE_PREV));
         assertInstanceOf(MenuAction.NextPage.class, page.actionAt(Slots.PAGE_NEXT));
-        assertNull(page.actionAt(Slots.CURRENT_PAGE), "page indicator is display-only");
-        assertTrue(page.slots().get(Slots.CURRENT_PAGE).item().name().contains("Page"));
+        assertNull(page.actionAt(Slots.PAGE_INDICATOR), "page indicator is display-only");
+        assertTrue(page.slots().get(Slots.PAGE_INDICATOR).item().name().contains("Page"));
     }
 
     @Test
     void pageIndicatorShowsCurrentAndTotalPages() {
-        MenuPage page = render(2, songsFor(names(50)));
+        MenuPage page = render(2, songsFor(names(80)));
         assertEquals(2, page.page());
-        assertEquals(5, page.pages());
-        String indicator = page.slots().get(Slots.CURRENT_PAGE).item().name();
-        assertTrue(indicator.contains("2") && indicator.contains("5"),
-                "indicator should read Page 2/5, was: " + indicator);
+        assertEquals(3, page.pages());
+        String indicator = page.slots().get(Slots.PAGE_INDICATOR).item().name();
+        assertTrue(indicator.contains("2") && indicator.contains("3"),
+                "indicator should read Page 2/3, was: " + indicator);
     }
 
     @Test
@@ -128,10 +128,10 @@ class SongsViewTest {
 
     @Test
     void requestedPageBeyondRangeClampsToLastPage() {
-        MenuPage page = render(99, songsFor(names(30)));
-        assertEquals(3, page.page(), "30 songs at 12/page clamp to page 3");
-        assertEquals("song-24", page.slots().get(Slots.cardSlot(0)).item().name(),
-                "clamped page starts at song-24");
+        MenuPage page = render(99, songsFor(names(80)));
+        assertEquals(3, page.page(), "80 songs at 36/page clamp to page 3");
+        assertEquals("song-72", page.slots().get(Slots.cardSlot(0)).item().name(),
+                "clamped page starts at song-72");
     }
 
     @Test
@@ -145,8 +145,8 @@ class SongsViewTest {
     void emptyLibraryRendersEmptyState() {
         MenuPage page = render(1, SongsData.of(List.of(), Map.of(), null));
         assertEquals(PageState.EMPTY, page.state());
-        assertTrue(page.slots().get(Slots.cardSlot(0)).item().name().contains("No songs"));
-        assertTrue(page.slots().get(Slots.cardSlot(0)).item().lore().stream().anyMatch(l -> l.contains("songs")),
+        assertTrue(page.slots().get(Slots.centerSlot()).item().name().contains("No songs"));
+        assertTrue(page.slots().get(Slots.centerSlot()).item().lore().stream().anyMatch(l -> l.contains("songs")),
                 "empty state should explain the remedy");
         assertInstanceOf(MenuAction.Back.class, page.actionAt(Slots.BACK));
         assertNull(page.actionAt(Slots.PRIMARY), "an empty library has no header verb");
@@ -156,7 +156,7 @@ class SongsViewTest {
     void loadingStateRendersLoadingPage() {
         MenuPage page = render(1, SongsData.provisioning());
         assertEquals(PageState.LOADING, page.state());
-        assertTrue(page.slots().get(Slots.cardSlot(0)).item().name().contains("Loading"));
+        assertTrue(page.slots().get(Slots.centerSlot()).item().name().contains("Loading"));
         assertNull(page.actionAt(Slots.PRIMARY), "loading page has no primary action");
         assertInstanceOf(MenuAction.Back.class, page.actionAt(Slots.BACK));
     }
@@ -165,8 +165,8 @@ class SongsViewTest {
     void errorStateShowsReasonAndRetry() {
         MenuPage page = render(1, SongsData.error("boom"));
         assertEquals(PageState.ERROR, page.state());
-        assertTrue(page.slots().get(Slots.cardSlot(0)).item().name().contains("library"));
-        assertTrue(page.slots().get(Slots.cardSlot(0)).item().lore().stream().anyMatch(l -> l.contains("boom")),
+        assertTrue(page.slots().get(Slots.centerSlot()).item().name().contains("library"));
+        assertTrue(page.slots().get(Slots.centerSlot()).item().lore().stream().anyMatch(l -> l.contains("boom")),
                 "error page should show the failure reason");
         assertInstanceOf(MenuAction.Refresh.class, page.actionAt(Slots.PRIMARY),
                 "error page primary should be Retry");
@@ -265,7 +265,7 @@ class SongsViewTest {
     @Test
     void headerAtSlotFourShowsSongsBreadcrumb() {
         MenuPage page = render(1, songsFor(names(3)));
-        MenuSlot header = page.slots().get(Slots.HEADER);
+        MenuSlot header = page.slots().get(Slots.TITLE);
         assertNotNull(header.item());
         assertTrue(header.item().name().contains("Songs"));
         assertNull(header.action(), "header is display-only");
@@ -322,8 +322,8 @@ class SongsViewTest {
 
     @Test
     void planPageRequestsNothingWhenEverythingIsCached() {
-        Map<String, Song> cached = allCached(names(24));
-        SongsView.Provision plan = SongsView.planPage(names(24), 1, PAGE_SIZE, name -> java.util.Optional.ofNullable(cached.get(name)));
+        Map<String, Song> cached = allCached(names(40));
+        SongsView.Provision plan = SongsView.planPage(names(40), 1, PAGE_SIZE, name -> java.util.Optional.ofNullable(cached.get(name)));
         assertEquals(Slots.PAGE_SIZE, plan.pageNames().size());
         assertTrue(plan.toLoad().isEmpty(), "a fully cached page needs no loads");
     }
@@ -341,10 +341,12 @@ class SongsViewTest {
 
     @Test
     void planPageClampsToLastPage() {
-        SongsView.Provision plan = SongsView.planPage(names(30), 99, PAGE_SIZE, name -> java.util.Optional.empty());
+        SongsView.Provision plan = SongsView.planPage(names(80), 99, PAGE_SIZE, name -> java.util.Optional.empty());
         assertEquals(3, plan.page());
         assertEquals(3, plan.pages());
-        assertEquals(List.of("song-24", "song-25", "song-26", "song-27", "song-28", "song-29"), plan.pageNames());
+        assertEquals(8, plan.pageNames().size(), "the last page holds the final eight songs");
+        assertEquals("song-72", plan.pageNames().get(0));
+        assertEquals("song-79", plan.pageNames().get(7));
     }
 
     @Test
@@ -357,15 +359,16 @@ class SongsViewTest {
     @Test
     void searchModeHeaderShowsSearchBreadcrumb() {
         MenuPage page = render(1, SongsData.of(names(3), Map.of(), null, "apple"));
-        MenuSlot header = page.slots().get(Slots.HEADER);
+        MenuSlot header = page.slots().get(Slots.TITLE);
         assertTrue(header.item().name().contains("Search"));
         assertTrue(header.item().name().contains("apple"));
     }
 
     @Test
-    void searchModeKeepsClearSearchAtBackOnly() {
+    void searchModePutsClearOnThePrimary() {
         MenuPage page = render(1, SongsData.of(names(3), Map.of(), null, "apple"));
-        assertInstanceOf(MenuAction.ClearSearch.class, page.actionAt(Slots.BACK));
+        assertInstanceOf(MenuAction.Back.class, page.actionAt(Slots.BACK),
+                "back always navigates to the parent");
         assertInstanceOf(MenuAction.ClearSearch.class, page.actionAt(Slots.PRIMARY));
         assertTrue(page.slots().get(Slots.BACK).item().name().contains("Back"));
     }
@@ -377,9 +380,9 @@ class SongsViewTest {
     }
 
     @Test
-    void searchModeBackClearsSearchInsteadOfNavigating() {
+    void searchModeBackNavigatesToParent() {
         MenuPage page = render(1, SongsData.of(names(3), Map.of(), null, "apple"));
-        assertInstanceOf(MenuAction.ClearSearch.class, page.actionAt(Slots.BACK));
+        assertInstanceOf(MenuAction.Back.class, page.actionAt(Slots.BACK));
     }
 
     @Test
@@ -399,17 +402,18 @@ class SongsViewTest {
     void emptySearchResultsRenderEmptyStateWithQuery() {
         MenuPage page = render(1, SongsData.of(List.of(), Map.of(), null, "zzz"));
         assertEquals(PageState.EMPTY, page.state());
-        assertTrue(page.slots().get(Slots.cardSlot(0)).item().name().contains("zzz"),
+        assertTrue(page.slots().get(Slots.centerSlot()).item().name().contains("zzz"),
                 "empty search should mention the query");
-        assertInstanceOf(MenuAction.ClearSearch.class, page.actionAt(Slots.BACK));
-        assertNull(page.actionAt(Slots.PRIMARY), "the empty search page has no header verb");
+        assertInstanceOf(MenuAction.Back.class, page.actionAt(Slots.BACK));
+        assertInstanceOf(MenuAction.Search.class, page.actionAt(Slots.PRIMARY),
+                "the empty search page offers a refine verb");
     }
 
     @Test
     void emptySearchResultsHaveNoDuplicateClearSearch() {
         MenuPage page = render(1, SongsData.of(List.of(), Map.of(), null, "zzz"));
-        assertNull(page.actionAt(Slots.CONTEXT_FIRST),
-                "clear search is not duplicated in the context row");
+        assertNull(page.actionAt(Slots.SECONDARY_FIRST),
+                "clear search is not duplicated in the header secondaries");
     }
 
     @Test
@@ -420,7 +424,7 @@ class SongsViewTest {
 
     @Test
     void searchResultsStillPaginate() {
-        MenuPage page = render(2, SongsData.of(names(30), Map.of(), null, "song"));
+        MenuPage page = render(2, SongsData.of(names(80), Map.of(), null, "song"));
         assertEquals(2, page.page());
         assertEquals(3, page.pages());
         assertInstanceOf(MenuAction.NextPage.class, page.actionAt(Slots.PAGE_NEXT));
@@ -467,14 +471,14 @@ class SongsViewTest {
     void favoritesModeBreadcrumbAnnouncesFavorites() {
         MenuPage page = render(1, songsFor(names(3), Set.of("song-0"), true, RepeatMode.NONE));
         assertTrue(page.breadcrumb().contains("Favorites"), "breadcrumb should announce favorites mode");
-        assertTrue(page.slots().get(Slots.HEADER).item().name().contains("Favorites"));
+        assertTrue(page.slots().get(Slots.TITLE).item().name().contains("Favorites"));
     }
 
     @Test
     void favoritesModeEmptyStateHasDedicatedMessage() {
         MenuPage page = render(1, songsFor(List.of(), Set.of(), true, RepeatMode.NONE));
         assertEquals(PageState.EMPTY, page.state());
-        assertTrue(page.slots().get(Slots.cardSlot(0)).item().name().contains("favorites"),
+        assertTrue(page.slots().get(Slots.centerSlot()).item().name().contains("favorites"),
                 "empty favorites should have its own message");
         assertInstanceOf(MenuAction.Back.class, page.actionAt(Slots.BACK));
         assertNull(page.actionAt(Slots.PRIMARY), "the empty favorites page has no header verb");

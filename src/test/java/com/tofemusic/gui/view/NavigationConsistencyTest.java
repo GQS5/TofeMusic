@@ -51,13 +51,13 @@ class NavigationConsistencyTest {
                 assertNull(page.actionAt(Slots.BACK),
                         viewId + " is a root view and must not offer a Back action");
             }
-            MenuSlot header = page.slots().get(Slots.HEADER);
+            MenuSlot header = page.slots().get(Slots.TITLE);
             if ("main".equals(viewId)) {
-                assertEquals("filler", header.item().icon().key(), viewId + " row 1 stays empty");
+                assertTrue(header.item().name().contains("Main"), viewId + " shows its title");
             } else {
                 assertNotNull(header.item(), viewId + " header slot must be populated");
                 assertEquals(page.breadcrumb(), header.item().name(),
-                        viewId + " header breadcrumb matches the page breadcrumb");
+                        viewId + " header title matches the page breadcrumb");
             }
             assertNull(header.action(), viewId + " header is display-only");
             assertEquals(page.hasBack(), page.parentId() != null,
@@ -104,6 +104,7 @@ class NavigationConsistencyTest {
                 Slots.BAR_NEXT, Set.of("next"),
                 Slots.BAR_FAVORITE, Set.of("favorite"),
                 Slots.BAR_SHUFFLE, Set.of("shuffle"),
+                Slots.BAR_NOW_PLAYING, Set.of("now-playing"),
                 Slots.BAR_STATUS, Set.of("status"));
         for (MenuPage page : allContentPages()) {
             String viewId = page.id();
@@ -130,28 +131,29 @@ class NavigationConsistencyTest {
                         viewId + " bar slot " + slot + " must be a session action or inert, was "
                                 + (action == null ? "null" : action.getClass().getSimpleName()));
             }
-            MenuAction statusAction = page.actionAt(Slots.BAR_STATUS);
+            MenuAction statusAction = page.actionAt(Slots.BAR_NOW_PLAYING);
             assertTrue(statusAction instanceof MenuAction.Open open
                             && "now-playing".equals(open.viewId()),
-                    viewId + " bar status should open the Now Playing screen, was "
+                    viewId + " bar now-playing should open the Now Playing screen, was "
                             + (statusAction == null ? "null" : statusAction.getClass().getSimpleName()));
+            assertNull(page.actionAt(Slots.BAR_STATUS), viewId + " bar status is display-only");
         }
     }
 
     @Test
     void pagedViewsCarryTheSharedPagingBand() {
         List<String> names = new java.util.ArrayList<>();
-        for (int i = 0; i < 25; i++) {
+        for (int i = 0; i < 80; i++) {
             names.add("song-" + i);
         }
         SongsView songs = new SongsView();
         MenuPage page = songs.render(messages, new ViewRequest("songs", 1, null, 0L, ACCENT, Slots.PAGE_SIZE,
                 Set.of(), SongsData.of(names, Map.of(), null), PlaylistData.empty(), null));
 
-        assertEquals(3, page.pages(), "25 songs with page size 12 spans three pages");
-        assertInstanceOf(MenuAction.PreviousPage.class, page.actionAt(Slots.PREV),
+        assertEquals(3, page.pages(), "80 songs with the full 36-slot grid spans three pages");
+        assertInstanceOf(MenuAction.PreviousPage.class, page.actionAt(Slots.PAGE_PREV),
                 "prev slot carries the shared PreviousPage action");
-        assertInstanceOf(MenuAction.NextPage.class, page.actionAt(Slots.NEXT),
+        assertInstanceOf(MenuAction.NextPage.class, page.actionAt(Slots.PAGE_NEXT),
                 "next slot carries the shared NextPage action");
         assertNotNull(page.slots().get(Slots.PAGE_INDICATOR).item(),
                 "page indicator is populated");
@@ -200,7 +202,7 @@ class NavigationConsistencyTest {
             assertTrue(page.actionAt(Slots.BACK) instanceof MenuAction.Back
                             || page.actionAt(Slots.BACK) instanceof MenuAction.Cancel,
                     viewId + " non-content back is a navigation action");
-            assertNotNull(page.slots().get(Slots.HEADER).item(), viewId + " non-content state keeps the header");
+            assertNotNull(page.slots().get(Slots.TITLE).item(), viewId + " non-content state keeps the header");
             assertNotNull(page.slots().get(0).item(), viewId + " non-content state explains itself in slot 0");
         }
     }

@@ -24,7 +24,7 @@ class MenuPageTest {
                 MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), null),
                 MenuSlot.of(Slots.BAR_FAVORITE, MenuItem.of(Icon.of("favorite"), "Favorite"), null),
                 MenuSlot.of(Slots.BAR_SHUFFLE, MenuItem.of(Icon.of("shuffle"), "Shuffle"), new MenuAction.Shuffle()),
-                MenuSlot.of(Slots.BAR_STATUS, MenuItem.of(Icon.of("status"), "Status"), null)));
+                MenuSlot.of(Slots.BAR_NOW_PLAYING, MenuItem.of(Icon.of("now-playing"), "Now Playing"), new MenuAction.Open("now-playing")),                MenuSlot.of(Slots.BAR_STATUS, MenuItem.of(Icon.of("status"), "Status"), null)));
     }
 
     @Test
@@ -48,8 +48,8 @@ class MenuPageTest {
         MenuPage page = new MenuPage.Builder("test", null)
                 .back(backItem)
                 .primary(primaryItem, new MenuAction.Close())
-                .header(headerItem)
-                .hints(hintsItem)
+                .title(headerItem)
+                .secondary(0, hintsItem, null)
                 .bar(testBar())
                 .build();
 
@@ -61,11 +61,11 @@ class MenuPageTest {
         assertEquals(primaryItem, slots.get(Slots.PRIMARY).item());
         assertInstanceOf(MenuAction.Close.class, slots.get(Slots.PRIMARY).action());
 
-        assertEquals(headerItem, slots.get(Slots.HEADER).item());
-        assertNull(slots.get(Slots.HEADER).action());
+        assertEquals(headerItem, slots.get(Slots.TITLE).item());
+        assertNull(slots.get(Slots.TITLE).action());
 
-        assertEquals(hintsItem, slots.get(Slots.HINTS).item());
-        assertNull(slots.get(Slots.HINTS).action());
+        assertEquals(hintsItem, slots.get(Slots.SECONDARY_FIRST).item());
+        assertNull(slots.get(Slots.SECONDARY_FIRST).action());
     }
 
     @Test
@@ -82,14 +82,14 @@ class MenuPageTest {
 
         List<MenuSlot> slots = page.slots();
 
-        assertEquals(prev, slots.get(Slots.PREV).item());
-        assertInstanceOf(MenuAction.PreviousPage.class, slots.get(Slots.PREV).action());
+        assertEquals(prev, slots.get(Slots.PAGE_PREV).item());
+        assertInstanceOf(MenuAction.PreviousPage.class, slots.get(Slots.PAGE_PREV).action());
 
         assertEquals(indicator, slots.get(Slots.PAGE_INDICATOR).item());
         assertNull(slots.get(Slots.PAGE_INDICATOR).action());
 
-        assertEquals(next, slots.get(Slots.NEXT).item());
-        assertInstanceOf(MenuAction.NextPage.class, slots.get(Slots.NEXT).action());
+        assertEquals(next, slots.get(Slots.PAGE_NEXT).item());
+        assertInstanceOf(MenuAction.NextPage.class, slots.get(Slots.PAGE_NEXT).action());
     }
 
     @Test
@@ -193,7 +193,7 @@ class MenuPageTest {
                 MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), new MenuAction.NextTrack()),
                 MenuSlot.of(Slots.BAR_FAVORITE, MenuItem.of(Icon.of("favorite"), "Favorite"), new MenuAction.FavoriteCurrent()),
                 MenuSlot.of(Slots.BAR_SHUFFLE, MenuItem.of(Icon.of("shuffle"), "Shuffle"), new MenuAction.Shuffle()),
-                MenuSlot.of(Slots.BAR_STATUS, MenuItem.of(Icon.of("status"), "Status"), null)));
+                MenuSlot.of(Slots.BAR_NOW_PLAYING, MenuItem.of(Icon.of("now-playing"), "Now Playing"), new MenuAction.Open("now-playing")),                MenuSlot.of(Slots.BAR_STATUS, MenuItem.of(Icon.of("status"), "Status"), null)));
 
         MenuPage refreshed = original.withBar(live);
 

@@ -70,14 +70,13 @@ class PlaylistEditorViewTest {
     }
 
     @Test
-    void contextRowShowsSelectionCountAndPlaylist() {
+    void titleShowsSelectionCountAndPlaylist() {
         MenuPage page = render(library("song-0", "song-1"),
                 PlaylistData.editor("Roadtrip", false, List.of("song-0", "song-1")));
-        assertTrue(page.slots().get(Slots.CONTEXT_FIRST).item().name().contains("2"), "selection count shown");
-        assertTrue(page.slots().get(Slots.CONTEXT_FIRST).item().name().contains("selected"));
-        assertTrue(page.slots().get(Slots.CONTEXT_FIRST + 1).item().name().contains("Roadtrip"), "playlist name shown");
-        assertNull(page.actionAt(Slots.CONTEXT_FIRST + 2),
-                "clear selection lives once in the header cluster, not duplicated here");
+        List<String> lore = page.slots().get(Slots.TITLE).item().lore();
+        assertTrue(lore.stream().anyMatch(l -> l.contains("2") && l.contains("selected")),
+                "selection count shown: " + lore);
+        assertTrue(lore.stream().anyMatch(l -> l.contains("Roadtrip")), "playlist name shown");
     }
 
     @Test
@@ -85,8 +84,8 @@ class PlaylistEditorViewTest {
         MenuPage page = render(library("song-0", "song-1", "song-2"),
                 PlaylistData.editor("Roadtrip", false, List.of()));
         assertInstanceOf(MenuAction.Confirm.class, page.actionAt(Slots.PRIMARY));
-        assertInstanceOf(MenuAction.SelectAllSongs.class, page.actionAt(Slots.HEADER_CONTEXT_FIRST));
-        assertInstanceOf(MenuAction.ClearAllSongs.class, page.actionAt(Slots.HEADER_CONTEXT_FIRST + 1));
+        assertInstanceOf(MenuAction.SelectAllSongs.class, page.actionAt(Slots.SECONDARY_FIRST));
+        assertInstanceOf(MenuAction.ClearAllSongs.class, page.actionAt(Slots.SECONDARY_FIRST + 1));
     }
 
     @Test
@@ -108,9 +107,9 @@ class PlaylistEditorViewTest {
     void editModeAddsClearPlaylistButton() {
         MenuPage edit = render(library("song-0"), PlaylistData.editor("Roadtrip", false, List.of()));
         MenuPage create = render(library("song-0"), PlaylistData.editor("Roadtrip", true, List.of()));
-        assertInstanceOf(MenuAction.ClearPlaylist.class, edit.actionAt(Slots.HEADER_CONTEXT_FIRST + 2),
+        assertInstanceOf(MenuAction.ClearPlaylist.class, edit.actionAt(Slots.SECONDARY_FIRST + 2),
                 "edit mode offers Clear playlist");
-        assertNull(create.actionAt(Slots.HEADER_CONTEXT_FIRST + 2), "create mode has no Clear playlist button");
+        assertNull(create.actionAt(Slots.SECONDARY_FIRST + 2), "create mode has no Clear playlist button");
     }
 
     @Test
@@ -131,8 +130,8 @@ class PlaylistEditorViewTest {
     }
 
     @Test
-    void paginatesAtNinePerPage() {
-        MenuPage page = render(SongsData.of(names(30), Map.of(), null),
+    void paginatesAtTheSharedGridSize() {
+        MenuPage page = render(SongsData.of(names(80), Map.of(), null),
                 PlaylistData.editor("Roadtrip", false, List.of()));
         assertEquals(3, page.pages());
         assertInstanceOf(MenuAction.NextPage.class, page.actionAt(Slots.PAGE_NEXT));
@@ -142,6 +141,7 @@ class PlaylistEditorViewTest {
     void selectedCountReflectsEditorData() {
         MenuPage page = render(library("song-0", "song-1", "song-2"),
                 PlaylistData.editor("Roadtrip", false, List.of("song-1")));
-        assertTrue(page.slots().get(Slots.CONTEXT_FIRST).item().name().contains("1 selected"));
+        assertTrue(page.slots().get(Slots.TITLE).item().lore().stream()
+                .anyMatch(l -> l.contains("1") && l.contains("selected")));
     }
 }

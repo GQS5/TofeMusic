@@ -7,7 +7,6 @@ import com.tofemusic.gui.menu.MenuItem;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.PageState;
 import com.tofemusic.gui.menu.Slots;
-import com.tofemusic.gui.menu.TransportBar;
 import com.tofemusic.messages.Messages;
 import com.tofemusic.model.PlaybackState;
 import com.tofemusic.model.PlaylistRepeat;
@@ -16,10 +15,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * The player screen: what is playing right now, how far along it is, the
+ * active queue (click an entry to jump there) and a compact playback summary.
+ */
 public final class NowPlayingView implements MenuView {
 
     private static final String ID = "now-playing";
     private static final String PARENT_ID = "main";
+
+    /** Queue entries fit below the four summary cards. */
+    private static final int QUEUE_CAPACITY = Slots.PAGE_SIZE - Slots.COLUMNS;
 
     @Override
     public String id() {
@@ -51,110 +57,98 @@ public final class NowPlayingView implements MenuView {
         String artist = stats.currentArtist() == null || stats.currentArtist().isBlank()
                 ? messages.format("gui.now-playing.idle.artist")
                 : stats.currentArtist();
-        String playlistName = playlist.name() == null || playlist.name().isBlank()
-                ? messages.format("gui.now-playing.queue.none")
-                : playlist.name();
 
-        MenuItem hero = new MenuItem(Icon.of(heroIcon(stats, active)),
+        MenuPage.Builder builder = MenuFrame.titled(messages, request, ID, PARENT_ID,
+                        messages.format("gui.now-playing.breadcrumb"))
+                .state(PageState.CONTENT)
+                .back(MenuFrame.backItem(messages));
+
+        builder.slot(Slots.cardSlot(0), new MenuItem(Icon.of(heroIcon(stats, active)),
                 messages.format("gui.now-playing.hero", "song", song),
                 List.of(
                         messages.format("gui.now-playing.hero.artist", "artist", artist),
                         messages.format("gui.now-playing.hero.state", "state", stateLabel(messages, stats.state())),
-                        messages.format("gui.now-playing.hero.playlist", "playlist", playlistName),
                         messages.format("gui.now-playing.hero.favorite", "favorite",
                                 messages.format(request.transport().currentSongFavorite()
-                                        ? "gui.value.on" : "gui.value.off"))));
+                                        ? "gui.value.on" : "gui.value.off")))));
 
-        MenuItem progress = new MenuItem(Icon.of(IconRegistry.PROGRESS),
+        builder.slot(Slots.cardSlot(1), new MenuItem(Icon.of(IconRegistry.PROGRESS),
                 messages.format("gui.now-playing.progress"),
                 List.of(
                         StatsView.progressBar(stats.progress()),
                         messages.format("gui.now-playing.progress.line",
                                 "position", SongsView.formatDuration(stats.positionSeconds()),
-                                "length", SongsView.formatDuration(stats.lengthSeconds()))));
+                                "length", SongsView.formatDuration(stats.lengthSeconds())))));
 
-        MenuItem queue = new MenuItem(Icon.of(IconRegistry.QUEUE),
-                messages.format("gui.now-playing.queue"),
-                queueLore(messages, playlist));
-
-        MenuItem playback = new MenuItem(Icon.of(IconRegistry.STATUS),
+        builder.slot(Slots.cardSlot(2), new MenuItem(Icon.of(IconRegistry.STATUS),
                 messages.format("gui.now-playing.playback"),
                 List.of(
                         messages.format("gui.now-playing.playback.repeat", "mode",
-                                repeatLabel(messages, request.transport().playlistRepeat())),
+                                request.transport().playlistActive()
+                                        ? repeatLabel(messages, request.transport().playlistRepeat())
+                                        : messages.format("gui.now-playing.repeat.mode."
+                                                + request.transport().sessionRepeat().name()
+                                                        .toLowerCase(Locale.ROOT))),
                         messages.format("gui.now-playing.playback.shuffle", "value",
-                                messages.format(request.transport().playlistShuffle() ? "gui.value.on" : "gui.value.off")),
+                                messages.format(request.transport().playlistShuffle()
+                                        ? "gui.value.on" : "gui.value.off")),
                         messages.format("gui.now-playing.playback.volume", "value",
-                                messages.format("gui.value.percent", "value", String.valueOf(settings.settings().volume()))),
+                                messages.format("gui.value.percent",
+                                        "value", String.valueOf(settings.settings().volume()))),
                         messages.format("gui.now-playing.playback.speed", "value",
-                                messages.format("gui.value.speed", "value", String.valueOf(settings.settings().playbackSpeed())))));
+                                messages.format("gui.value.speed",
+                                        "value", String.valueOf(settings.settings().playbackSpeed()))))));
 
-        MenuItem lyrics = new MenuItem(Icon.of(IconRegistry.LYRICS),
+        builder.slot(Slots.cardSlot(3), new MenuItem(Icon.of(IconRegistry.LYRICS),
                 messages.format("gui.now-playing.lyrics"),
-                List.of(messages.format("gui.now-playing.lyrics.lore"), messages.format("gui.soon")));
+                List.of(messages.format("gui.now-playing.lyrics.lore"), messages.format("gui.soon"))));
 
-        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.now-playing.breadcrumb"));
-        MenuItem back = new MenuItem(Icon.of(IconRegistry.BACK), messages.format("gui.nav.back"),
-                List.of(messages.format("gui.nav.back.lore")));
-        MenuItem playPause = new MenuItem(Icon.of(request.transport().isPlaying() ? IconRegistry.PAUSE : IconRegistry.PLAY),
-                messages.format(request.transport().isPlaying() ? "gui.bar.pause" : "gui.bar.play"),
-                List.of(messages.format(request.transport().isPlaying() ? "gui.bar.pause.lore" : "gui.bar.play.lore")));
-        MenuItem favorite = new MenuItem(Icon.of(IconRegistry.FAVORITE),
-                messages.format(request.transport().currentSongFavorite() ? "gui.bar.favorite.on" : "gui.bar.favorite"),
-                List.of(messages.format("gui.bar.favorite.lore")));
-        MenuItem shuffle = new MenuItem(Icon.of(IconRegistry.SHUFFLE), messages.format("gui.bar.shuffle"),
-                List.of(messages.format("gui.bar.shuffle.lore")));
-
-        MenuPage.Builder builder = new MenuPage.Builder(ID, PARENT_ID)
-                .state(PageState.CONTENT)
-                .breadcrumb(messages.format("gui.now-playing.breadcrumb"))
-                .accent(request.accentArgb())
-                .bar(TransportBar.build(messages, request.transport()))
-                .content(List.of(hero, progress, queue, playback, lyrics))
-                .header(header)
-                .back(back)
-                .headerContext(0, playPause, new MenuAction.PlayPause())
-                .headerContext(1, favorite, new MenuAction.FavoriteCurrent())
-                .headerContext(2, shuffle, new MenuAction.Shuffle());
-
+        addQueue(builder, messages, playlist);
         return builder.build();
     }
 
-    private MenuPage errorPage(Messages messages, ViewRequest request, String reason) {
-        MenuItem error = new MenuItem(Icon.of(IconRegistry.CLOSE), messages.format("gui.now-playing.error"),
-                List.of(messages.format("gui.now-playing.error.lore", "reason", reason)));
-        MenuItem retry = MenuItem.of(Icon.of(IconRegistry.REFRESH), messages.format("gui.error.retry"));
-        MenuItem header = MenuItem.of(Icon.of(IconRegistry.BREADCRUMB), messages.format("gui.now-playing.breadcrumb"));
-        return new MenuPage.Builder(ID, PARENT_ID)
-                .state(PageState.ERROR)
-                .breadcrumb(messages.format("gui.now-playing.breadcrumb"))
-                .accent(request.accentArgb())
-                .bar(TransportBar.build(messages, request.transport()))
-                .content(List.of(error))
-                .header(header)
-                .back(new MenuItem(Icon.of(IconRegistry.BACK), messages.format("gui.nav.back"),
-                        List.of(messages.format("gui.nav.back.lore"))))
-                .primary(retry, new MenuAction.Refresh())
-                .build();
-    }
-
-    private static List<String> queueLore(Messages messages, PlaylistData playlist) {
-        List<String> lore = new ArrayList<>();
-        if (playlist.songIds().isEmpty()) {
-            lore.add(messages.format("gui.now-playing.queue.empty"));
-            return lore;
+    private static void addQueue(MenuPage.Builder builder, Messages messages, PlaylistData playlist) {
+        List<String> queue = playlist.songIds();
+        if (queue.isEmpty()) {
+            builder.slot(Slots.cardSlot(Slots.COLUMNS),
+                    new MenuItem(Icon.of(IconRegistry.QUEUE), messages.format("gui.now-playing.queue"),
+                            List.of(messages.format("gui.now-playing.queue.empty"))));
+            return;
         }
         int current = playlist.currentIndex();
-        if (current >= 0 && current < playlist.songIds().size()) {
-            lore.add("&a▶ " + playlist.songIds().get(current));
+        int start = 0;
+        if (queue.size() > QUEUE_CAPACITY) {
+            start = Math.max(0, Math.min(Math.max(0, current) - QUEUE_CAPACITY / 2,
+                    queue.size() - QUEUE_CAPACITY));
         }
-        int start = Math.max(0, current < 0 ? 0 : current + 1);
-        int end = Math.min(playlist.songIds().size(), start + 3);
+        int end = Math.min(queue.size(), start + QUEUE_CAPACITY);
+        boolean canJump = playlist.name() != null && !playlist.name().isBlank();
         for (int i = start; i < end; i++) {
-            String song = playlist.songIds().get(i);
-            lore.add("&7• " + song);
+            String song = queue.get(i);
+            boolean playing = i == current;
+            List<String> lore = new ArrayList<>();
+            lore.add(playing
+                    ? messages.format("gui.now-playing.queue.current")
+                    : messages.format("gui.now-playing.queue.upcoming"));
+            if (canJump) {
+                lore.add(messages.format("gui.now-playing.queue.jump"));
+            }
+            Icon icon = playing ? Icon.glowing(SongsView.iconKeyFor(song)) : Icon.of(SongsView.iconKeyFor(song));
+            MenuAction action = canJump
+                    ? new MenuAction.PlayPlaylistAt(playlist.name(), i + 1)
+                    : null;
+            builder.slot(Slots.cardSlot(Slots.COLUMNS + (i - start)),
+                    new MenuItem(icon, (playing ? "&a▶ " : "&7") + (i + 1) + ". " + song, lore),
+                    action);
         }
-        return lore;
+    }
+
+    private MenuPage errorPage(Messages messages, ViewRequest request, String reason) {
+        return MenuFrame.state(messages, request, ID, PARENT_ID, PageState.ERROR,
+                messages.format("gui.now-playing.breadcrumb"),
+                MenuFrame.errorCard(messages, "gui.now-playing.error", reason),
+                MenuFrame.backItem(messages), new MenuAction.Back(),
+                MenuFrame.retryItem(messages), new MenuAction.Refresh());
     }
 
     private static String heroIcon(StatsData stats, boolean active) {

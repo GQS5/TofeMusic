@@ -22,7 +22,7 @@ class MenuPageStateTest {
                 MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), null),
                 MenuSlot.of(Slots.BAR_FAVORITE, MenuItem.of(Icon.of("favorite"), "Favorite"), null),
                 MenuSlot.of(Slots.BAR_SHUFFLE, MenuItem.of(Icon.of("shuffle"), "Shuffle"), new MenuAction.Shuffle()),
-                MenuSlot.of(Slots.BAR_STATUS, MenuItem.of(Icon.of("status"), "Status"), null)));
+                MenuSlot.of(Slots.BAR_NOW_PLAYING, MenuItem.of(Icon.of("now-playing"), "Now Playing"), new MenuAction.Open("now-playing")),                MenuSlot.of(Slots.BAR_STATUS, MenuItem.of(Icon.of("status"), "Status"), null)));
     }
 
     @Test
@@ -55,14 +55,14 @@ class MenuPageStateTest {
         MenuPage page = new MenuPage.Builder("loading-test", null)
                 .state(PageState.LOADING)
                 .breadcrumb("Loading...")
-                .header(MenuItem.of(Icon.of("header"), "Please Wait"))
+                .title(MenuItem.of(Icon.of("header"), "Please Wait"))
                 .bar(testBar())
                 .build();
 
         assertEquals(PageState.LOADING, page.state());
         assertEquals("Loading...", page.breadcrumb());
 
-        MenuSlot headerSlot = page.slots().get(Slots.HEADER);
+        MenuSlot headerSlot = page.slots().get(Slots.TITLE);
         assertEquals("Please Wait", headerSlot.item().name());
 
         MenuSlot primarySlot = page.slots().get(Slots.PRIMARY);
@@ -156,7 +156,7 @@ class MenuPageStateTest {
     @Test
     void contentStateFillsTheSevenByThreeCardGrid() {
         List<MenuItem> items = new ArrayList<>();
-        for (int i = 0; i < 30; i++) {
+        for (int i = 0; i < Slots.PAGE_SIZE + 5; i++) {
             items.add(MenuItem.of(Icon.of("songs"), "Item " + i));
         }
 
@@ -170,10 +170,8 @@ class MenuPageStateTest {
             assertEquals("Item " + i, page.slots().get(Slots.cardSlot(i)).item().name(),
                     "Content card " + i + " should hold a content item");
         }
-        for (int i = Slots.CONTEXT_FIRST; i <= Slots.CONTEXT_LAST; i++) {
-            assertEquals("filler", page.slots().get(i).item().icon().key(),
-                    "Context row slot " + i + " should be filler by default");
-        }
+        assertEquals("filler", page.slots().get(Slots.TITLE).item().icon().key(),
+                "an unset header title stays filler");
     }
 
     @Test

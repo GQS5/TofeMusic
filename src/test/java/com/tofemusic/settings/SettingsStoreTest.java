@@ -117,8 +117,8 @@ class SettingsStoreTest {
         SettingsStore store = newStore(12);
         assertFalse(store.contains(UUID.randomUUID()));
         assertNull(store.get(UUID.randomUUID()));
-        assertEquals(12, store.getOrCreate(UUID.randomUUID()).pageSize(),
-                "new players inherit the server-configured page size");
+        assertEquals(9, store.getOrCreate(UUID.randomUUID()).pageSize(),
+                "new players inherit the server-configured page size, snapped to a whole row");
     }
 
     @Test

@@ -25,6 +25,8 @@ import com.tofemusic.gui.view.PlaylistEditorView;
 import com.tofemusic.gui.view.PlaylistView;
 import com.tofemusic.gui.view.SearchView;
 import com.tofemusic.gui.view.SettingsData;
+import com.tofemusic.gui.view.SettingsCategory;
+import com.tofemusic.gui.view.SettingsCategoryView;
 import com.tofemusic.gui.view.SettingsView;
 import com.tofemusic.gui.view.SongsData;
 import com.tofemusic.gui.view.SongsView;
@@ -96,6 +98,16 @@ final class GuiController {
         return playlistAPI.forPlayer(player.getUniqueId());
     }
 
+    /**
+     * Effective GUI page size: the server cap and the player's own preference,
+     * whichever is smaller, snapped to whole content rows so the grid never
+     * leaves a ragged half-row.
+     */
+    private int pageSize(Player player) {
+        int playerSize = settingsAPI.getSettings(player.getUniqueId()).pageSize();
+        return Slots.normalizePageSize(Math.min(settings.pageSize(), playerSize));
+    }
+
     void open(Player player, PlayerGui gui, String rootId) {
         gui.stack().clear();
         gui.stack().push(rootId);
@@ -108,7 +120,7 @@ final class GuiController {
             return;
         }
         ViewRequest request = new ViewRequest(rootId, gui.page(), null, gui.renderToken(),
-                settings.accentArgb(), settings.pageSize(), permissionsOf(player));
+                settings.accentArgb(), pageSize(player), permissionsOf(player));
         MenuPage pageModel = view.render(messages, request);
         gui.setPage(pageModel.page());
         gui.setCurrentPage(pageModel);
@@ -158,6 +170,8 @@ final class GuiController {
             case MenuAction.ClearAllSongs() -> clearSelection(player, gui);
             case MenuAction.NextSetting(String key) -> changeSetting(player, gui, key, true);
             case MenuAction.PreviousSetting(String key) -> changeSetting(player, gui, key, false);
+            case MenuAction.OpenSettingsCategory(String category) ->
+                    openSettingsCategory(player, gui, category);
             case MenuAction.PlayPause() -> playPause(player, gui);
             case MenuAction.PreviousTrack() -> previousTrack(player, gui);
             case MenuAction.NextTrack() -> nextTrack(player, gui);
@@ -213,6 +227,8 @@ final class GuiController {
             renderStats(player, gui, token);
         } else if (view instanceof NowPlayingView) {
             renderNowPlaying(player, gui, token);
+        } else if (view instanceof SettingsCategoryView) {
+            renderSettingsCategory(player, gui, token);
         } else if (view instanceof SettingsView) {
             renderSettings(player, gui, token);
         } else {
@@ -225,7 +241,7 @@ final class GuiController {
                             SongsData songs, PlaylistData playlist, ConfirmData confirm, StatsData stats,
                             SettingsData settingsData) {
         ViewRequest request = new ViewRequest(view.id(), gui.page(), null, token,
-                settings.accentArgb(), settings.pageSize(), permissionsOf(player),
+                settings.accentArgb(), pageSize(player), permissionsOf(player),
                 songs, playlist, confirm, stats, settingsData, gui.transport());
         MenuPage pageModel = view.render(messages, request);
         gui.setPage(pageModel.page());
@@ -368,7 +384,7 @@ final class GuiController {
                                 List<String> names, int requestedPage, String currentSongId, String query,
                                 boolean favoritesOnly, RepeatMode repeat, Set<String> favorites) {
         SongsView.Provision provision = SongsView.planPage(
-                names, requestedPage, settings.pageSize(), musicAPI::getCachedSong);
+                names, requestedPage, pageSize(player), musicAPI::getCachedSong);
         gui.setPage(provision.page());
 
         Map<String, Song> metadata = new ConcurrentHashMap<>();
@@ -442,12 +458,12 @@ final class GuiController {
         });
     }
 
-    /** Search starts as a dedicated hub; opening it again from the hub launches the anvil prompt. */
+    /**
+     * Search is a verb, not a hub: it always opens the anvil prompt for the
+     * current screen. Submitting pushes the results view; cancelling restores
+     * the screen the player was on.
+     */
     private void openSearch(Player player, PlayerGui gui) {
-        if (!"search".equals(gui.view())) {
-            openSearchRoot(player, gui);
-            return;
-        }
         gui.invalidateRender();
         anvilPrompt.open(player,
                 messages.format("gui.search.title"),
@@ -459,7 +475,7 @@ final class GuiController {
                 }),
                 () -> platform.runOnEntity(player, () -> {
                     if (player.isOnline()) {
-                        openSearchRoot(player, gui);
+                        reopen(player, gui, gui.view(), gui.page());
                     }
                 }));
     }
@@ -467,72 +483,42 @@ final class GuiController {
     private void clearSearch(Player player, PlayerGui gui) {
         gui.setSearchQuery(null);
         if ("search".equals(gui.view())) {
-            openSearchRoot(player, gui);
+            back(player, gui);
         } else {
-            render(player, gui, "songs", 1);
+            render(player, gui, gui.view(), 1);
         }
-    }
-
-    private void openSearchRoot(Player player, PlayerGui gui) {
-        MenuView target = views.get("search");
-        if (!(target instanceof SearchView searchView)) {
-            return;
-        }
-        String current = gui.stack().peek();
-        if (target.parentId() != null && !target.parentId().equals(current)) {
-            return;
-        }
-        if (!"search".equals(gui.stack().peek()) && !gui.stack().push("search")) {
-            return;
-        }
-        gui.setSearchQuery(null);
-        gui.setFavoritesOnly(false);
-        gui.setView("search");
-        gui.setPage(1);
-        Inventory inventory = player.getServer().createInventory(player, Slots.SIZE,
-                IconFactory_color(messages.format("gui.title")));
-        gui.setInventory(inventory);
-        player.openInventory(inventory);
-        renderSearch(player, gui, searchView, gui.invalidateRender());
     }
 
     private void openSearchResults(Player player, PlayerGui gui, String query) {
-        MenuView target = views.get("search");
-        if (!(target instanceof SearchView searchView)) {
-            return;
-        }
-        String trimmed = query == null || query.isBlank() ? null : query;
+        String trimmed = query == null || query.isBlank() ? null : query.trim();
         if (trimmed == null) {
-            openSearchRoot(player, gui);
+            reopen(player, gui, gui.view(), gui.page());
             return;
         }
         gui.setSearchQuery(trimmed);
         gui.setFavoritesOnly(false);
-        gui.setView("search");
-        gui.setPage(1);
         if (!"search".equals(gui.stack().peek()) && !gui.stack().push("search")) {
             return;
         }
-        Inventory inventory = player.getServer().createInventory(player, Slots.SIZE,
-                IconFactory_color(messages.format("gui.title")));
-        gui.setInventory(inventory);
-        player.openInventory(inventory);
-        renderSearch(player, gui, searchView, gui.invalidateRender());
+        reopen(player, gui, "search", 1);
     }
 
-    /** Re-opens the Songs menu in a fresh inventory after the anvil closes. */
-    private void openSongs(Player player, PlayerGui gui) {
-        MenuView view = views.get("songs");
-        if (!(view instanceof SongsView songsView)) {
+    /**
+     * Recreates and opens the inventory for a view after a prompt took over
+     * the screen, then renders it with the current per-player state.
+     */
+    private void reopen(Player player, PlayerGui gui, String viewId, int page) {
+        if (viewId == null || views.get(viewId) == null) {
             return;
         }
-        gui.setView("songs");
-        gui.setPage(1);
+        gui.setView(viewId);
+        gui.setPage(page);
         Inventory inventory = player.getServer().createInventory(player, Slots.SIZE,
                 IconFactory_color(messages.format("gui.title")));
         gui.setInventory(inventory);
+        gui.setRenderedInventory(null);
         player.openInventory(inventory);
-        renderSongs(player, gui, songsView, gui.invalidateRender());
+        render(player, gui, viewId, page);
     }
 
     private void playSong(Player player, String songName) {
@@ -579,31 +565,75 @@ final class GuiController {
         render(player, gui, gui.view(), gui.page());
     }
 
-    /** Repeat control in the playlist view toggles the playlist's mode; elsewhere it is session-level. */
+    /**
+     * Bar Repeat: cycles the active playlist's repeat, the open playlist's
+     * repeat when none is active, or the session repeat otherwise.
+     */
     private void cycleRepeatContextual(Player player, PlayerGui gui) {
-        if (isPlaylistView(gui)) {
-            cyclePlaylistRepeat(player, gui);
-        } else {
-            musicAPI.cycleRepeat(player.getUniqueId());
-            render(player, gui, gui.view(), gui.page());
-        }
-    }
-
-    private void shuffleContextual(Player player, PlayerGui gui) {
-        if (isPlaylistView(gui)) {
-            togglePlaylistShuffle(player, gui);
-        } else {
-            List<String> candidates = visibleSongs(player, gui);
-            if (candidates.isEmpty()) {
+        UUID playerId = player.getUniqueId();
+        playlists(player).getActive(playerId).whenComplete((activeResult, error) -> {
+            if (error == null && activeResult instanceof PlaylistResult.Active(var snapshot)
+                    && snapshot.isActive()) {
+                playlists(player).setRepeat(snapshot.getPlaylistName(), nextRepeat(snapshot.getRepeat()))
+                        .thenAccept(ignored -> onEntityIfOnline(player,
+                                () -> render(player, gui, gui.view(), gui.page())));
                 return;
             }
-            String pick = candidates.get(new Random().nextInt(candidates.size()));
-            playSong(player, pick);
-        }
+            if ("playlist".equals(gui.view()) && gui.playlistName() != null) {
+                String name = gui.playlistName();
+                playlists(player).show(name).thenCompose(result -> result instanceof PlaylistResult.Shown(var snapshot)
+                                ? playlists(player).setRepeat(name, nextRepeat(snapshot.getRepeat()))
+                                : CompletableFuture.completedFuture(result))
+                        .thenAccept(ignored -> onEntityIfOnline(player,
+                                () -> render(player, gui, gui.view(), gui.page())));
+                return;
+            }
+            musicAPI.cycleRepeat(playerId);
+            onEntityIfOnline(player, () -> render(player, gui, gui.view(), gui.page()));
+        });
     }
 
-    private static boolean isPlaylistView(PlayerGui gui) {
-        return "playlist".equals(gui.view());
+    /**
+     * Bar Shuffle: toggles the active playlist's shuffle, the open playlist's
+     * shuffle when none is active, or plays a random visible song otherwise.
+     */
+    private void shuffleContextual(Player player, PlayerGui gui) {
+        UUID playerId = player.getUniqueId();
+        playlists(player).getActive(playerId).whenComplete((activeResult, error) -> {
+            if (error == null && activeResult instanceof PlaylistResult.Active(var snapshot)
+                    && snapshot.isActive()) {
+                playlists(player).setShuffle(snapshot.getPlaylistName(), !snapshot.isShuffle())
+                        .thenAccept(ignored -> onEntityIfOnline(player,
+                                () -> render(player, gui, gui.view(), gui.page())));
+                return;
+            }
+            if ("playlist".equals(gui.view()) && gui.playlistName() != null) {
+                String name = gui.playlistName();
+                playlists(player).show(name).thenCompose(result -> result instanceof PlaylistResult.Shown(var snapshot)
+                                ? playlists(player).setShuffle(name, !snapshot.isShuffle())
+                                : CompletableFuture.completedFuture(result))
+                        .thenAccept(ignored -> onEntityIfOnline(player,
+                                () -> render(player, gui, gui.view(), gui.page())));
+                return;
+            }
+            platform.runOnEntity(player, () -> {
+                if (!player.isOnline()) {
+                    return;
+                }
+                List<String> candidates = visibleSongs(player, gui);
+                if (!candidates.isEmpty()) {
+                    playSong(player, candidates.get(new Random().nextInt(candidates.size())));
+                }
+            });
+        });
+    }
+
+    private static PlaylistRepeat nextRepeat(PlaylistRepeat repeat) {
+        return switch (repeat) {
+            case NONE -> PlaylistRepeat.ONE;
+            case ONE -> PlaylistRepeat.ALL;
+            case ALL -> PlaylistRepeat.NONE;
+        };
     }
 
     /** Bar Play/Pause: resolves the active context — playlist session, then direct session, else start the first visible song. */
@@ -673,44 +703,13 @@ final class GuiController {
         });
     }
 
-    /** Playlist Repeat: cycles NONE -> ONE -> ALL -> NONE on the open playlist. */
-    private void cyclePlaylistRepeat(Player player, PlayerGui gui) {
-        String name = gui.playlistName();
-        if (name == null) {
-            return;
-        }
-        playlists(player).show(name).thenCompose(result -> switch (result) {
-            case PlaylistResult.Shown(var snapshot) -> {
-                PlaylistRepeat next = switch (snapshot.getRepeat()) {
-                    case NONE -> PlaylistRepeat.ONE;
-                    case ONE -> PlaylistRepeat.ALL;
-                    case ALL -> PlaylistRepeat.NONE;
-                };
-                yield playlists(player).setRepeat(name, next);
-            }
-            default -> CompletableFuture.completedFuture(result);
-        }).thenAccept(ignored -> onEntityIfOnline(player, () -> render(player, gui, gui.view(), gui.page())));
-    }
-
-    /** Playlist Shuffle: flips the open playlist's shuffle flag. */
-    private void togglePlaylistShuffle(Player player, PlayerGui gui) {
-        String name = gui.playlistName();
-        if (name == null) {
-            return;
-        }
-        playlists(player).show(name).thenCompose(result -> switch (result) {
-            case PlaylistResult.Shown(var snapshot) ->
-                    playlists(player).setShuffle(name, !snapshot.isShuffle());
-            default -> CompletableFuture.completedFuture(result);
-        }).thenAccept(ignored -> onEntityIfOnline(player, () -> render(player, gui, gui.view(), gui.page())));
-    }
-
     /** Main Menu Favorites card: open the Songs menu in favorites mode. */
     private void openFavorites(Player player, PlayerGui gui) {
         gui.setFavoritesOnly(true);
         gui.setSearchQuery(null);
-        gui.setView("songs");
-        gui.stack().push("songs");
+        if (!"songs".equals(gui.view())) {
+            gui.stack().push("songs");
+        }
         render(player, gui, "songs", 1);
     }
 
@@ -742,11 +741,9 @@ final class GuiController {
         if (!universal && target.parentId() != null && !target.parentId().equals(current)) {
             return;
         }
-        if (!gui.stack().push(viewId)) {
+        if (!viewId.equals(gui.stack().peek()) && !gui.stack().push(viewId)) {
             return;
         }
-        gui.setSearchQuery(null);
-        gui.setFavoritesOnly(false);
         render(player, gui, viewId, 1);
     }
 
@@ -837,7 +834,7 @@ final class GuiController {
                                           boolean playing, int currentIndex, int requestedPage) {
         List<String> songIds = snapshot.getEffectiveOrder();
         SongsView.Provision provision = SongsView.planPage(
-                songIds, requestedPage, settings.pageSize(), musicAPI::getCachedSong);
+                songIds, requestedPage, pageSize(player), musicAPI::getCachedSong);
         gui.setPage(provision.page());
 
         Map<String, Song> metadata = new ConcurrentHashMap<>();
@@ -903,7 +900,7 @@ final class GuiController {
     private void provisionEditorSongs(Player player, PlayerGui gui, MenuView view, long token,
                                       List<String> names, int requestedPage, String name, boolean create) {
         SongsView.Provision provision = SongsView.planPage(
-                names, requestedPage, settings.pageSize(), musicAPI::getCachedSong);
+                names, requestedPage, pageSize(player), musicAPI::getCachedSong);
         gui.setPage(provision.page());
 
         Map<String, Song> metadata = new ConcurrentHashMap<>();
@@ -1071,7 +1068,7 @@ final class GuiController {
                     return;
                 }
                 ViewRequest request = new ViewRequest(view.id(), gui.page(), null, gui.renderToken(),
-                        settings.accentArgb(), settings.pageSize(), permissionsOf(player),
+                        settings.accentArgb(), pageSize(player), permissionsOf(player),
                         SongsData.empty(), PlaylistData.empty(), null, refreshed, SettingsData.empty(),
                         gui.transport());
                 MenuPage pageModel = view.render(messages, request);
@@ -1115,7 +1112,7 @@ final class GuiController {
                             return;
                         }
                         ViewRequest request = new ViewRequest(view.id(), gui.page(), null, gui.renderToken(),
-                                settings.accentArgb(), settings.pageSize(), permissionsOf(player), SongsData.empty(),
+                                settings.accentArgb(), pageSize(player), permissionsOf(player), SongsData.empty(),
                                 playlist, null, stats, settingsData, gui.transport());
                         MenuPage pageModel = view.render(messages, request);
                         MenuPage previous = gui.currentPage();
@@ -1163,6 +1160,32 @@ final class GuiController {
         MenuView view = views.get("settings");
         SettingsData data = SettingsData.of(settingsAPI.getSettings(player.getUniqueId()));
         renderPage(player, gui, view, token, SongsData.empty(), PlaylistData.empty(), null, StatsData.empty(), data);
+    }
+
+    /** A Settings category page: the same snapshot plus which category it shows. */
+    private void renderSettingsCategory(Player player, PlayerGui gui, long token) {
+        MenuView view = views.get("settings-category");
+        SettingsCategory category = gui.settingsCategory() == null
+                ? SettingsCategory.AUDIO : gui.settingsCategory();
+        SettingsData data = SettingsData.of(settingsAPI.getSettings(player.getUniqueId()), category);
+        renderPage(player, gui, view, token, SongsData.empty(), PlaylistData.empty(), null, StatsData.empty(), data);
+    }
+
+    private void openSettingsCategory(Player player, PlayerGui gui, String categoryId) {
+        SettingsCategory category = SettingsCategory.byId(categoryId);
+        if (category == null) {
+            return;
+        }
+        MenuView view = views.get("settings-category");
+        String current = gui.stack().peek();
+        if (view == null || (view.parentId() != null && !view.parentId().equals(current))) {
+            return;
+        }
+        if (!gui.stack().push("settings-category")) {
+            return;
+        }
+        gui.setSettingsCategory(category);
+        render(player, gui, "settings-category", 1);
     }
 
     /**

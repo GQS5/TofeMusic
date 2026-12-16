@@ -3,11 +3,13 @@ package com.tofemusic.gui.view;
 import com.tofemusic.gui.menu.MenuAction;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.MenuSlot;
+import com.tofemusic.gui.menu.PageState;
 import com.tofemusic.gui.menu.Slots;
 import com.tofemusic.messages.Messages;
 import com.tofemusic.model.RepeatMode;
 import com.tofemusic.settings.OverlayStyle;
 import com.tofemusic.settings.PlayerSettings;
+import com.tofemusic.settings.SettingKey;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -22,121 +24,104 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SettingsViewTest {
 
     private final Messages messages = Messages.defaults();
-    private final SettingsView view = new SettingsView();
+    private final SettingsView hub = new SettingsView();
+    private final SettingsCategoryView categoryView = new SettingsCategoryView();
 
     @Test
-    void parentIsMain() {
-        assertEquals("main", view.parentId());
+    void hubParentIsMain() {
+        assertEquals("main", hub.parentId());
+        assertEquals("settings", hub.id());
+        assertEquals("settings", categoryView.parentId());
     }
 
     @Test
-    void breadcrumbContainsSettings() {
-        MenuPage page = view.render(messages, settingsRequest(PlayerSettings.defaults()));
+    void hubBreadcrumbContainsSettings() {
+        MenuPage page = hub.render(messages, hubRequest(PlayerSettings.defaults()));
         assertTrue(page.breadcrumb().contains("Settings"));
+        assertTrue(page.slots().get(Slots.TITLE).item().name().contains("Settings"));
     }
 
     @Test
-    void hasBackAtSlot27WithBackAction() {
-        MenuPage page = view.render(messages, settingsRequest(PlayerSettings.defaults()));
+    void hubHasBackToMainAndNoPrimary() {
+        MenuPage page = hub.render(messages, hubRequest(PlayerSettings.defaults()));
         MenuSlot backSlot = page.slots().get(Slots.BACK);
         assertNotNull(backSlot.item());
         assertInstanceOf(MenuAction.Back.class, backSlot.action());
-    }
-
-    @Test
-    void noDuplicateCloseInHeader() {
-        MenuPage page = view.render(messages, settingsRequest(PlayerSettings.defaults()));
-        assertNull(page.actionAt(Slots.PRIMARY),
-                "settings has no header verb; Close lives only in the player bar");
+        assertNull(page.actionAt(Slots.PRIMARY), "the hub has no header verb");
         assertInstanceOf(MenuAction.Close.class, page.actionAt(Slots.BAR_CLOSE));
     }
 
     @Test
-    void accentComesFromTheSharedRequest() {
-        MenuPage page = view.render(messages, settingsRequest(PlayerSettings.defaults()));
-        assertEquals(0xFF55FFFF, page.accent());
-    }
-
-    @Test
-    void everySettingRowCarriesNextSettingAction() {
-        MenuPage page = view.render(messages, settingsRequest(PlayerSettings.defaults()));
-        int actionCount = 0;
-        for (int i = 0; i < Slots.PAGE_SIZE; i++) {
-            MenuAction action = page.actionAt(Slots.cardSlot(i));
-            if (action instanceof MenuAction.NextSetting(String key)) {
-                actionCount++;
-                assertTrue(key.matches("VOLUME|SPEED|REPEAT|SHUFFLE|OVERLAY_ENABLED|OVERLAY_STYLE|"
-                        + "AUTO_RESUME|ACTION_BAR|AUTO_PLAY_NEXT|PAGE_SIZE"), "known setting key: " + key);
-            }
-        }
-        assertEquals(7, actionCount, "the first settings page shows seven interactive rows");
-    }
-
-    @Test
-    void sectionHeadersHaveNoAction() {
-        MenuPage page = view.render(messages, settingsRequest(PlayerSettings.defaults()));
-        int headers = 0;
-        Set<String> icons = Set.of("audio", "playback", "appearance", "accessibility", "notifications",
-                "advanced", "developer");
-        for (int i = 0; i < Slots.PAGE_SIZE; i++) {
-            MenuSlot slot = page.slots().get(Slots.cardSlot(i));
-            if (icons.contains(slot.item().icon().key())) {
-                assertNull(slot.action(), "section headers are informational");
-                headers++;
-            }
-        }
-        assertEquals(5, headers, "the first settings page shows five section headers");
-    }
-
-    @Test
-    void rowsShowCurrentValues() {
+    void hubShowsOneCardPerCategoryWithLiveSummaries() {
         PlayerSettings settings = new PlayerSettings(80, 1.25, RepeatMode.ALL, true, false,
-                OverlayStyle.BOSSBAR, true, false, 36);
-        MenuPage page = view.render(messages, settingsRequest(settings));
+                OverlayStyle.BOSSBAR, true, false, 18);
+        MenuPage page = hub.render(messages, hubRequest(settings));
 
-        List<MenuSlot> slots = page.slots();
-        assertTrue(hasRow(slots, "Volume"), "volume row present");
-        assertTrue(hasRow(slots, "80%"), "volume shows its value");
-        assertTrue(hasRow(slots, "Playback speed"), "speed row present");
-        assertTrue(hasRow(slots, "1.25x"), "speed shows its value");
-        assertTrue(hasRow(slots, "Repeat"), "repeat row present");
-        assertTrue(hasRow(slots, "All"), "repeat shows its value");
-        assertTrue(hasRow(slots, "Shuffle"), "shuffle row present");
-        assertTrue(hasRow(slots, "On"), "shuffle shows On");
-        assertTrue(hasRow(slots, "Overlay"), "overlay row present");
-        assertTrue(hasRow(slots, "BossBar"), "overlay style shows its value");
+        int cards = 0;
+        for (int i = Slots.CONTENT_FIRST; i <= Slots.CONTENT_LAST; i++) {
+            MenuAction action = page.actionAt(i);
+            if (action instanceof MenuAction.OpenSettingsCategory(String category)) {
+                cards++;
+                assertNotNull(SettingsCategory.byId(category), "known category: " + category);
+            }
+        }
+        assertEquals(SettingsCategory.values().length, cards, "one card per category");
+
+        String allLore = page.slots().stream()
+                .flatMap(slot -> slot.item().lore().stream())
+                .reduce("", (a, b) -> a + " " + b);
+        assertTrue(allLore.contains("80%"), "hub summarizes the volume: " + allLore);
+        assertTrue(allLore.contains("1.25x"), "hub summarizes the speed: " + allLore);
     }
 
     @Test
-    void secondPageShowsTailSettings() {
-        PlayerSettings settings = PlayerSettings.defaults();
-        MenuPage page = view.render(messages, settingsRequest(settings, 2, null));
-        MenuAction.NextSetting autoPlayNext = (MenuAction.NextSetting) page.actionAt(Slots.cardSlot(0));
-        assertEquals("AUTO_PLAY_NEXT", autoPlayNext.key());
-        assertEquals(2, page.pages(), "settings should span two pages now");
+    void categoryPageRendersOnlyThatCategoryRows() {
+        MenuPage page = categoryView.render(messages,
+                categoryRequest(PlayerSettings.defaults(), SettingsCategory.PLAYBACK));
+
+        List<SettingKey> expected = SettingsCategory.PLAYBACK.keys();
+        for (int i = 0; i < expected.size(); i++) {
+            MenuSlot slot = page.slots().get(Slots.cardSlot(i));
+            MenuAction action = slot.action();
+            assertInstanceOf(MenuAction.NextSetting.class, action);
+            assertEquals(expected.get(i).name(), ((MenuAction.NextSetting) action).key());
+        }
+        assertNull(page.actionAt(Slots.cardSlot(expected.size())),
+                "nothing else is rendered on the category page");
     }
 
     @Test
-    void defaultValueRendering() {
-        MenuPage page = view.render(messages, settingsRequest(PlayerSettings.defaults()));
-        List<MenuSlot> slots = page.slots();
-        assertTrue(hasRow(slots, "100%"), "default volume is 100%");
-        assertTrue(hasRow(slots, "1.0x"), "default speed is 1.0x");
-        assertTrue(hasRow(slots, "Off"), "default repeat is Off");
-        assertTrue(hasRow(slots, "BossBar"), "default overlay style is BossBar");
+    void everyCategoryCoversItsSettingsExactlyOnce() {
+        java.util.Set<SettingKey> seen = java.util.EnumSet.noneOf(SettingKey.class);
+        for (SettingsCategory category : SettingsCategory.values()) {
+            for (SettingKey key : category.keys()) {
+                assertTrue(seen.add(key), key + " appears in more than one category");
+            }
+        }
+        assertEquals(SettingsCategory.AUDIO.keys().size() + SettingsCategory.PLAYBACK.keys().size()
+                        + SettingsCategory.APPEARANCE.keys().size() + SettingsCategory.ADVANCED.keys().size(),
+                seen.size(), "every category key is unique");
     }
 
     @Test
-    void errorStateRendersWithRetry() {
-        ViewRequest request = settingsRequest(PlayerSettings.defaults());
-        MenuPage page = view.render(messages, settingsRequest(PlayerSettings.defaults(), 1, "boom"));
-        MenuSlot primary = page.slots().get(Slots.PRIMARY);
-        assertInstanceOf(MenuAction.Refresh.class, primary.action());
+    void categoryRowsShowCurrentValues() {
+        PlayerSettings settings = new PlayerSettings(80, 1.25, RepeatMode.ALL, true, false,
+                OverlayStyle.BOSSBAR, true, false, 18);
+        MenuPage page = categoryView.render(messages,
+                categoryRequest(settings, SettingsCategory.PLAYBACK));
+
+        assertTrue(hasRow(page, "Playback speed"), "speed row present");
+        assertTrue(hasRow(page, "1.25x"), "speed shows its value");
+        assertTrue(hasRow(page, "Repeat"), "repeat row present");
+        assertTrue(hasRow(page, "All"), "repeat shows its value");
+        assertTrue(hasRow(page, "Shuffle"), "shuffle row present");
+        assertTrue(hasRow(page, "On"), "shuffle shows On");
     }
 
     @Test
     void activeValuesAreHighlightedGold() {
-        MenuPage page = view.render(messages, settingsRequest(PlayerSettings.defaults()));
+        MenuPage page = categoryView.render(messages,
+                categoryRequest(PlayerSettings.defaults(), SettingsCategory.APPEARANCE));
         boolean anyHighlighted = false;
         for (int i = Slots.CONTENT_FIRST; i <= Slots.CONTENT_LAST; i++) {
             MenuSlot slot = page.slots().get(i);
@@ -150,28 +135,51 @@ class SettingsViewTest {
     }
 
     @Test
+    void categoryBackReturnsToTheHub() {
+        MenuPage page = categoryView.render(messages,
+                categoryRequest(PlayerSettings.defaults(), SettingsCategory.AUDIO));
+        assertInstanceOf(MenuAction.Back.class, page.actionAt(Slots.BACK));
+        assertTrue(page.breadcrumb().contains("Audio"), "the category page names its category");
+    }
+
+    @Test
+    void errorStateRendersWithRetry() {
+        MenuPage hubError = hub.render(messages, new ViewRequest("settings", 1, null, 0L, 0xFF55FFFF, 36,
+                Set.of(), SongsData.empty(), PlaylistData.empty(), null, StatsData.empty(),
+                SettingsData.error("boom")));
+        assertInstanceOf(MenuAction.Refresh.class, hubError.actionAt(Slots.PRIMARY));
+        assertTrue(hubError.slots().get(Slots.centerSlot()).item().lore().stream()
+                .anyMatch(l -> l.contains("boom")));
+
+        MenuPage categoryError = categoryView.render(messages, new ViewRequest("settings-category", 1, null,
+                0L, 0xFF55FFFF, 36, Set.of(), SongsData.empty(), PlaylistData.empty(), null,
+                StatsData.empty(), SettingsData.error("boom")));
+        assertInstanceOf(MenuAction.Refresh.class, categoryError.actionAt(Slots.PRIMARY));
+    }
+
+    @Test
     void loadingStateRenders() {
-        SettingsData data = SettingsData.loadingState();
-        MenuPage page = view.render(messages, new ViewRequest("settings", 1, null, 0L, 0xFF55FFFF, 24,
-                Set.of(), SongsData.empty(), PlaylistData.empty(), null, StatsData.empty(), data));
+        MenuPage page = hub.render(messages, new ViewRequest("settings", 1, null, 0L, 0xFF55FFFF, 36,
+                Set.of(), SongsData.empty(), PlaylistData.empty(), null, StatsData.empty(),
+                SettingsData.loadingState()));
         assertNotNull(page);
+        assertEquals(PageState.LOADING, page.state());
     }
 
-    private static ViewRequest settingsRequest(PlayerSettings settings) {
-        return settingsRequest(settings, 1, null);
+    private static ViewRequest hubRequest(PlayerSettings settings) {
+        return new ViewRequest("settings", 1, null, 0L, 0xFF55FFFF, 36, Set.of(),
+                SongsData.empty(), PlaylistData.empty(), null, StatsData.empty(), SettingsData.of(settings));
     }
 
-    private static ViewRequest settingsRequest(PlayerSettings settings, int page, String error) {
-        SettingsData data = error == null
-                ? SettingsData.of(settings)
-                : SettingsData.error(error);
-        return new ViewRequest("settings", page, null, 0L, 0xFF55FFFF, 24, Set.of(),
-                SongsData.empty(), PlaylistData.empty(), null, StatsData.empty(), data);
+    private static ViewRequest categoryRequest(PlayerSettings settings, SettingsCategory category) {
+        return new ViewRequest("settings-category", 1, null, 0L, 0xFF55FFFF, 36, Set.of(),
+                SongsData.empty(), PlaylistData.empty(), null, StatsData.empty(),
+                SettingsData.of(settings, category));
     }
 
-    private static boolean hasRow(List<MenuSlot> slots, String text) {
+    private static boolean hasRow(MenuPage page, String text) {
         for (int i = Slots.CONTENT_FIRST; i <= Slots.CONTENT_LAST; i++) {
-            String name = slots.get(i).item().name();
+            String name = page.slots().get(i).item().name();
             if (name != null && name.toLowerCase().contains(text.toLowerCase())) {
                 return true;
             }

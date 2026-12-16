@@ -18,6 +18,7 @@ import com.tofemusic.gui.view.PlaylistBrowserView;
 import com.tofemusic.gui.view.PlaylistEditorView;
 import com.tofemusic.gui.view.PlaylistView;
 import com.tofemusic.gui.view.SearchView;
+import com.tofemusic.gui.view.SettingsCategoryView;
 import com.tofemusic.gui.view.SettingsView;
 import com.tofemusic.gui.view.SongsView;
 import com.tofemusic.gui.view.StatsView;
@@ -82,6 +83,7 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
         views.put("search", new SearchView());
         views.put("songs", new SongsView());
         views.put("settings", new SettingsView());
+        views.put("settings-category", new SettingsCategoryView());
         views.put("playlists", new PlaylistBrowserView());
         views.put("playlist", new PlaylistView());
         views.put("create-playlist", new CreatePlaylistView());
@@ -146,11 +148,6 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
         if (gui.currentPage() == null) {
             return;
         }
-        long now = System.currentTimeMillis();
-        Long previous = lastClick.put(player.getUniqueId(), now);
-        if (previous != null && now - previous < CLICK_COOLDOWN_MS) {
-            return;
-        }
         MenuAction action = gui.currentPage().actionAt(slot);
         if (action instanceof MenuAction.Close) {
             player.closeInventory();
@@ -163,10 +160,16 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
         } else if (rightClick && action instanceof MenuAction.NextSetting(var key)) {
             action = new MenuAction.PreviousSetting(key);
         }
-        if (action != null) {
-            player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 0.5f, 1.0f);
-            controller.handle(player, gui, action);
+        if (action == null) {
+            return;
         }
+        long now = System.currentTimeMillis();
+        Long previous = lastClick.put(player.getUniqueId(), now);
+        if (previous != null && now - previous < CLICK_COOLDOWN_MS) {
+            return;
+        }
+        player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 0.5f, 1.0f);
+        controller.handle(player, gui, action);
     }
 
     public void shutdown() {
