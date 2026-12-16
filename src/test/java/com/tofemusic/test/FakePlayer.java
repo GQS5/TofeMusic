@@ -20,6 +20,7 @@ public final class FakePlayer {
     private final UUID id;
     private final List<String> messages = new ArrayList<>();
     private final Player proxy;
+    private boolean closed;
 
     private FakePlayer(UUID id) {
         this.id = id;
@@ -49,6 +50,11 @@ public final class FakePlayer {
         return messages;
     }
 
+    /** True once {@code closeInventory()} was called on the proxy. */
+    public boolean closed() {
+        return closed;
+    }
+
     private InvocationHandler handler() {
         return (target, method, args) -> {
             switch (method.getName()) {
@@ -64,6 +70,9 @@ public final class FakePlayer {
                     if (args != null && args.length == 1 && args[0] instanceof String text) {
                         messages.add(text);
                     }
+                    return null;
+                case "closeInventory":
+                    closed = true;
                     return null;
                 default:
                     Class<?> returnType = method.getReturnType();

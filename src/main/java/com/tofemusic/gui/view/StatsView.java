@@ -8,17 +8,15 @@ import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.PageState;
 import com.tofemusic.gui.menu.Slots;
 import com.tofemusic.messages.Messages;
-import com.tofemusic.model.PlaybackState;
 import com.tofemusic.stats.PlayerStats;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Statistics menu: read-only cards in a centred 3x3 block. Static values
- * come from the immutable {@link PlayerStats} snapshot plus the playlist count;
- * the now-playing progress and countdown are refreshed live by the shared
- * {@code GuiTicker} while the menu is open.
+ * The Statistics menu: read-only cards in a centred block. Static values come
+ * from the immutable {@link PlayerStats} snapshot; the now-playing card is
+ * refreshed live by the shared {@code GuiTicker} while the menu is open.
  */
 public final class StatsView implements MenuView {
 
@@ -59,10 +57,7 @@ public final class StatsView implements MenuView {
                 mostPlayedSongItem(messages, stats),
                 mostPlayedArtistItem(messages, stats),
                 recentItem(messages, stats),
-                currentStateItem(messages, data),
-                playlistCountItem(messages, data.playlistCount()),
-                progressItem(messages, data),
-                countdownItem(messages, data));
+                nowPlayingItem(messages, data));
 
         MenuPage.Builder builder = MenuFrame.titled(messages, request, ID, PARENT_ID,
                         messages.format("gui.stats.breadcrumb"))
@@ -77,12 +72,12 @@ public final class StatsView implements MenuView {
 
     private static MenuItem listeningItem(Messages messages, long millis) {
         return new MenuItem(Icon.of(IconRegistry.CLOCK), messages.format("gui.stats.listening"),
-                List.of(formatTime(millis, messages)));
+                List.of(messages.format("gui.stats.listening-value", "value", formatTime(millis, messages))));
     }
 
     private static MenuItem playedItem(Messages messages, int count) {
         return new MenuItem(Icon.of(IconRegistry.NOTE), messages.format("gui.stats.played"),
-                List.of(String.valueOf(count)));
+                List.of(messages.format("gui.stats.played-value", "count", String.valueOf(count))));
     }
 
     private static MenuItem mostPlayedSongItem(Messages messages, PlayerStats stats) {
@@ -94,7 +89,7 @@ public final class StatsView implements MenuView {
                 ? messages.format("gui.stats.value.single-play", "count", "1")
                 : messages.format("gui.stats.value.plays", "count", String.valueOf(stats.mostPlayedSongCount()));
         return new MenuItem(Icon.of(IconRegistry.SONGS), messages.format("gui.stats.most-played-song"),
-                List.of("&f" + stats.mostPlayedSong(), plays));
+                List.of(messages.format("gui.stats.song-value", "song", stats.mostPlayedSong()), plays));
     }
 
     private static MenuItem mostPlayedArtistItem(Messages messages, PlayerStats stats) {
@@ -103,68 +98,50 @@ public final class StatsView implements MenuView {
                     List.of(messages.format("gui.stats.value.unknown-artist")));
         }
         return new MenuItem(Icon.of(IconRegistry.ARTIST), messages.format("gui.stats.most-played-artist"),
-                List.of("&f" + stats.mostPlayedArtist()));
+                List.of(messages.format("gui.stats.artist-value", "artist", stats.mostPlayedArtist())));
     }
 
     private static MenuItem recentItem(Messages messages, PlayerStats stats) {
         List<String> lore = new ArrayList<>();
-        lore.add(messages.format("gui.stats.recent.lore"));
+        lore.add(messages.format("gui.stats.recent-lore"));
         if (stats.recentlyPlayed().isEmpty()) {
             lore.add(messages.format("gui.stats.value.none"));
         } else {
             for (int i = 0; i < Math.min(3, stats.recentlyPlayed().size()); i++) {
-                lore.add("&7• " + stats.recentlyPlayed().get(i));
+                lore.add(messages.format("gui.stats.recent-entry", "song", stats.recentlyPlayed().get(i)));
             }
         }
         return new MenuItem(Icon.of(IconRegistry.RECENT), messages.format("gui.stats.recent"), lore);
     }
 
-    private static MenuItem currentStateItem(Messages messages, StatsData data) {
+    private static MenuItem nowPlayingItem(Messages messages, StatsData data) {
         List<String> lore = new ArrayList<>();
-        String line = switch (data.state()) {
+        lore.add(switch (data.state()) {
             case PLAYING -> messages.format("gui.stats.state.playing", "song",
                     data.currentSongId() == null ? "" : data.currentSongId());
             case PAUSED -> messages.format("gui.stats.state.paused", "song",
                     data.currentSongId() == null ? "" : data.currentSongId());
             case FINISHED -> messages.format("gui.stats.state.finished");
             case STOPPED -> messages.format("gui.stats.state.stopped");
-        };
-        lore.add(line);
+        });
         if (data.currentArtist() != null && !data.currentArtist().isBlank()) {
             lore.add(messages.format("gui.stats.state.artist", "artist", data.currentArtist()));
         }
-        return new MenuItem(Icon.of(IconRegistry.STATUS), messages.format("gui.stats.current-state"), lore);
-    }
-
-    private static MenuItem playlistCountItem(Messages messages, int count) {
-        return new MenuItem(Icon.of(IconRegistry.PLAYLISTS), messages.format("gui.stats.playlist-count"),
-                List.of(String.valueOf(count)));
-    }
-
-    private static MenuItem progressItem(Messages messages, StatsData data) {
-        String bar = progressBar(data.progress());
-        if (!data.isPlaying()) {
-            return new MenuItem(Icon.of(IconRegistry.PROGRESS), messages.format("gui.stats.progress"),
-                    List.of(bar, messages.format("gui.stats.value.none")));
+        if (data.isPlaying()) {
+            lore.add(progressBar(data.progress()));
+            lore.add(messages.format("gui.stats.progress-line",
+                    "position", formatClock(data.positionSeconds()),
+                    "length", formatClock(data.lengthSeconds())));
+            lore.add(messages.format("gui.stats.remaining",
+                    "value", formatClock(data.remainingSeconds())));
         }
-        String position = formatClock(data.positionSeconds());
-        String duration = formatClock(data.lengthSeconds());
-        return new MenuItem(Icon.of(IconRegistry.PROGRESS), messages.format("gui.stats.progress"),
-                List.of(bar, "&7" + position + " / " + duration));
-    }
-
-    private static MenuItem countdownItem(Messages messages, StatsData data) {
-        String remaining = data.isPlaying()
-                ? formatClock(data.remainingSeconds())
-                : messages.format("gui.stats.value.none");
-        return new MenuItem(Icon.of(IconRegistry.TIMER), messages.format("gui.stats.countdown"),
-                List.of("&7" + remaining));
+        return new MenuItem(Icon.of(IconRegistry.PROGRESS), messages.format("gui.stats.now-playing"), lore);
     }
 
     private MenuPage loadingPage(Messages messages, ViewRequest request) {
         return MenuFrame.state(messages, request, ID, PARENT_ID, PageState.LOADING,
                 messages.format("gui.stats.breadcrumb"),
-                MenuFrame.loadingCard(messages, "gui.stats.loading.lore"),
+                MenuFrame.loadingCard(messages, "gui.stats.loading-lore"),
                 MenuFrame.backItem(messages), new MenuAction.Back(), null, null);
     }
 
@@ -188,15 +165,23 @@ public final class StatsView implements MenuView {
         return messages.format("gui.stats.time.short", "m", String.valueOf(minutes), "s", String.valueOf(seconds));
     }
 
-    /** Renders a fixed-width progress bar of {@link #BAR_SEGMENTS} segments. */
+    /**
+     * A fixed-width progress bar as MiniMessage: filled segments in warm gold,
+     * empty segments in gray. Callers put it on its own lore line so it never
+     * mixes with legacy-formatted text.
+     */
     public static String progressBar(double progress) {
         double clamped = Math.max(0.0, Math.min(1.0, progress));
         int filled = (int) Math.round(clamped * BAR_SEGMENTS);
-        StringBuilder bar = new StringBuilder(BAR_SEGMENTS);
+        StringBuilder bar = new StringBuilder(BAR_SEGMENTS * 2);
+        bar.append("<#FFB300>");
         for (int i = 0; i < BAR_SEGMENTS; i++) {
+            if (i == filled) {
+                bar.append("<gray>");
+            }
             bar.append(i < filled ? BAR_FILLED : BAR_EMPTY);
         }
-        return "&a" + bar + "&7";
+        return bar.toString();
     }
 
     /** Formats seconds as "m:ss". */

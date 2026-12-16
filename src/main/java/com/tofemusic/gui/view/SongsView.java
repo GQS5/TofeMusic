@@ -17,10 +17,10 @@ import java.util.Optional;
 import java.util.function.Function;
 
 /**
- * The library browser, reused for the Songs, Favorites and search-filtered
- * lists: up to {@link Slots#PAGE_SIZE} song rows, a left click plays and a
- * right click favorites. Metadata is provisioned lazily for the visible page
- * only by the controller.
+ * The library browser, reused for the Songs and Favorites lists: up to
+ * {@link Slots#PAGE_SIZE} song rows, a left click plays and a right click
+ * favorites. Metadata is provisioned lazily for the visible page only by the
+ * controller.
  */
 public final class SongsView implements MenuView {
 
@@ -42,15 +42,14 @@ public final class SongsView implements MenuView {
     @Override
     public MenuPage render(Messages messages, ViewRequest request) {
         SongsData songs = request.songs() == null ? SongsData.provisioning() : request.songs();
-        String query = songs.searchQuery();
         if (songs.hasError()) {
-            return errorPage(messages, request, songs.error(), query);
+            return errorPage(messages, request, songs.error());
         }
         if (songs.isLoading()) {
-            return loadingPage(messages, request, query, songs.favoritesOnly());
+            return loadingPage(messages, request, songs.favoritesOnly());
         }
         if (songs.names().isEmpty()) {
-            return emptyPage(messages, request, query, songs.favoritesOnly());
+            return emptyPage(messages, request, songs.favoritesOnly());
         }
         return contentPage(messages, request, songs);
     }
@@ -77,29 +76,12 @@ public final class SongsView implements MenuView {
     }
 
     private MenuPage contentPage(Messages messages, ViewRequest request, SongsData songs) {
-        String query = songs.searchQuery();
-        boolean searchMode = songs.isSearch();
         Paging.PageSlice<String> slice = Paging.slice(songs.names(), request.page(), request.pageSize());
 
         MenuPage.Builder builder = MenuFrame.titled(messages, request, ID, PARENT_ID,
-                        breadcrumb(messages, query, songs.favoritesOnly()))
+                        breadcrumb(messages, songs.favoritesOnly()))
                 .state(PageState.CONTENT)
-                .back(MenuFrame.backItem(messages))
-                .secondary(0, new MenuItem(Icon.of(IconRegistry.FAVORITE),
-                                messages.format("gui.main.favorites"),
-                                List.of(messages.format("gui.songs.favorites.shortcut.lore"))),
-                        new MenuAction.OpenFavorites())
-                .secondary(1, new MenuItem(Icon.of(IconRegistry.SHUFFLE),
-                                messages.format("gui.songs.shuffle"),
-                                List.of(messages.format("gui.songs.shuffle.lore"))),
-                        new MenuAction.Shuffle());
-
-        MenuItem search = searchMode
-                ? new MenuItem(Icon.of(IconRegistry.CLEAR), messages.format("gui.songs.clear-search"),
-                        List.of(messages.format("gui.songs.clear-search.lore")))
-                : new MenuItem(Icon.of(IconRegistry.SEARCH), messages.format("gui.songs.search"),
-                        List.of(messages.format("gui.songs.search.lore")));
-        builder.primary(search, searchMode ? new MenuAction.ClearSearch() : new MenuAction.Search());
+                .back(MenuFrame.backItem(messages));
 
         MenuFrame.paging(builder, messages, slice.page(), slice.pages());
         for (int i = 0; i < slice.items().size(); i++) {
@@ -127,8 +109,7 @@ public final class SongsView implements MenuView {
                     "notes", String.valueOf(song.noteCount())));
             lore.add(messages.format("gui.songs.row.details", "tempo",
                     String.valueOf(Math.round(song.metadata().tempoTicksPerSecond())),
-                    "layers", String.valueOf(song.layers().size()),
-                    "format", String.valueOf(song.metadata().formatVersion())));
+                    "layers", String.valueOf(song.layers().size())));
         } else {
             lore.add(messages.format("gui.songs.row.no-metadata"));
         }
@@ -137,52 +118,38 @@ public final class SongsView implements MenuView {
         return new MenuItem(icon, displayName, lore);
     }
 
-    private MenuPage loadingPage(Messages messages, ViewRequest request, String query, boolean favoritesOnly) {
+    private MenuPage loadingPage(Messages messages, ViewRequest request, boolean favoritesOnly) {
         return MenuFrame.state(messages, request, ID, PARENT_ID, PageState.LOADING,
-                breadcrumb(messages, query, favoritesOnly),
-                MenuFrame.loadingCard(messages, "gui.songs.loading.lore"),
+                breadcrumb(messages, favoritesOnly),
+                MenuFrame.loadingCard(messages, "gui.songs.loading-lore"),
                 MenuFrame.backItem(messages), new MenuAction.Back(), null, null);
     }
 
-    private MenuPage emptyPage(Messages messages, ViewRequest request, String query, boolean favoritesOnly) {
-        boolean searchMode = query != null && !query.isBlank();
-        String title;
-        String lore;
-        if (searchMode) {
-            title = messages.format("gui.songs.search.empty", "query", query);
-            lore = messages.format("gui.songs.search.empty.lore");
-        } else if (favoritesOnly) {
-            title = messages.format("gui.songs.favorites.empty");
-            lore = messages.format("gui.songs.favorites.empty.lore");
-        } else {
-            title = messages.format("gui.songs.empty");
-            lore = messages.format("gui.songs.empty.lore");
-        }
+    private MenuPage emptyPage(Messages messages, ViewRequest request, boolean favoritesOnly) {
+        String title = favoritesOnly
+                ? messages.format("gui.songs.favorites-empty")
+                : messages.format("gui.songs.empty");
+        String lore = favoritesOnly
+                ? messages.format("gui.songs.favorites-empty-lore")
+                : messages.format("gui.songs.empty-lore");
         MenuItem illustration = new MenuItem(Icon.of(IconRegistry.INFO), title, List.of(lore));
-        MenuItem refine = searchMode
-                ? MenuItem.of(Icon.of(IconRegistry.SEARCH), messages.format("gui.search.results.refine"))
-                : null;
         return MenuFrame.state(messages, request, ID, PARENT_ID, PageState.EMPTY,
-                breadcrumb(messages, query, favoritesOnly), illustration,
-                MenuFrame.backItem(messages), new MenuAction.Back(), refine, new MenuAction.Search());
+                breadcrumb(messages, favoritesOnly), illustration,
+                MenuFrame.backItem(messages), new MenuAction.Back(), null, null);
     }
 
-    private MenuPage errorPage(Messages messages, ViewRequest request, String reason, String query) {
+    private MenuPage errorPage(Messages messages, ViewRequest request, String reason) {
         return MenuFrame.state(messages, request, ID, PARENT_ID, PageState.ERROR,
-                breadcrumb(messages, query, false),
+                breadcrumb(messages, false),
                 MenuFrame.errorCard(messages, "gui.songs.error", reason),
                 MenuFrame.backItem(messages), new MenuAction.Back(),
                 MenuFrame.retryItem(messages), new MenuAction.Refresh());
     }
 
-    private static String breadcrumb(Messages messages, String query, boolean favoritesOnly) {
-        if (query != null && !query.isBlank()) {
-            return messages.format("gui.songs.search.breadcrumb", "query", query);
-        }
-        if (favoritesOnly) {
-            return messages.format("gui.songs.favorites.breadcrumb");
-        }
-        return messages.format("gui.songs.breadcrumb");
+    private static String breadcrumb(Messages messages, boolean favoritesOnly) {
+        return favoritesOnly
+                ? messages.format("gui.songs.favorites-breadcrumb")
+                : messages.format("gui.songs.breadcrumb");
     }
 
     /**

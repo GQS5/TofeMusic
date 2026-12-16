@@ -7,19 +7,16 @@ import com.tofemusic.stats.PlayerStats;
  * Immutable snapshot of the Statistics menu's data. The accumulated statistics
  * come from a {@link PlayerStats} snapshot (consumed via {@code StatsAPI});
  * the playback fields are live values taken from the player's current session
- * and are refreshed by the single global GUI ticker. The playlist count is
- * fetched from {@code PlaylistAPI.list()} when the view opens. Views are pure
- * render functions over this snapshot; all provisioning lives in the controller.
+ * and are refreshed by the single global GUI ticker. Views are pure render
+ * functions over this snapshot; all provisioning lives in the controller.
  */
 public record StatsData(
         PlayerStats stats,
         String currentSongId,
         String currentArtist,
         PlaybackState state,
-        long startedAtMillis,
         double positionSeconds,
         double lengthSeconds,
-        int playlistCount,
         boolean loading,
         String error) {
 
@@ -31,22 +28,21 @@ public record StatsData(
     }
 
     public static StatsData empty() {
-        return new StatsData(PlayerStats.empty(), null, null, PlaybackState.STOPPED, 0, 0, 0, 0, false, null);
+        return new StatsData(PlayerStats.empty(), null, null, PlaybackState.STOPPED, 0, 0, false, null);
     }
 
     public static StatsData loadingState() {
-        return new StatsData(PlayerStats.empty(), null, null, PlaybackState.STOPPED, 0, 0, 0, 0, true, null);
+        return new StatsData(PlayerStats.empty(), null, null, PlaybackState.STOPPED, 0, 0, true, null);
     }
 
     public static StatsData error(String message) {
-        return new StatsData(PlayerStats.empty(), null, null, PlaybackState.STOPPED, 0, 0, 0, 0, false, message);
+        return new StatsData(PlayerStats.empty(), null, null, PlaybackState.STOPPED, 0, 0, false, message);
     }
 
     public static StatsData of(PlayerStats stats, String currentSongId, String currentArtist,
-                               PlaybackState state, long startedAtMillis, double positionSeconds,
-                               double lengthSeconds, int playlistCount) {
-        return new StatsData(stats, currentSongId, currentArtist, state, startedAtMillis,
-                positionSeconds, lengthSeconds, playlistCount, false, null);
+                               PlaybackState state, double positionSeconds, double lengthSeconds) {
+        return new StatsData(stats, currentSongId, currentArtist, state, positionSeconds, lengthSeconds,
+                false, null);
     }
 
     public boolean hasError() {

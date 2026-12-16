@@ -6,18 +6,11 @@ import com.tofemusic.api.PlaybackListener;
 import com.tofemusic.api.PlaylistAPI;
 import com.tofemusic.api.PlaylistListener;
 import com.tofemusic.favorites.FavoritesAPI;
-import com.tofemusic.gui.input.AnvilPrompt;
 import com.tofemusic.gui.render.IconFactory;
 import com.tofemusic.gui.render.InventoryRenderer;
-import com.tofemusic.gui.view.ConfirmView;
-import com.tofemusic.gui.view.CreatePlaylistView;
 import com.tofemusic.gui.view.MainMenuView;
 import com.tofemusic.gui.view.MenuView;
 import com.tofemusic.gui.view.NowPlayingView;
-import com.tofemusic.gui.view.PlaylistBrowserView;
-import com.tofemusic.gui.view.PlaylistEditorView;
-import com.tofemusic.gui.view.PlaylistView;
-import com.tofemusic.gui.view.SearchView;
 import com.tofemusic.gui.view.SettingsCategoryView;
 import com.tofemusic.gui.view.SettingsView;
 import com.tofemusic.gui.view.SongsView;
@@ -46,7 +39,6 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
     private final GuiSettings settings;
     private final Logger logger;
     private final GuiController controller;
-    private final AnvilPrompt anvilPrompt;
     private final MusicAPI musicAPI;
     private final PlaylistAPI playlistAPI;
     private final Map<UUID, PlayerGui> guis = new ConcurrentHashMap<>();
@@ -58,21 +50,20 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
     private static final long CLICK_COOLDOWN_MS = 150;
 
     public GuiManager(MusicAPI musicAPI, PlaylistAPI playlistAPI, PlatformScheduler platform,
-                      Messages messages, GuiSettings settings, Logger logger, AnvilPrompt anvilPrompt,
+                      Messages messages, GuiSettings settings, Logger logger,
                       FavoritesAPI favoritesAPI, StatsAPI statsAPI, SettingsAPI settingsAPI) {
-        this(musicAPI, playlistAPI, platform, messages, settings, logger, anvilPrompt,
+        this(musicAPI, playlistAPI, platform, messages, settings, logger,
                 favoritesAPI, statsAPI, settingsAPI, Bukkit::getPlayer);
     }
 
     GuiManager(MusicAPI musicAPI, PlaylistAPI playlistAPI, PlatformScheduler platform,
-               Messages messages, GuiSettings settings, Logger logger, AnvilPrompt anvilPrompt,
+               Messages messages, GuiSettings settings, Logger logger,
                FavoritesAPI favoritesAPI, StatsAPI statsAPI, SettingsAPI settingsAPI,
                Function<UUID, Player> playerLookup) {
         this.platform = platform;
         this.messages = messages;
         this.settings = settings;
         this.logger = logger;
-        this.anvilPrompt = anvilPrompt;
         this.musicAPI = musicAPI;
         this.playlistAPI = playlistAPI;
         this.playerLookup = playerLookup;
@@ -80,21 +71,15 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
         Map<String, MenuView> views = new LinkedHashMap<>();
         views.put("main", new MainMenuView());
         views.put("now-playing", new NowPlayingView());
-        views.put("search", new SearchView());
         views.put("songs", new SongsView());
         views.put("settings", new SettingsView());
         views.put("settings-category", new SettingsCategoryView());
-        views.put("playlists", new PlaylistBrowserView());
-        views.put("playlist", new PlaylistView());
-        views.put("create-playlist", new CreatePlaylistView());
-        views.put("playlist-editor", new PlaylistEditorView());
-        views.put("confirm", new ConfirmView());
         views.put("stats", new StatsView());
 
-        IconFactory iconFactory = new IconFactory(settings.frameMaterial());
+        IconFactory iconFactory = new IconFactory();
         InventoryRenderer renderer = new InventoryRenderer(iconFactory);
         this.controller = new GuiController(views, renderer, messages, settings, musicAPI,
-                playlistAPI, platform, anvilPrompt, favoritesAPI, statsAPI, settingsAPI);
+                playlistAPI, platform, favoritesAPI, statsAPI, settingsAPI);
 
         musicAPI.addListener(this);
         playlistAPI.addListener(this);
@@ -111,7 +96,6 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
 
     private void doOpen(Player player) {
         try {
-            anvilPrompt.close(player.getUniqueId());
             PlayerGui gui = new PlayerGui(player);
             guis.put(player.getUniqueId(), gui);
             controller.open(player, gui, "main");
@@ -123,16 +107,10 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
     public void close(Player player) {
         UUID id = player.getUniqueId();
         lastClick.remove(id);
-        anvilPrompt.close(id);
         PlayerGui gui = guis.remove(id);
         if (gui != null) {
             controller.close(player, gui);
         }
-    }
-
-    /** True while the player has an anvil search prompt open. */
-    public boolean isPromptOpen(UUID playerId) {
-        return anvilPrompt.isOpen(playerId);
     }
 
     public PlayerGui gui(UUID playerId) {
@@ -144,21 +122,27 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
         guis.put(player.getUniqueId(), gui);
     }
 
+    /**
+     * Maps a left-click action to what a right-click means on the same slot.
+     * Pure so the mapping is unit-testable without a live player.
+     */
+    static MenuAction remapForRightClick(MenuAction action) {
+        if (action instanceof MenuAction.PlaySong(var songName)) {
+            return new MenuAction.ToggleFavorite(songName);
+        }
+        if (action instanceof MenuAction.NextSetting(var key)) {
+            return new MenuAction.PreviousSetting(key);
+        }
+        return action;
+    }
+
     public void dispatch(Player player, PlayerGui gui, int slot, boolean rightClick) {
         if (gui.currentPage() == null) {
             return;
         }
         MenuAction action = gui.currentPage().actionAt(slot);
-        if (action instanceof MenuAction.Close) {
-            player.closeInventory();
-            return;
-        }
-        if (rightClick && action instanceof MenuAction.PlaySong(var songName)) {
-            action = new MenuAction.ToggleFavorite(songName);
-        } else if (rightClick && action instanceof MenuAction.OpenPlaylist(var playlistName)) {
-            action = new MenuAction.PlayPlaylist(playlistName);
-        } else if (rightClick && action instanceof MenuAction.NextSetting(var key)) {
-            action = new MenuAction.PreviousSetting(key);
+        if (rightClick) {
+            action = remapForRightClick(action);
         }
         if (action == null) {
             return;
@@ -176,7 +160,6 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
         musicAPI.removeListener(this);
         playlistAPI.removeListener(this);
         for (Map.Entry<UUID, PlayerGui> entry : guis.entrySet()) {
-            anvilPrompt.close(entry.getKey());
             Player player = playerLookup.apply(entry.getKey());
             if (player == null) {
                 continue;
@@ -265,11 +248,11 @@ public final class GuiManager implements PlaybackListener, PlaylistListener, Gui
 
     /**
      * Advances live GUI state for every open GUI (not just Statistics): the
-     * player bar's status + progress re-renders from the live transport
-     * snapshot, and the Statistics menu's live rows refresh alongside. Called
-     * by the single global {@code GuiTicker} from the main/global thread and
-     * throttled to ~1 Hz; each affected player is refreshed on its own entity
-     * thread via {@code runOnEntity}. No per-player tasks are ever created.
+     * player bar re-renders from the live transport snapshot, and the
+     * Statistics / Now Playing live rows refresh alongside. Called by the
+     * single global {@code GuiTicker} from the main/global thread and throttled
+     * to ~1 Hz; each affected player is refreshed on its own entity thread via
+     * {@code runOnEntity}. No per-player tasks are ever created.
      */
     public void tickLiveGui() {
         long now = System.currentTimeMillis();

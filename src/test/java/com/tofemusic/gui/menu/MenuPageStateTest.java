@@ -15,14 +15,11 @@ class MenuPageStateTest {
     /** A minimal player bar satisfying the Builder's {@code requireBar()} lock. */
     private static BarLayout testBar() {
         return new BarLayout(List.of(
-                MenuSlot.of(Slots.BAR_CLOSE, MenuItem.of(Icon.of("close"), "Close"), new MenuAction.Close()),
                 MenuSlot.of(Slots.BAR_REPEAT, MenuItem.of(Icon.of("repeat"), "Repeat"), new MenuAction.Repeat()),
                 MenuSlot.of(Slots.BAR_PREV, MenuItem.of(Icon.of("prev"), "Prev"), null),
-                MenuSlot.of(Slots.BAR_PLAY, MenuItem.of(Icon.of("play"), "Play"), new MenuAction.PlayPause()),
-                MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), null),
-                MenuSlot.of(Slots.BAR_FAVORITE, MenuItem.of(Icon.of("favorite"), "Favorite"), null),
-                MenuSlot.of(Slots.BAR_SHUFFLE, MenuItem.of(Icon.of("shuffle"), "Shuffle"), new MenuAction.Shuffle()),
-                MenuSlot.of(Slots.BAR_NOW_PLAYING, MenuItem.of(Icon.of("now-playing"), "Now Playing"), new MenuAction.Open("now-playing")),                MenuSlot.of(Slots.BAR_STATUS, MenuItem.of(Icon.of("status"), "Status"), null)));
+                MenuSlot.of(Slots.BAR_NOW_PLAYING, MenuItem.of(Icon.of("now-playing"), "Now Playing"),
+                        new MenuAction.Open("now-playing")),
+                MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), null)));
     }
 
     @Test
@@ -30,16 +27,14 @@ class MenuPageStateTest {
         MenuPage page = new MenuPage.Builder("content-test", "parent")
                 .state(PageState.CONTENT)
                 .breadcrumb("Browse")
-                .accent(0xFF55FFFF)
                 .content(List.of(MenuItem.of(Icon.of("songs"), "Item A")))
                 .back(MenuItem.of(Icon.of("back"), "Back"))
-                .primary(MenuItem.of(Icon.of("close"), "Close"), new MenuAction.Close())
+                .primary(MenuItem.of(Icon.of("refresh"), "Refresh"), new MenuAction.Refresh())
                 .bar(testBar())
                 .build();
 
         assertEquals(PageState.CONTENT, page.state());
         assertEquals("Browse", page.breadcrumb());
-        assertEquals(0xFF55FFFF, page.accent());
         assertTrue(page.hasBack());
 
         MenuSlot backSlot = page.slots().get(Slots.BACK);
@@ -66,7 +61,7 @@ class MenuPageStateTest {
         assertEquals("Please Wait", headerSlot.item().name());
 
         MenuSlot primarySlot = page.slots().get(Slots.PRIMARY);
-        assertEquals("filler", primarySlot.item().icon().key());
+        assertEquals("empty", primarySlot.item().icon().key());
         assertNull(primarySlot.action());
     }
 
@@ -116,29 +111,27 @@ class MenuPageStateTest {
     }
 
     @Test
-    void confirmStateShowsConfirmAndCancelActions() {
-        MenuItem confirmItem = MenuItem.of(Icon.of("close"), "Delete \"MyList\"?");
-        MenuPage page = new MenuPage.Builder("confirm-test", "parent")
-                .state(PageState.CONFIRM)
-                .breadcrumb("Confirm")
-                .content(List.of(confirmItem))
-                .back(MenuItem.of(Icon.of("back"), "Cancel"))
-                .primary(MenuItem.of(Icon.of("close"), "Confirm"), new MenuAction.Close())
+    void statePagesKeepTheirCenterCardAndPrimaryAction() {
+        MenuItem card = MenuItem.of(Icon.of("warning"), "Load failed");
+        MenuPage page = new MenuPage.Builder("error-test", "parent")
+                .state(PageState.ERROR)
+                .breadcrumb("Error")
+                .center(card)
+                .back(MenuItem.of(Icon.of("back"), "Back"))
+                .primary(MenuItem.of(Icon.of("refresh"), "Retry"), new MenuAction.Refresh())
                 .bar(testBar())
                 .build();
 
-        assertEquals(PageState.CONFIRM, page.state());
-        assertEquals("Confirm", page.breadcrumb());
-
-        assertEquals("Delete \"MyList\"?", page.slots().get(Slots.cardSlot(0)).item().name());
+        assertEquals(PageState.ERROR, page.state());
+        assertEquals("Error", page.breadcrumb());
+        assertEquals("Load failed", page.slots().get(Slots.centerSlot()).item().name());
 
         MenuSlot backSlot = page.slots().get(Slots.BACK);
         assertTrue(backSlot.action() instanceof MenuAction.Back);
-        assertEquals("Cancel", backSlot.item().name());
 
         MenuSlot primarySlot = page.slots().get(Slots.PRIMARY);
-        assertTrue(primarySlot.action() instanceof MenuAction.Close);
-        assertEquals("Confirm", primarySlot.item().name());
+        assertTrue(primarySlot.action() instanceof MenuAction.Refresh);
+        assertEquals("Retry", primarySlot.item().name());
     }
 
     @Test
@@ -170,8 +163,8 @@ class MenuPageStateTest {
             assertEquals("Item " + i, page.slots().get(Slots.cardSlot(i)).item().name(),
                     "Content card " + i + " should hold a content item");
         }
-        assertEquals("filler", page.slots().get(Slots.TITLE).item().icon().key(),
-                "an unset header title stays filler");
+        assertEquals("empty", page.slots().get(Slots.TITLE).item().icon().key(),
+                "an unset header title stays empty");
     }
 
     @Test

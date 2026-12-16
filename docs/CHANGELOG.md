@@ -7,6 +7,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-16
+
+### Changed
+
+- **GUI redesigned around a calmer, consistent visual language.** All GUI text
+  now goes through one MiniMessage-capable pipeline: gradients, hex colors and
+  decorations render in item names and lore, legacy `&` codes still work, and
+  a malformed tag falls back to readable plain text instead of breaking a menu.
+- **Transport bar reduced to four centred controls**: Repeat, Previous, Now
+  Playing and Next. The Close button, the Shuffle/random-song button, the
+  Favorite-current button and the separate status strip are gone.
+- **Repeat is one on/off toggle** for the current song (the legacy ALL mode
+  counts as on). The three-way NONE/ONE/ALL cycle is no longer exposed in the
+  GUI.
+- **The central button shows what is playing** (song, artist, position and
+  length) and opens the player screen. Previous/Next are enabled only while a
+  playlist session is active.
+- **Main menu cut down to four destinations**: Songs, Favorites, Statistics and
+  Settings. Every card states what it opens.
+- **Playlist management removed from the player GUI** (browser, playlist view,
+  editor, create wizard and confirm dialogs). The playlist backend, commands
+  and disco integration are unchanged.
+- **Search removed from the GUI**, including the anvil input flow.
+- **Now Playing screen** shows one hero card, the live progress and a
+  read-only queue of the active playlist; the duplicate playback summary and
+  the dead lyrics card are gone.
+- **Statistics trimmed to six cards** (listening time, songs played, most
+  played song/artist, recent plays, live now-playing with progress and
+  remaining time).
+- **Settings** keeps four categories; Repeat moved to the bar and the missing
+  action-bar texts were added.
+- **Empty slots are truly empty** - no stained-glass pane filler anywhere.
+  Icons are recognizable vanilla items with a purpose, not accent glass.
+- `config.yml` drops the now-unused `gui.accent-color`, `gui.frame-material`
+  and `gui.mini-player` options; the overlay gradient defaults to a warm,
+  blue-free palette.
+
+### Removed
+
+- GUI search and its anvil prompt.
+- GUI playlist browser, playlist view, editor, create wizard and confirm
+  screens.
+- Close, Shuffle/random song, Favorite-current and Status controls from the
+  player bar.
+
+### Fixed
+
+- Dotted message keys that Bukkit's YAML loader silently collapsed into
+  sections (losing their value), including `gui.nav.back`, `gui.settings.error`
+  and `info.length`; a regression test now forbids the collision.
+- Missing GUI message keys (`gui.settings.action-bar`, `gui.settings.action-bar-lore`)
+  and command keys that only existed as code fallbacks (`reload.cache`,
+  `list.page-last`, `help.desc.toggle`, the `toggle.*` messages).
+- Statistics progress bar and recent-play lines no longer embed raw `&` color
+  codes.
+
 ## [0.8.0] - 2026-12-16
 
 ### Changed

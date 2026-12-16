@@ -23,22 +23,19 @@ public final class GuiEventListener implements Listener {
         if (!(event.getWhoClicked() instanceof Player player)) {
             return;
         }
-        if (manager.isPromptOpen(player.getUniqueId())) {
-            return;
-        }
         PlayerGui gui = manager.gui(player.getUniqueId());
         if (gui == null || gui.inventory() == null) {
             return;
         }
+        if (!event.getInventory().equals(gui.inventory())) {
+            return;
+        }
         event.setCancelled(true);
-        if (event.getClickedInventory() == null) {
+        if (event.getClickedInventory() == null
+                || !event.getClickedInventory().equals(gui.inventory())) {
             return;
         }
-        if (!event.getClickedInventory().equals(gui.inventory())) {
-            return;
-        }
-        int slot = event.getSlot();
-        manager.dispatch(player, gui, slot, event.isRightClick());
+        manager.dispatch(player, gui, event.getSlot(), event.isRightClick());
     }
 
     @EventHandler
@@ -46,14 +43,10 @@ public final class GuiEventListener implements Listener {
         if (!(event.getWhoClicked() instanceof Player player)) {
             return;
         }
-        if (manager.isPromptOpen(player.getUniqueId())) {
-            return;
-        }
         PlayerGui gui = manager.gui(player.getUniqueId());
-        if (gui == null || gui.inventory() == null) {
-            return;
+        if (gui != null && gui.inventory() != null && event.getInventory().equals(gui.inventory())) {
+            event.setCancelled(true);
         }
-        event.setCancelled(true);
     }
 
     @EventHandler
@@ -62,12 +55,10 @@ public final class GuiEventListener implements Listener {
             return;
         }
         PlayerGui gui = manager.gui(player.getUniqueId());
-        if (gui == null) {
+        if (gui == null || gui.inventory() == null || !event.getInventory().equals(gui.inventory())) {
             return;
         }
-        if (gui.inventory() == null || event.getInventory().equals(gui.inventory())) {
-            manager.close(player);
-        }
+        manager.close(player);
     }
 
     @EventHandler

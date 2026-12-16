@@ -1,16 +1,15 @@
 package com.tofemusic.gui.menu;
 
 import com.tofemusic.messages.Messages;
-import com.tofemusic.model.PlaylistRepeat;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
- * Pure, headless builder for the permanent player bar (slots 45-53). The single
- * place that encodes the transport state machine: active playlist session vs
- * direct session vs idle. Unit-testable without Bukkit.
+ * Pure, headless builder for the permanent player bar. The bar shows exactly
+ * four controls, centred in the bottom row: repeat, previous, now playing and
+ * next. Everything else (status text, shuffle, favorites, close) was removed
+ * because it duplicated the player screen or the song rows.
  */
 public final class TransportBar {
 
@@ -18,91 +17,61 @@ public final class TransportBar {
     }
 
     public static BarLayout build(Messages messages, TransportContext ctx) {
-        boolean playing = ctx.isPlaying();
+        List<MenuSlot> slots = new ArrayList<>(4);
 
-        List<MenuSlot> slots = new ArrayList<>(9);
-        slots.add(MenuSlot.of(Slots.BAR_CLOSE,
-                new MenuItem(Icon.of(IconRegistry.CLOSE), messages.format("gui.bar.close"),
-                        List.of(messages.format("gui.bar.close.lore"))),
-                new MenuAction.Close()));
-
-        String repeatMode = ctx.playlistActive()
-                ? repeatName(messages, ctx.playlistRepeat())
-                : repeatName(messages, ctx.sessionRepeat());
         slots.add(MenuSlot.of(Slots.BAR_REPEAT,
                 new MenuItem(Icon.of(IconRegistry.REPEAT),
-                        messages.format("gui.bar.repeat", "mode", repeatMode),
-                        List.of(messages.format("gui.bar.repeat.lore"))),
+                        messages.format(ctx.repeatOn() ? "gui.bar.repeat-on" : "gui.bar.repeat-off"),
+                        List.of(messages.format(ctx.repeatOn()
+                                ? "gui.bar.repeat-on-lore" : "gui.bar.repeat-off-lore"))),
                 new MenuAction.Repeat()));
 
         slots.add(MenuSlot.of(Slots.BAR_PREV,
                 ctx.playlistActive()
                         ? new MenuItem(Icon.of(IconRegistry.PREV), messages.format("gui.bar.prev"),
-                                List.of(messages.format("gui.bar.prev.lore")))
-                        : disabled(messages, IconRegistry.PREV, "gui.bar.prev.disabled"),
+                                List.of(messages.format("gui.bar.prev-lore")))
+                        : disabled(messages, IconRegistry.PREV, "gui.bar.prev-disabled"),
                 ctx.playlistActive() ? new MenuAction.PreviousTrack() : null));
 
-        MenuItem playPause = playing
-                ? new MenuItem(Icon.of(IconRegistry.PAUSE), messages.format("gui.bar.pause"),
-                        List.of(messages.format("gui.bar.pause.lore")))
-                : new MenuItem(Icon.of(IconRegistry.PLAY), messages.format("gui.bar.play"),
-                        List.of(messages.format("gui.bar.play.lore")));
-        slots.add(MenuSlot.of(Slots.BAR_PLAY, playPause, new MenuAction.PlayPause()));
+        slots.add(MenuSlot.of(Slots.BAR_NOW_PLAYING, nowPlayingItem(messages, ctx),
+                new MenuAction.Open("now-playing")));
 
         slots.add(MenuSlot.of(Slots.BAR_NEXT,
                 ctx.playlistActive()
                         ? new MenuItem(Icon.of(IconRegistry.NEXT), messages.format("gui.bar.next"),
-                                List.of(messages.format("gui.bar.next.lore")))
-                        : disabled(messages, IconRegistry.NEXT, "gui.bar.next.disabled"),
+                                List.of(messages.format("gui.bar.next-lore")))
+                        : disabled(messages, IconRegistry.NEXT, "gui.bar.next-disabled"),
                 ctx.playlistActive() ? new MenuAction.NextTrack() : null));
 
-        slots.add(MenuSlot.of(Slots.BAR_FAVORITE,
-                ctx.hasActiveSession()
-                        ? new MenuItem(Icon.of(IconRegistry.FAVORITE),
-                                ctx.currentSongFavorite()
-                                        ? messages.format("gui.bar.favorite.on")
-                                        : messages.format("gui.bar.favorite"),
-                                List.of(messages.format("gui.bar.favorite.lore")))
-                        : disabled(messages, IconRegistry.FAVORITE, "gui.bar.favorite.disabled"),
-                ctx.hasActiveSession() ? new MenuAction.FavoriteCurrent() : null));
-
-        slots.add(MenuSlot.of(Slots.BAR_SHUFFLE,
-                new MenuItem(Icon.of(IconRegistry.SHUFFLE),
-                        messages.format(ctx.playlistActive() ? "gui.bar.shuffle.playlist" : "gui.bar.shuffle.random"),
-                        List.of(messages.format("gui.bar.shuffle.lore"))),
-                new MenuAction.Shuffle()));
-
-        slots.add(MenuSlot.of(Slots.BAR_NOW_PLAYING,
-                new MenuItem(Icon.of(IconRegistry.NOW_PLAYING),
-                        messages.format("gui.bar.now-playing"),
-                        List.of(messages.format("gui.bar.now-playing.lore"))),
-                new MenuAction.Open("now-playing")));
-
-        slots.add(MenuSlot.of(Slots.BAR_STATUS, statusItem(messages, ctx)));
         return new BarLayout(slots);
+    }
+
+    private static MenuItem nowPlayingItem(Messages messages, TransportContext ctx) {
+        if (!ctx.hasActiveSession() || ctx.currentSongId() == null) {
+            return new MenuItem(Icon.of(IconRegistry.NOW_PLAYING),
+                    messages.format("gui.bar.now-playing.idle"),
+                    List.of(messages.format("gui.bar.now-playing.idle-lore")));
+        }
+        List<String> lore = new ArrayList<>();
+        if (ctx.currentArtist() != null && !ctx.currentArtist().isBlank()) {
+            lore.add(messages.format("gui.bar.now-playing.artist", "artist", ctx.currentArtist()));
+        }
+        if (ctx.lengthSeconds() > 0) {
+            lore.add(messages.format("gui.bar.now-playing.progress",
+                    "position", formatSeconds(ctx.positionSeconds()),
+                    "length", formatSeconds(ctx.lengthSeconds())));
+        }
+        lore.add(messages.format("gui.bar.now-playing.hint"));
+        String name = messages.format("gui.bar.now-playing.active",
+                "song", ctx.currentSongId(), "marker", messages.format(ctx.isPaused()
+                        ? "gui.bar.now-playing.paused-marker"
+                        : "gui.bar.now-playing.playing-marker"));
+        return new MenuItem(Icon.of(IconRegistry.NOW_PLAYING), name, lore);
     }
 
     private static MenuItem disabled(Messages messages, String iconKey, String reasonKey) {
         return new MenuItem(Icon.of(iconKey), messages.format(reasonKey),
-                List.of(messages.format("gui.bar.disabled.lore")));
-    }
-
-    private static MenuItem statusItem(Messages messages, TransportContext ctx) {
-        List<String> lore = new ArrayList<>();
-        if (ctx.hasActiveSession() && ctx.currentSongId() != null) {
-            String marker = ctx.isPaused()
-                    ? messages.format("gui.bar.status.paused-marker")
-                    : messages.format("gui.bar.status.playing-marker");
-            lore.add(messages.format("gui.bar.status", "marker", marker, "song", ctx.currentSongId()));
-            if (ctx.lengthSeconds() > 0) {
-                lore.add(messages.format("gui.bar.status.progress",
-                        "position", formatSeconds(ctx.positionSeconds()),
-                        "length", formatSeconds(ctx.lengthSeconds())));
-            }
-        } else {
-            lore.add(messages.format("gui.bar.status.idle"));
-        }
-        return new MenuItem(Icon.of(IconRegistry.STATUS), messages.format("gui.bar.status.title"), lore);
+                List.of(messages.format("gui.bar.disabled-lore")));
     }
 
     /** {@code 90} -> {@code "1:30"}; {@code 7} -> {@code "0:07"}. */
@@ -111,15 +80,5 @@ public final class TransportBar {
         long minutes = total / 60;
         long remaining = total % 60;
         return minutes + ":" + (remaining < 10 ? "0" : "") + remaining;
-    }
-
-    private static String repeatName(Messages messages, PlaylistRepeat repeat) {
-        String mode = repeat == null ? "none" : repeat.name().toLowerCase(Locale.ROOT);
-        return messages.format("gui.bar.repeat.mode." + mode);
-    }
-
-    private static String repeatName(Messages messages, com.tofemusic.model.RepeatMode repeat) {
-        String mode = repeat == null ? "none" : repeat.name().toLowerCase(Locale.ROOT);
-        return messages.format("gui.bar.repeat.mode." + mode);
     }
 }

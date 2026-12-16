@@ -16,11 +16,8 @@ public final class TofeMusicConfig {
     private boolean guiActionBarEnabled = true;
     private String guiOverlayStyle = "bossbar";
     private int guiNowPlayingTimeoutSeconds = 5;
-    private List<String> guiOverlayGradient = List.of("ff0000", "00ff00", "0000ff");
+    private List<String> guiOverlayGradient = List.of("FFD54F", "FF8F00", "FF5252", "E040FB");
     private int guiPageSize = 36;
-    private boolean guiMiniPlayerEnabled = false;
-    private int guiAccentArgb = 0xFF55FFFF;
-    private String guiFrameMaterial = "accent";
     private boolean playbackProfilerEnabled;
     private int maxPlaylistsPerPlayer = 5;
 
@@ -46,10 +43,6 @@ public final class TofeMusicConfig {
             guiOverlayGradient = List.copyOf(gradient);
         }
         guiPageSize = Math.max(1, config.getInt("gui.page-size", 36));
-        guiMiniPlayerEnabled = config.getBoolean("gui.mini-player", false);
-        String accentHex = config.getString("gui.accent-color", "55ffff");
-        guiAccentArgb = parseHexColor(accentHex);
-        guiFrameMaterial = config.getString("gui.frame-material", "black_stained_glass_pane");
 
         playbackProfilerEnabled = config.getBoolean("debug.playback-profiler", false);
         maxPlaylistsPerPlayer = Math.max(1, config.getInt("playlists.max-per-player", 5));
@@ -62,13 +55,13 @@ public final class TofeMusicConfig {
 
     private static int parseHexColor(String hex) {
         if (hex == null || hex.isBlank()) {
-            return 0xFF55FFFF;
+            return 0xFFFFB300;
         }
         try {
             String cleaned = hex.startsWith("#") ? hex.substring(1) : hex;
             return 0xFF000000 | Integer.parseInt(cleaned, 16);
         } catch (NumberFormatException e) {
-            return 0xFF55FFFF;
+            return 0xFFFFB300;
         }
     }
 
@@ -116,22 +109,6 @@ public final class TofeMusicConfig {
 
     public int getGuiPageSize() {
         return guiPageSize;
-    }
-
-    public boolean isGuiMiniPlayerEnabled() {
-        return guiMiniPlayerEnabled;
-    }
-
-    public int getGuiAccentArgb() {
-        return guiAccentArgb;
-    }
-
-    /**
-     * The shared GUI frame material key: {@code "accent"} auto-matches the
-     * accent color, or a Bukkit material name (e.g. {@code gray_stained_glass_pane}).
-     */
-    public String getGuiFrameMaterial() {
-        return guiFrameMaterial;
     }
 
     public boolean isPlaybackProfilerEnabled() {

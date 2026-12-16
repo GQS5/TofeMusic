@@ -1,11 +1,11 @@
 package com.tofemusic.gui.view;
 
 import com.tofemusic.gui.menu.Icon;
-import com.tofemusic.gui.menu.IconRegistry;
 import com.tofemusic.gui.menu.MenuAction;
 import com.tofemusic.gui.menu.MenuItem;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.PageState;
+import com.tofemusic.gui.menu.Slots;
 import com.tofemusic.messages.Messages;
 import com.tofemusic.settings.PlayerSettings;
 import com.tofemusic.settings.SettingKey;
@@ -57,7 +57,7 @@ public final class SettingsView implements MenuView {
         List<Integer> slots = MenuFrame.centeredGrid(categories.size(), COLUMNS);
         for (int i = 0; i < categories.size(); i++) {
             SettingsCategory category = categories.get(i);
-            builder.slot(com.tofemusic.gui.menu.Slots.cardSlot(slots.get(i)),
+            builder.slot(Slots.cardSlot(slots.get(i)),
                     categoryCard(messages, settings, category),
                     new MenuAction.OpenSettingsCategory(category.id()));
         }
@@ -80,7 +80,7 @@ public final class SettingsView implements MenuView {
     private MenuPage loadingPage(Messages messages, ViewRequest request) {
         return MenuFrame.state(messages, request, ID, PARENT_ID, PageState.LOADING,
                 messages.format("gui.settings.breadcrumb"),
-                MenuFrame.loadingCard(messages, "gui.settings.loading.lore"),
+                MenuFrame.loadingCard(messages, "gui.settings.loading-lore"),
                 MenuFrame.backItem(messages), new MenuAction.Back(), null, null);
     }
 

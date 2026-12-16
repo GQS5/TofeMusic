@@ -12,7 +12,7 @@ import com.tofemusic.model.Song;
  * <p>The rendered line follows the configured MiniMessage template with RGB
  * colors:
  * <pre>{@code
- * <#00E5FF>♪ {song}</#00E5FF> <#7CFF6B>{filled}</#7CFF6B><#555555>{empty}</#555555> <#FFD93D>{current}/{total}</#FFD93D>
+ * <#FFD54F>♪ {song}</#FFD54F> <#A5D6A7>{filled}</#A5D6A7><#8D8D8D>{empty}</#8D8D8D> <#FFB300>{current}/{total}</#FFB300>
  * }</pre>
  * The progress bar is exactly 10 blocks, filled with {@code █} and empty with
  * {@code ░}, clamped to the range [0, 10].
@@ -59,7 +59,7 @@ final class ActionBarText {
         if (mode == null || mode == RepeatMode.NONE) {
             return "";
         }
-        return " <#888888>\u21ba</#888888>";
+        return " <#8D8D8D>\u21ba</#8D8D8D>";
     }
 
     /** Formats a duration in seconds as {@code mm:ss} (e.g. {@code 01:42}). */
@@ -94,10 +94,10 @@ final class ActionBarText {
         // Titles are untrusted data; make sure angle brackets can't be parsed
         // as MiniMessage tags.
         String safeTitle = title.replace("<", "").replace(">", "");
-        return "<#00E5FF>\u266a " + safeTitle + "</#00E5FF> "
-                + "<#7CFF6B>" + filledBar(filled) + "</#7CFF6B>"
-                + "<#555555>" + emptyBar(filled) + "</#555555> "
-                + "<#FFD93D>" + formatDuration(currentSeconds) + " / " + formatDuration(total) + "</#FFD93D>"
+        return "<#FFD54F>\u266a " + safeTitle + "</#FFD54F> "
+                + "<#A5D6A7>" + filledBar(filled) + "</#A5D6A7>"
+                + "<#8D8D8D>" + emptyBar(filled) + "</#8D8D8D> "
+                + "<#FFB300>" + formatDuration(currentSeconds) + " / " + formatDuration(total) + "</#FFB300>"
                 + repeatMarker(repeat);
     }
 

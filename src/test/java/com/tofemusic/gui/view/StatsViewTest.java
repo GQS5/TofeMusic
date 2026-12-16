@@ -8,6 +8,7 @@ import com.tofemusic.gui.menu.Slots;
 import com.tofemusic.messages.Messages;
 import com.tofemusic.model.PlaybackState;
 import com.tofemusic.stats.PlayerStats;
+import com.tofemusic.test.TestText;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -15,177 +16,106 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Pure render tests for {@link StatsView}: all rows render, empty/error/loading
- * states, live progress/countdown rows, current state, playlist count, and the
- * standard nav band (Back=0, Close=27, parent=main).
- */
 class StatsViewTest {
 
-    private final StatsView view = new StatsView();
     private final Messages messages = Messages.defaults();
+    private final StatsView view = new StatsView();
 
-    private static ViewRequest request(StatsData stats) {
-        return new ViewRequest("stats", 1, null, 0L, 0xFFAA00FF, 24, Set.of(),
-                SongsData.empty(), PlaylistData.empty(), null, stats, SettingsData.empty());
-    }
-
-    /** Content slot of the i-th stats card, mirroring the centred 3x3 layout. */
-    private static int card(int index) {
-        return Slots.cardSlot(MenuFrame.centeredGrid(9, 3).get(index));
+    private MenuPage render(StatsData data) {
+        return view.render(messages, new ViewRequest("stats", 1, 36, Set.of(), data));
     }
 
     private static PlayerStats stats() {
-        return new PlayerStats(3_600_000L, 12, "bad-apple", 5, "Zun",
-                List.of("bad-apple", "summer-breeze"), Map.of("bad-apple", 1000L),
-                PlayerStats.CurrentPlayback.none());
+        return new PlayerStats(3_600_000, 12, "bad-apple", 4, "Zun",
+                List.of("a", "b"), Map.of(), PlayerStats.CurrentPlayback.none());
     }
 
     @Test
-    void allRowsRenderInContentGrid() {
-        StatsData data = StatsData.of(stats(), "bad-apple", "Zun", PlaybackState.PLAYING,
-                0, 60, 120, 3);
-        MenuPage page = view.render(messages, request(data));
-
-        List<MenuSlot> slots = page.slots();
-        assertTrue(slots.get(card(0)).item().name().contains("Listening time"));
-        assertTrue(slots.get(card(1)).item().name().contains("Songs played"));
-        assertTrue(slots.get(card(2)).item().name().contains("Most played song"));
-        assertTrue(slots.get(card(3)).item().name().contains("Most played artist"));
-        assertTrue(slots.get(card(4)).item().name().contains("Recent plays"));
-        assertTrue(slots.get(card(5)).item().name().contains("Current state"));
-        assertTrue(slots.get(card(6)).item().name().contains("Playlists"));
-        assertTrue(slots.get(card(7)).item().name().contains("Now playing"));
-        assertTrue(slots.get(card(8)).item().name().contains("Time remaining"));
-    }
-
-    @Test
-    void valuesRenderFromTheSnapshot() {
-        StatsData data = StatsData.of(stats(), "bad-apple", "Zun", PlaybackState.PLAYING,
-                0, 60, 120, 3);
-        MenuPage page = view.render(messages, request(data));
-
-        MenuSlot listening = page.slots().get(card(0));
-        assertTrue(listening.item().lore().get(0).contains("1h 0m"),
-                "listening time formats long duration as Xh Ym");
-
-        MenuSlot played = page.slots().get(card(1));
-        assertTrue(played.item().lore().get(0).contains("12"), "songs played count");
-
-        MenuSlot song = page.slots().get(card(2));
-        assertTrue(song.item().lore().get(0).contains("bad-apple"));
-        assertTrue(song.item().lore().get(1).contains("5 plays"));
-
-        MenuSlot artist = page.slots().get(card(3));
-        assertTrue(artist.item().lore().get(0).contains("Zun"));
-
-        MenuSlot recent = page.slots().get(card(4));
-        assertTrue(recent.item().lore().stream().anyMatch(l -> l.contains("bad-apple")));
-
-        MenuSlot playlists = page.slots().get(card(6));
-        assertTrue(playlists.item().lore().get(0).contains("3"), "playlist count");
-    }
-
-    @Test
-    void emptyStateShowsNeverPlayedAndUnknownArtist() {
-        MenuPage page = view.render(messages, request(StatsData.empty()));
-
-        assertTrue(page.slots().get(card(2)).item().lore().get(0).contains("Never played"));
-        assertTrue(page.slots().get(card(3)).item().lore().get(0).contains("Unknown"));
-        assertTrue(page.slots().get(card(5)).item().lore().get(0).contains("Not playing"),
-                "stopped state when nothing plays");
-    }
-
-    @Test
-    void currentStateReflectsLivePlayback() {
-        StatsData playing = StatsData.of(stats(), "bad-apple", "Zun", PlaybackState.PLAYING, 0, 0, 120, 0);
-        MenuPage playingPage = view.render(messages, request(playing));
-        assertTrue(playingPage.slots().get(card(5)).item().lore().get(0).contains("bad-apple"),
-                "playing state names the current song");
-
-        StatsData paused = StatsData.of(stats(), "bad-apple", "Zun", PlaybackState.PAUSED, 0, 0, 120, 0);
-        MenuPage pausedPage = view.render(messages, request(paused));
-        assertTrue(pausedPage.slots().get(card(5)).item().lore().get(0).contains("Paused"));
-
-        StatsData finished = StatsData.of(stats(), "bad-apple", "Zun", PlaybackState.FINISHED, 0, 120, 120, 0);
-        MenuPage finishedPage = view.render(messages, request(finished));
-        assertTrue(finishedPage.slots().get(card(5)).item().lore().get(0).contains("Finished"));
-    }
-
-    @Test
-    void liveProgressBarAndCountdownRender() {
-        StatsData data = StatsData.of(stats(), "bad-apple", "Zun", PlaybackState.PLAYING,
-                0, 30, 120, 0);
-        MenuPage page = view.render(messages, request(data));
-
-        List<String> progressLore = page.slots().get(card(7)).item().lore();
-        assertTrue(progressLore.get(0).contains("\u2588"), "progress bar has filled segments");
-        assertTrue(progressLore.get(0).contains("\u2591"), "progress bar has empty segments");
-        assertTrue(progressLore.get(1).contains("0:30"), "progress shows position");
-        assertTrue(progressLore.get(1).contains("2:00"), "progress shows duration");
-
-        String countdown = page.slots().get(card(8)).item().lore().get(0);
-        assertTrue(countdown.contains("1:30"), "countdown shows remaining time");
-    }
-
-    @Test
-    void idleStateHasEmptyBarAndNoCountdown() {
-        MenuPage page = view.render(messages, request(StatsData.empty()));
-        assertTrue(page.slots().get(card(7)).item().lore().get(0).contains("\u2591"), "empty bar when idle");
-        assertTrue(page.slots().get(card(8)).item().lore().get(0).contains("\u2014"), "no countdown when idle");
-    }
-
-    @Test
-    void progressBarRoundsToTenSegments() {
-        assertEquals("&a\u2588\u2588\u2588\u2588\u2588\u2591\u2591\u2591\u2591\u2591&7",
-                StatsView.progressBar(0.45));
-        assertEquals("&a\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591&7",
-                StatsView.progressBar(0.0));
-        assertEquals("&a\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588&7",
-                StatsView.progressBar(1.5));
-    }
-
-    @Test
-    void formatTimeUsesLongAndShortForms() {
-        assertEquals("1h 0m", StatsView.formatTime(3_600_000L, messages));
-        assertEquals("2m 5s", StatsView.formatTime(125_000L, messages));
-        assertEquals("0m 0s", StatsView.formatTime(0, messages));
-    }
-
-    @Test
-    void navBandIsBackAndHeader() {
-        MenuPage page = view.render(messages, request(StatsData.empty()));
+    void contentShowsAccumulatedAndLiveCards() {
+        MenuPage page = render(StatsData.of(stats(), "bad-apple", "Zun", PlaybackState.PLAYING, 42, 100));
+        assertEquals(PageState.CONTENT, page.state());
+        assertEquals("stats", page.id());
         assertEquals("main", page.parentId());
-        assertTrue(page.hasBack());
+        assertInstanceOf(MenuAction.Back.class, page.actionAt(Slots.BACK));
 
-        MenuSlot back = page.slots().get(Slots.BACK);
-        assertNotNull(back.action());
-        assertInstanceOf(MenuAction.Back.class, back.action());
+        long cards = page.slots().stream()
+                .filter(slot -> slot.slot() >= Slots.CONTENT_FIRST && slot.slot() <= Slots.CONTENT_LAST)
+                .filter(slot -> slot.action() == null)
+                .filter(slot -> !slot.item().name().isBlank())
+                .count();
+        assertEquals(6, cards, "six read-only summary cards");
 
-        MenuSlot header = page.slots().get(Slots.TITLE);
-        assertNotNull(header.item());
-        assertTrue(header.item().name().contains("Statistics"));
-        assertNull(header.action());
-
-        assertNull(page.actionAt(Slots.PRIMARY),
-                "statistics is display-only, so the header primary stays empty");
-        assertInstanceOf(MenuAction.Close.class, page.actionAt(Slots.BAR_CLOSE),
-                "Close lives in the player bar, not the header");
+        String all = TestText.plain(String.join(" ", page.slots().stream()
+                .map(slot -> slot.item().name() + " " + String.join(" ", slot.item().lore()))
+                .toList()));
+        assertTrue(all.contains("1h 0m"), "listening time: " + all);
+        assertTrue(all.contains("12"), "songs played: " + all);
+        assertTrue(all.contains("bad-apple"), "most played song: " + all);
+        assertTrue(all.contains("Zun"), "most played artist: " + all);
+        assertTrue(all.contains("0:42"), "live position: " + all);
+        assertTrue(all.contains("1:40"), "live length: " + all);
+        assertTrue(all.contains("0:58"), "remaining time: " + all);
     }
 
     @Test
-    void loadingAndErrorStatesRender() {
-        MenuPage loading = view.render(messages, request(StatsData.loadingState()));
-        assertEquals(PageState.LOADING, loading.state());
+    void emptyHistoryFallsBackToFriendlyValues() {
+        MenuPage page = render(StatsData.empty());
+        String all = TestText.plain(String.join(" ", page.slots().stream()
+                .map(slot -> slot.item().name() + " " + String.join(" ", slot.item().lore()))
+                .toList()));
+        assertTrue(all.contains("Never played"), all);
+        assertTrue(all.contains("Unknown artist"), all);
+        assertTrue(all.contains("Nothing playing"), all);
+    }
 
-        MenuPage error = view.render(messages, request(StatsData.error("boom")));
+    @Test
+    void loadingAndErrorStates() {
+        assertEquals(PageState.LOADING, render(StatsData.loadingState()).state());
+        MenuPage error = render(StatsData.error("boom"));
         assertEquals(PageState.ERROR, error.state());
-        MenuSlot primary = error.slots().get(Slots.PRIMARY);
-        assertInstanceOf(MenuAction.Refresh.class, primary.action(), "error page offers retry");
+        assertInstanceOf(MenuAction.Refresh.class, error.actionAt(Slots.PRIMARY));
+    }
+
+    @Test
+    void progressBarIsAFixedTenBlockMiniMessageLine() {
+        String half = StatsView.progressBar(0.5);
+        String plain = half.replaceAll("<[^<>]*>", "");
+        assertEquals(10, plain.length());
+        assertTrue(plain.startsWith("\u2588\u2588\u2588\u2588\u2588"), plain);
+        assertTrue(plain.endsWith("\u2591\u2591\u2591\u2591\u2591"), plain);
+        assertFalse(half.contains("&"), "no legacy codes in the bar");
+        assertEquals(10, StatsView.progressBar(5.0).replaceAll("<[^<>]*>", "").length(),
+                "progress is clamped");
+    }
+
+    @Test
+    void progressBarHasNoFilledSegmentsAtZero() {
+        String plain = StatsView.progressBar(0).replaceAll("<[^<>]*>", "");
+        assertEquals("\u2591".repeat(10), plain);
+    }
+
+    @Test
+    void formatTimeSwitchesBetweenHoursAndSeconds() {
+        assertEquals("1h 0m", StatsView.formatTime(3_600_000, messages));
+        assertEquals("2m 5s", StatsView.formatTime(125_000, messages));
+    }
+
+    @Test
+    void renderedTextHasNoLegacyCodes() {
+        MenuPage page = render(StatsData.of(stats(), "bad-apple", "Zun", PlaybackState.PLAYING, 42, 100));
+        for (MenuSlot slot : page.slots()) {
+            assertFalse(slot.item().name().contains("&"), slot.item().name());
+            for (String line : slot.item().lore()) {
+                assertFalse(line.contains("&"), line);
+                if (line.contains("<")) {
+                    assertTrue(line.matches("(<[^<>]*>|[^<>])*"),
+                            "only well-formed MiniMessage tags are allowed inline: " + line);
+                }
+            }
+        }
     }
 }

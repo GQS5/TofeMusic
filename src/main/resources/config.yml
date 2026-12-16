@@ -32,21 +32,14 @@ gui:
   # Animated gradient palette for the now-playing toast, as hex RGB strings
   # (no # prefix). The overlay cycles through these colors in order.
   overlay-gradient:
-    - "ff0000"
-    - "00ff00"
-    - "0000ff"
+    - "FFD54F"
+    - "FF8F00"
+    - "FF5252"
+    - "E040FB"
   # Number of songs per page in the song browser. Snapped to whole rows of 9
   # (max 36 for the 9x4 content grid). Each player can pick a smaller size in
   # Settings; the server value is the cap.
   page-size: 36
-  # Future: persistent actionbar mini-player. Not active in v0.5.0.
-  mini-player: false
-  # Accent color for the main menu, as a hex RGB string (no # prefix).
-  accent-color: "55ffff"
-  # Frame material for every GUI border. Defaults to a plain dark pane;
-  # "accent" auto-matches the accent color; any other value is a Bukkit
-  # material name (e.g. black_stained_glass_pane, purple_stained_glass_pane).
-  frame-material: "black_stained_glass_pane"
 
 debug:
   # Internal playback profiler (development diagnostics only).

@@ -23,12 +23,12 @@ public final class SongInfoFormatter {
         lines.add(messages.format("info.header", "song", song.id()));
         lines.add(messages.format("info.title", "value", titleOrId(meta, song)));
         lines.add(messages.format("info.author", "value", author(meta, messages)));
-        lines.add(messages.format("info.length", "value", formatDuration(messages, song.durationSeconds())));
+        lines.add(messages.format("info.length-line", "value", formatDuration(messages, song.durationSeconds())));
         lines.add(messages.format("info.tempo", "value", String.format("%.2f", meta.tempoTicksPerSecond())));
         lines.add(messages.format("info.notes", "value", Integer.toString(song.noteCount())));
-        lines.add(messages.format("info.loop", "value", loop(messages, meta)));
+        lines.add(messages.format("info.loop-line", "value", loop(messages, meta)));
         lines.add(messages.format("info.format", "value", Integer.toString(meta.formatVersion())));
-        lines.add(messages.format("info.cache", "value", cached
+        lines.add(messages.format("info.cache-line", "value", cached
                 ? messages.get("info.cache.cached")
                 : messages.get("info.cache.not-cached")));
         return lines;

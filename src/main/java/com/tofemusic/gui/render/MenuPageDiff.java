@@ -10,9 +10,9 @@ import java.util.List;
 /**
  * Pure, headless-friendly logic behind partial inventory refreshes. Two pages
  * can be diffed slot-by-slot only when they represent the same view with the
- * same accent and page bounds; otherwise every slot must be rewritten.
- * {@code MenuSlot} is a value record, so equality is content-based and the
- * comparison is deterministic on the entity thread.
+ * same page bounds; otherwise every slot must be rewritten. {@code MenuSlot}
+ * is a value record, so equality is content-based and the comparison is
+ * deterministic on the entity thread.
  */
 public final class MenuPageDiff {
 
@@ -23,7 +23,6 @@ public final class MenuPageDiff {
     public static boolean isDiffable(MenuPage previous, MenuPage next) {
         return previous != null && next != null
                 && next.id().equals(previous.id())
-                && next.accent() == previous.accent()
                 && next.page() == previous.page()
                 && next.pages() == previous.pages();
     }

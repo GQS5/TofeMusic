@@ -3,13 +3,13 @@
 A format-agnostic, thread-safe music engine for Minecraft servers built on
 **Paper** and **Folia**.
 
-> **Status: v0.8.0 — menu rebuild.**
+> **Status: v0.9.0 — GUI redesign.**
 
 ## Current version
 
 | Field | Value |
 | --- | --- |
-| Version | **v0.8.0** |
+| Version | **v0.9.0** |
 | Development status | Alpha; playback engine unchanged |
 | Minecraft | 1.21.x (`api-version: '1.21'`) |
 | Java | **21** (JDK 21 toolchain) |
@@ -37,23 +37,25 @@ A format-agnostic, thread-safe music engine for Minecraft servers built on
 - **Shuffle toggle** for randomized playlist order.
 - **Repeat modes** — NONE / ONE (loop current song) / ALL (loop playlist).
 - **Now Playing overlay** — configurable boss-bar or action-bar display.
-- **GUI** (`/music gui`) — interactive inventory-based music browser with
-  settings, playlists, song search, stats, and favoriting.
-- **Unified 4-row (36-slot) layout** — every screen shares one chrome: a header
-  row, a 9x2 content grid (12 cards), a dynamic context strip, and a
-  **permanent player transport bar** (Close, Repeat, Prev, Play/Pause, Next,
-  Favorite, Shuffle, Status) that never moves between screens.
+- **GUI** (`/music gui`) — interactive inventory music browser for songs,
+  favorites, now playing, statistics, settings and favoriting. Playlist
+  management stays in the command layer (`/music playlist`).
+- **Unified 54-slot layout** — every screen shares one chrome: a header row
+  (back, title, page band, primary verb), a 9x4 content grid, and a
+  **four-control centred transport bar** (Repeat, Previous, Now Playing, Next)
+  that never moves between screens. Empty slots stay empty: no glass filler.
 - **Live transport state** — the bar is refreshed in real time from playback
-  and playlist events plus a 1 Hz ticker, so the play/pause glyph, repeat,
-  shuffle, favorite, and progress always reflect reality.
+  and playlist events plus a 1 Hz ticker, so repeat, the current song, artist
+  and progress always reflect reality.
 - **Zero-flicker partial rendering** — `MenuPageDiff` rewrites only the slots
   whose content changed (typically just the bar), so live updates never
   rebuild the whole screen.
 - **Non-blocking GUI reads** — every GUI/overlay session read goes through
   `MusicAPI.getSessionAsync` (`PlaybackDispatcher.submitAsync`), so rendering
   never blocks the main/global thread waiting on the playback owner thread.
-- **Per-player settings** persisted to YAML — volume, playback speed, repeat,
-  shuffle, overlay style, and playback toggles.
+- **Per-player settings** persisted to YAML — volume, playback speed, shuffle,
+  overlay style, and playback toggles; repeat is a single on/off toggle in the
+  player bar.
 - **Favorites system** — bookmark songs across sessions with persisted YAML store.
 - **Playback stats** — per-player song and artist play counts persisted to YAML.
 - **Production-hardened** — 11 bugs fixed across persistence, memory, command
@@ -63,7 +65,7 @@ A format-agnostic, thread-safe music engine for Minecraft servers built on
 
 ## Quick start (server owners)
 
-1. Drop the `TofeMusic-0.8.0.jar` into your `plugins` folder.
+1. Drop the `TofeMusic-0.9.0.jar` into your `plugins` folder.
 2. Start the server once, then put `.nbs` files into `plugins/TofeMusic/songs/`.
 3. Run `/music reload` (or restart), then `/music list`.
 4. Use `/music play <song>` to play. Everything else is in `/music help`.

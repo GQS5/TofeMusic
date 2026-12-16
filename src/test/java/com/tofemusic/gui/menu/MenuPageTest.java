@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MenuPageTest {
@@ -17,14 +18,11 @@ class MenuPageTest {
     /** A minimal player bar satisfying the Builder's {@code requireBar()} lock. */
     private static BarLayout testBar() {
         return new BarLayout(List.of(
-                MenuSlot.of(Slots.BAR_CLOSE, MenuItem.of(Icon.of("close"), "Close"), new MenuAction.Close()),
                 MenuSlot.of(Slots.BAR_REPEAT, MenuItem.of(Icon.of("repeat"), "Repeat"), new MenuAction.Repeat()),
                 MenuSlot.of(Slots.BAR_PREV, MenuItem.of(Icon.of("prev"), "Prev"), null),
-                MenuSlot.of(Slots.BAR_PLAY, MenuItem.of(Icon.of("play"), "Play"), new MenuAction.PlayPause()),
-                MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), null),
-                MenuSlot.of(Slots.BAR_FAVORITE, MenuItem.of(Icon.of("favorite"), "Favorite"), null),
-                MenuSlot.of(Slots.BAR_SHUFFLE, MenuItem.of(Icon.of("shuffle"), "Shuffle"), new MenuAction.Shuffle()),
-                MenuSlot.of(Slots.BAR_NOW_PLAYING, MenuItem.of(Icon.of("now-playing"), "Now Playing"), new MenuAction.Open("now-playing")),                MenuSlot.of(Slots.BAR_STATUS, MenuItem.of(Icon.of("status"), "Status"), null)));
+                MenuSlot.of(Slots.BAR_NOW_PLAYING, MenuItem.of(Icon.of("now-playing"), "Now Playing"),
+                        new MenuAction.Open("now-playing")),
+                MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), null)));
     }
 
     @Test
@@ -38,6 +36,18 @@ class MenuPageTest {
     }
 
     @Test
+    void aPageWithoutTheTransportActionsIsRejected() {
+        MenuPage.Builder missingNowPlaying = new MenuPage.Builder("broken", null)
+                .bar(new BarLayout(List.of(
+                        MenuSlot.of(Slots.BAR_REPEAT, MenuItem.of(Icon.of("repeat"), "Repeat"),
+                                new MenuAction.Repeat()),
+                        MenuSlot.of(Slots.BAR_PREV, MenuItem.of(Icon.of("prev"), "Prev"), null),
+                        MenuSlot.of(Slots.BAR_NOW_PLAYING, MenuItem.of(Icon.of("now-playing"), "Now"), null),
+                        MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), null))));
+        assertThrows(IllegalStateException.class, missingNowPlaying::build);
+    }
+
+    @Test
     void navBandBackPrimaryHeaderHints() {
         Icon icon = Icon.of("test");
         MenuItem backItem = MenuItem.of(icon, "Back");
@@ -47,7 +57,7 @@ class MenuPageTest {
 
         MenuPage page = new MenuPage.Builder("test", null)
                 .back(backItem)
-                .primary(primaryItem, new MenuAction.Close())
+                .primary(primaryItem, new MenuAction.Refresh())
                 .title(headerItem)
                 .secondary(0, hintsItem, null)
                 .bar(testBar())
@@ -59,7 +69,7 @@ class MenuPageTest {
         assertInstanceOf(MenuAction.Back.class, slots.get(Slots.BACK).action());
 
         assertEquals(primaryItem, slots.get(Slots.PRIMARY).item());
-        assertInstanceOf(MenuAction.Close.class, slots.get(Slots.PRIMARY).action());
+        assertInstanceOf(MenuAction.Refresh.class, slots.get(Slots.PRIMARY).action());
 
         assertEquals(headerItem, slots.get(Slots.TITLE).item());
         assertNull(slots.get(Slots.TITLE).action());
@@ -125,16 +135,6 @@ class MenuPageTest {
     }
 
     @Test
-    void accentPreserved() {
-        int accent = 0xFF55FFFF;
-        MenuPage page = new MenuPage.Builder("test", null)
-                .accent(accent)
-                .bar(testBar())
-                .build();
-        assertEquals(accent, page.accent());
-    }
-
-    @Test
     void contentItemsFillCardSlots() {
         Icon icon = Icon.of("test");
         MenuItem item0 = MenuItem.of(icon, "0");
@@ -153,7 +153,7 @@ class MenuPageTest {
     }
 
     @Test
-    void slotsBeyondContentFilledWithFiller() {
+    void slotsBeyondContentFilledWithEmptyFiller() {
         MenuItem songItem = MenuItem.of(Icon.of("songs"), "Song");
         MenuPage page = new MenuPage.Builder("test", null)
                 .content(List.of(songItem))
@@ -163,7 +163,7 @@ class MenuPageTest {
         List<MenuSlot> slots = page.slots();
         assertEquals(songItem, slots.get(Slots.cardSlot(0)).item());
         MenuSlot filler = slots.get(Slots.cardSlot(1));
-        assertEquals("filler", filler.item().icon().key());
+        assertEquals("empty", filler.item().icon().key());
         assertEquals("", filler.item().name());
         assertNull(filler.action());
     }
@@ -186,29 +186,25 @@ class MenuPageTest {
                 .build();
 
         BarLayout live = new BarLayout(List.of(
-                MenuSlot.of(Slots.BAR_CLOSE, MenuItem.of(Icon.of("close"), "Close"), new MenuAction.Close()),
-                MenuSlot.of(Slots.BAR_REPEAT, MenuItem.of(Icon.of("repeat"), "Repeat: All"), new MenuAction.Repeat()),
-                MenuSlot.of(Slots.BAR_PREV, MenuItem.of(Icon.of("prev"), "Prev"), new MenuAction.PreviousTrack()),
-                MenuSlot.of(Slots.BAR_PLAY, MenuItem.of(Icon.of("pause"), "Pause"), new MenuAction.PlayPause()),
-                MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), new MenuAction.NextTrack()),
-                MenuSlot.of(Slots.BAR_FAVORITE, MenuItem.of(Icon.of("favorite"), "Favorite"), new MenuAction.FavoriteCurrent()),
-                MenuSlot.of(Slots.BAR_SHUFFLE, MenuItem.of(Icon.of("shuffle"), "Shuffle"), new MenuAction.Shuffle()),
-                MenuSlot.of(Slots.BAR_NOW_PLAYING, MenuItem.of(Icon.of("now-playing"), "Now Playing"), new MenuAction.Open("now-playing")),                MenuSlot.of(Slots.BAR_STATUS, MenuItem.of(Icon.of("status"), "Status"), null)));
+                MenuSlot.of(Slots.BAR_REPEAT, MenuItem.of(Icon.of("repeat"), "Repeat: On"),
+                        new MenuAction.Repeat()),
+                MenuSlot.of(Slots.BAR_PREV, MenuItem.of(Icon.of("prev"), "Prev"),
+                        new MenuAction.PreviousTrack()),
+                MenuSlot.of(Slots.BAR_NOW_PLAYING, MenuItem.of(Icon.of("now-playing"), "Playing"),
+                        new MenuAction.Open("now-playing")),
+                MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"),
+                        new MenuAction.NextTrack())));
 
         MenuPage refreshed = original.withBar(live);
 
         assertEquals("test", refreshed.id(), "id is preserved");
         assertEquals("parent", refreshed.parentId(), "parent is preserved");
-        assertEquals(original.accent(), refreshed.accent(), "accent is preserved");
         assertEquals(original.breadcrumb(), refreshed.breadcrumb(), "breadcrumb is preserved");
         assertEquals(back, refreshed.slots().get(Slots.BACK).item(), "header back survives the bar swap");
         assertEquals(card, refreshed.slots().get(Slots.cardSlot(0)).item(), "content survives the bar swap");
         assertInstanceOf(MenuAction.PreviousTrack.class, refreshed.actionAt(Slots.BAR_PREV),
                 "the live bar wires track navigation");
         assertInstanceOf(MenuAction.NextTrack.class, refreshed.actionAt(Slots.BAR_NEXT));
-        assertEquals("pause", refreshed.slots().get(Slots.BAR_PLAY).item().icon().key(),
-                "the live bar shows the pause glyph");
-        assertInstanceOf(MenuAction.Close.class, refreshed.actionAt(Slots.BAR_CLOSE),
-                "the bar close action survives the swap");
+        assertInstanceOf(MenuAction.Open.class, refreshed.actionAt(Slots.BAR_NOW_PLAYING));
     }
 }

@@ -16,7 +16,6 @@ public final class MenuPage {
     private final String parentId;
     private final PageState state;
     private final String breadcrumb;
-    private final int accent;
     private final int page;
     private final int pages;
     private final Map<Integer, MenuSlot> slotMap;
@@ -27,7 +26,6 @@ public final class MenuPage {
         this.parentId = builder.parentId;
         this.state = builder.state;
         this.breadcrumb = builder.breadcrumb == null ? builder.id : builder.breadcrumb;
-        this.accent = builder.accent;
         this.page = builder.page;
         this.pages = Math.max(1, builder.pages);
         this.slotMap = builder.buildSlots();
@@ -48,10 +46,6 @@ public final class MenuPage {
 
     public String breadcrumb() {
         return breadcrumb;
-    }
-
-    public int accent() {
-        return accent;
     }
 
     public int page() {
@@ -94,7 +88,6 @@ public final class MenuPage {
         Builder copy = new Builder(id, parentId)
                 .state(state)
                 .breadcrumb(breadcrumb)
-                .accent(accent)
                 .page(page)
                 .pages(pages);
         for (MenuSlot entry : orderedSlots) {
@@ -107,7 +100,7 @@ public final class MenuPage {
     }
 
     private static MenuSlot fillerSlot(int slot) {
-        return MenuSlot.of(slot, new MenuItem(new Icon("filler", false), "", List.of()));
+        return MenuSlot.of(slot, new MenuItem(new Icon("empty", false), "", List.of()));
     }
 
     public static final class Builder {
@@ -116,7 +109,6 @@ public final class MenuPage {
         private final String parentId;
         private PageState state = PageState.CONTENT;
         private String breadcrumb;
-        private int accent;
         private int page = 1;
         private int pages = 1;
         private final Map<Integer, MenuSlot> slots = new HashMap<>();
@@ -133,11 +125,6 @@ public final class MenuPage {
 
         public Builder breadcrumb(String breadcrumb) {
             this.breadcrumb = breadcrumb;
-            return this;
-        }
-
-        public Builder accent(int accent) {
-            this.accent = accent;
             return this;
         }
 
@@ -230,7 +217,7 @@ public final class MenuPage {
             return this;
         }
 
-        /** Fills the permanent player bar (45-53) from a {@link BarLayout}. */
+        /** Fills the permanent player bar from a {@link BarLayout}. */
         public Builder bar(BarLayout bar) {
             if (bar == null) {
                 return this;
@@ -257,12 +244,11 @@ public final class MenuPage {
         }
 
         /**
-         * Locks the permanent player bar: every built page must carry the nine
-         * transport slots so no view can accidentally drop or move one.
+         * Locks the permanent player bar: every built page must carry the four
+         * centred transport slots so no view can accidentally drop or move one.
          */
         private void requireBar() {
-            int[] withAction = {Slots.BAR_CLOSE, Slots.BAR_REPEAT, Slots.BAR_PLAY,
-                    Slots.BAR_SHUFFLE, Slots.BAR_NOW_PLAYING};
+            int[] withAction = {Slots.BAR_REPEAT, Slots.BAR_NOW_PLAYING};
             for (int slot : withAction) {
                 MenuSlot entry = slots.get(slot);
                 if (entry == null || entry.action() == null) {
@@ -270,7 +256,7 @@ public final class MenuPage {
                             + "' is missing the player bar transport action at slot " + slot);
                 }
             }
-            for (int slot = Slots.BAR_FIRST; slot <= Slots.BAR_LAST; slot++) {
+            for (int slot = Slots.BAR_REPEAT; slot <= Slots.BAR_NEXT; slot++) {
                 if (!slots.containsKey(slot)) {
                     throw new IllegalStateException("MenuPage '" + id
                             + "' is missing the player bar slot " + slot);

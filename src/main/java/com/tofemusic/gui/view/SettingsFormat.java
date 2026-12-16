@@ -4,12 +4,12 @@ import com.tofemusic.gui.menu.Icon;
 import com.tofemusic.gui.menu.IconRegistry;
 import com.tofemusic.gui.menu.MenuItem;
 import com.tofemusic.messages.Messages;
+import com.tofemusic.model.RepeatMode;
 import com.tofemusic.settings.PlayerSettings;
 import com.tofemusic.settings.SettingKey;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /** Shared label/value/icon rendering for every settings row. */
 final class SettingsFormat {
@@ -25,8 +25,7 @@ final class SettingsFormat {
         return switch (key) {
             case VOLUME -> messages.format("gui.value.percent", "value", String.valueOf(settings.volume()));
             case SPEED -> messages.format("gui.value.speed", "value", String.valueOf(settings.playbackSpeed()));
-            case REPEAT -> messages.format("gui.settings.repeat.mode."
-                    + settings.repeatMode().name().toLowerCase(Locale.ROOT));
+            case REPEAT -> onOff(messages, settings.repeatMode() != RepeatMode.NONE);
             case SHUFFLE -> onOff(messages, settings.shuffle());
             case OVERLAY_ENABLED -> onOff(messages, settings.overlayEnabled());
             case OVERLAY_STYLE -> switch (settings.overlayStyle()) {
@@ -47,8 +46,9 @@ final class SettingsFormat {
         lore.add(messages.format(loreKey(key)));
         lore.add(messages.format("gui.settings.row.hint"));
         return new MenuItem(Icon.of(iconKey(key)),
-                label(messages, key) + " "
-                        + messages.format("gui.value.highlight", "value", value(messages, settings, key)),
+                messages.format("gui.settings.row.name", "setting", label(messages, key),
+                        "value", messages.format("gui.value.highlight", "value",
+                                value(messages, settings, key))),
                 lore);
     }
 
@@ -64,7 +64,7 @@ final class SettingsFormat {
             case AUTO_PLAY_NEXT -> IconRegistry.AUTO_PLAY;
             case PAGE_SIZE -> IconRegistry.PAGE;
             case ACTION_BAR -> IconRegistry.ACTION_BAR;
-            case DISCO -> IconRegistry.NOW_PLAYING;
+            case DISCO -> IconRegistry.DISCO;
         };
     }
 
@@ -85,7 +85,7 @@ final class SettingsFormat {
     }
 
     private static String loreKey(SettingKey key) {
-        return labelKey(key) + ".lore";
+        return labelKey(key) + "-lore";
     }
 
     private static String onOff(Messages messages, boolean value) {

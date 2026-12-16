@@ -9,12 +9,11 @@ package com.tofemusic.gui.menu;
  * row 2  [                              content                            ]
  * row 3  [                              content                            ]
  * row 4  [                              content                            ]
- * row 5  [close] [repeat] [prev] [play] [next] [fav] [shuffle] [now] [status]
+ * row 5  [        ] [        ] [repeat] [prev] [now] [next] [        ] [        ]
  * </pre>
  *
  * The header and the transport bar are fixed furniture: a screen only fills
- * the content grid (and optionally the header verbs). Nothing else in the
- * plugin may invent its own slot numbers.
+ * the content grid (and optionally the header verbs). Unused slots stay empty.
  */
 public final class Slots {
 
@@ -44,15 +43,10 @@ public final class Slots {
 
     // ---- Player bar (row 5) --------------------------------------------
     public static final int BAR_FIRST = 45;
-    public static final int BAR_CLOSE = 45;
-    public static final int BAR_REPEAT = 46;
-    public static final int BAR_PREV = 47;
-    public static final int BAR_PLAY = 48;
-    public static final int BAR_NEXT = 49;
-    public static final int BAR_FAVORITE = 50;
-    public static final int BAR_SHUFFLE = 51;
-    public static final int BAR_NOW_PLAYING = 52;
-    public static final int BAR_STATUS = 53;
+    public static final int BAR_REPEAT = 47;
+    public static final int BAR_PREV = 48;
+    public static final int BAR_NOW_PLAYING = 49;
+    public static final int BAR_NEXT = 50;
     public static final int BAR_LAST = 53;
 
     /**

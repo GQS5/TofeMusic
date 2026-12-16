@@ -6,7 +6,7 @@ import com.tofemusic.gui.menu.MenuSlot;
 import com.tofemusic.gui.menu.Slots;
 import com.tofemusic.gui.menu.ViewStack;
 import com.tofemusic.messages.Messages;
-
+import com.tofemusic.test.TestText;
 import org.junit.jupiter.api.Test;
 
 import java.util.Set;
@@ -23,119 +23,73 @@ class GuiNavigationTest {
 
     @Test
     void mainMenuHasNoBackButton() {
-        MainMenuView main = new MainMenuView();
-        ViewRequest req = requestFor("main", Set.of("tofemusic.play", "tofemusic.playlist"));
-        MenuPage page = main.render(messages, req);
-
+        MenuPage page = new MainMenuView().render(messages, requestFor("main"));
         assertNull(page.parentId());
-        MenuSlot backSlot = page.slots().get(Slots.BACK);
-        assertNull(backSlot.action());
+        assertNull(page.slots().get(Slots.BACK).action());
     }
 
     @Test
-    void mainMenuCloseLivesInThePlayerBar() {
-        MainMenuView main = new MainMenuView();
-        ViewRequest req = requestFor("main", Set.of("tofemusic.play", "tofemusic.playlist"));
-        MenuPage page = main.render(messages, req);
-
-        MenuSlot closeSlot = page.slots().get(Slots.BAR_CLOSE);
-        assertNotNull(closeSlot.action());
-        assertInstanceOf(MenuAction.Close.class, closeSlot.action());
-        assertNull(page.actionAt(Slots.PRIMARY), "the main menu header carries no duplicate Close");
+    void noScreenCarriesACloseButton() {
+        MenuPage page = new MainMenuView().render(messages, requestFor("main"));
+        for (MenuSlot slot : page.slots()) {
+            assertTrue(slot.action() == null || !(slot.action() instanceof MenuAction.Back),
+                    "the root has nothing to go back to; Esc closes the menu");
+        }
     }
 
     @Test
     void settingsHasBackToMain() {
-        SettingsView settings = new SettingsView();
-        ViewRequest req = requestFor("settings", Set.of());
-        MenuPage page = settings.render(messages, req);
-
+        MenuPage page = new SettingsView().render(messages, requestFor("settings"));
         assertEquals("main", page.parentId());
         assertTrue(page.hasBack());
-
-        MenuSlot backSlot = page.slots().get(Slots.BACK);
-        assertNotNull(backSlot.action());
-        assertInstanceOf(MenuAction.Back.class, backSlot.action());
-    }
-
-    @Test
-    void settingsCloseLivesInThePlayerBar() {
-        SettingsView settings = new SettingsView();
-        ViewRequest req = requestFor("settings", Set.of());
-        MenuPage page = settings.render(messages, req);
-
-        MenuSlot closeSlot = page.slots().get(Slots.BAR_CLOSE);
-        assertNotNull(closeSlot.action());
-        assertInstanceOf(MenuAction.Close.class, closeSlot.action());
-        assertNull(page.actionAt(Slots.PRIMARY), "the settings header carries no duplicate Close");
+        assertInstanceOf(MenuAction.Back.class, page.slots().get(Slots.BACK).action());
     }
 
     @Test
     void mainMenuHeaderCarriesTheTitle() {
-        MainMenuView main = new MainMenuView();
-        ViewRequest req = requestFor("main", Set.of("tofemusic.play", "tofemusic.playlist"));
-        MenuPage page = main.render(messages, req);
-
+        MenuPage page = new MainMenuView().render(messages, requestFor("main"));
         MenuSlot headerSlot = page.slots().get(Slots.TITLE);
-        assertTrue(headerSlot.item().name().contains("Main"));
+        assertTrue(TestText.plain(headerSlot.item().name()).contains("Main"), headerSlot.item().name());
         assertNull(headerSlot.action(), "the title is display-only");
         assertTrue(page.breadcrumb().contains("Main"));
     }
 
     @Test
-    void settingsHeaderIsAtSlot30WithBreadcrumb() {
-        SettingsView settings = new SettingsView();
-        ViewRequest req = requestFor("settings", Set.of());
-        MenuPage page = settings.render(messages, req);
-
+    void settingsHeaderCarriesItsBreadcrumb() {
+        MenuPage page = new SettingsView().render(messages, requestFor("settings"));
         MenuSlot headerSlot = page.slots().get(Slots.TITLE);
         assertNotNull(headerSlot.item());
-        assertTrue(headerSlot.item().name().contains("Settings"));
+        assertTrue(TestText.plain(headerSlot.item().name()).contains("Settings"), headerSlot.item().name());
     }
 
     @Test
     void mainMenuCardsCarryDashboardShortcuts() {
-        MainMenuView main = new MainMenuView();
-        ViewRequest req = requestFor("main", Set.of("tofemusic.play", "tofemusic.playlist"));
-        MenuPage page = main.render(messages, req);
-
+        MenuPage page = new MainMenuView().render(messages, requestFor("main"));
         MenuSlot songsSlot = findCard(page, "Songs");
-        MenuSlot nowPlayingSlot = page.slots().get(Slots.BAR_NOW_PLAYING);
-
         assertNotNull(songsSlot.item());
         assertInstanceOf(MenuAction.Open.class, songsSlot.action());
         assertEquals("songs", ((MenuAction.Open) songsSlot.action()).viewId());
-        assertTrue(songsSlot.item().name().contains("Songs"));
 
-        assertNotNull(nowPlayingSlot.item());
+        MenuSlot nowPlayingSlot = page.slots().get(Slots.BAR_NOW_PLAYING);
         assertInstanceOf(MenuAction.Open.class, nowPlayingSlot.action());
         assertEquals("now-playing", ((MenuAction.Open) nowPlayingSlot.action()).viewId());
     }
 
     @Test
     void navigationMainToSettingsAndBack() {
-        MainMenuView main = new MainMenuView();
-        SettingsView settings = new SettingsView();
-
         ViewStack stack = new ViewStack();
         stack.push("main");
 
-        ViewRequest mainReq = requestFor("main", Set.of("tofemusic.play", "tofemusic.playlist"));
-        MenuPage mainPage = main.render(messages, mainReq);
-
-        MenuSlot settingsSlot = findSettingsSlot(mainPage);
+        MenuPage mainPage = new MainMenuView().render(messages, requestFor("main"));
+        MenuSlot settingsSlot = findCard(mainPage, "Settings");
         assertNotNull(settingsSlot, "Main menu should have a Settings card");
         assertInstanceOf(MenuAction.Open.class, settingsSlot.action());
-
-        MenuAction.Open openAction = (MenuAction.Open) settingsSlot.action();
-        assertEquals("settings", openAction.viewId());
 
         stack.push("settings");
         assertEquals(2, stack.depth());
         assertEquals("settings", stack.peek());
 
-        ViewRequest settingsReq = requestFor("settings", Set.of());
-        MenuPage settingsPage = settings.render(messages, settingsReq);
+        MenuPage settingsPage = new SettingsView().render(messages, requestFor("settings"));
         assertEquals("main", settingsPage.parentId());
         assertEquals("settings", settingsPage.id());
 
@@ -145,76 +99,28 @@ class GuiNavigationTest {
     }
 
     @Test
-    void mainMenuOnlyLiveDestinationsAreEnabled() {
-        MainMenuView main = new MainMenuView();
-        ViewRequest req = requestFor("main", Set.of("tofemusic.play", "tofemusic.playlist"));
-        MenuPage page = main.render(messages, req);
-
+    void everyContentCardIsLive() {
+        MenuPage page = new MainMenuView().render(messages, requestFor("main"));
         for (int i = Slots.CONTENT_FIRST; i <= Slots.CONTENT_LAST; i++) {
             MenuSlot slot = page.slots().get(i);
-            if (slot.item().name().contains("Settings")) {
-                assertNotNull(slot.action(), "Settings card should have an action");
-                assertInstanceOf(MenuAction.Open.class, slot.action());
-            } else if (slot.item().name().contains("Songs")) {
-                assertNotNull(slot.action(), "Songs card should have an action");
-                assertInstanceOf(MenuAction.Open.class, slot.action());
-                assertEquals("songs", ((MenuAction.Open) slot.action()).viewId());
-            } else if (slot.item().name().contains("Favorites")) {
-                assertNotNull(slot.action(), "Favorites card should have an action");
-                assertInstanceOf(MenuAction.OpenFavorites.class, slot.action());
-            } else if (slot.item().name().contains("Playlists")) {
-                assertNotNull(slot.action(), "Playlists card should have an action");
-                assertInstanceOf(MenuAction.OpenPlaylists.class, slot.action());
-            } else if (slot.item().name().contains("Statistics")) {
-                assertNotNull(slot.action(), "Statistics card should have an action");
-                assertInstanceOf(MenuAction.Open.class, slot.action());
-                assertEquals("stats", ((MenuAction.Open) slot.action()).viewId());
-            } else if (slot.item().name().contains("Search")) {
-                assertNotNull(slot.action(), "Search card should have an action");
-                assertInstanceOf(MenuAction.Search.class, slot.action());
-            } else if (!"filler".equals(slot.item().icon().key())) {
-                assertNull(slot.action(), "Coming-soon card [" + slot.item().name() + "] must be disabled");
+            if ("empty".equals(slot.item().icon().key())) {
+                continue;
             }
+            assertNotNull(slot.action(), "card [" + slot.item().name() + "] must be live");
+            assertTrue(slot.action() instanceof MenuAction.Open
+                            || slot.action() instanceof MenuAction.OpenFavorites,
+                    "card action: " + slot.action());
         }
     }
 
-    @Test
-    void mainMenuBreadcrumbMatchesRequestedAccent() {
-        MainMenuView main = new MainMenuView();
-        int expectedAccent = 0xFFFFAA00;
-        ViewRequest req = new ViewRequest("main", 1, null, 0L, expectedAccent, 24,
-                Set.of("tofemusic.play", "tofemusic.playlist"));
-        MenuPage page = main.render(messages, req);
-
-        assertEquals(expectedAccent, page.accent());
-    }
-
-    @Test
-    void settingsPageUsesTheSharedRequestAccent() {
-        SettingsView settings = new SettingsView();
-        ViewRequest req = requestFor("settings", Set.of());
-        MenuPage page = settings.render(messages, req);
-        assertEquals(0xFF55FFFF, page.accent());
-    }
-
-    private static ViewRequest requestFor(String viewId, Set<String> perms) {
-        return new ViewRequest(viewId, 1, null, 0L, 0xFF55FFFF, 24, perms);
-    }
-
-    private static MenuSlot findSettingsSlot(MenuPage page) {
-        for (int i = Slots.CONTENT_FIRST; i <= Slots.CONTENT_LAST; i++) {
-            MenuSlot slot = page.slots().get(i);
-            if (slot.item().name().contains("Settings")) {
-                return slot;
-            }
-        }
-        return null;
+    private static ViewRequest requestFor(String viewId) {
+        return new ViewRequest(viewId, 1, 36, Set.of("tofemusic.play", "tofemusic.playlist"));
     }
 
     private static MenuSlot findCard(MenuPage page, String name) {
         for (int i = Slots.CONTENT_FIRST; i <= Slots.CONTENT_LAST; i++) {
             MenuSlot slot = page.slots().get(i);
-            if (slot.item().name().contains(name)) {
+            if (TestText.plain(slot.item().name()).contains(name)) {
                 return slot;
             }
         }

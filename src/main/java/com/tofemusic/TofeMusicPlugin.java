@@ -20,7 +20,6 @@ import com.tofemusic.favorites.FavoritesStore;
 import com.tofemusic.gui.GuiManager;
 import com.tofemusic.gui.GuiOverlayStyle;
 import com.tofemusic.gui.GuiSettings;
-import com.tofemusic.gui.input.BukkitAnvilPrompt;
 import com.tofemusic.gui.input.GuiEventListener;
 import com.tofemusic.gui.menu.Slots;
 import com.tofemusic.gui.ux.ActionBarDisplay;
@@ -162,13 +161,9 @@ public final class TofeMusicPlugin extends JavaPlugin {
                 config.isGuiEnabled(),
                 overlayStyle,
                 config.getGuiNowPlayingTimeoutSeconds() * 1000L,
-                Math.min(config.getGuiPageSize(), Slots.PAGE_SIZE),
-                config.isGuiMiniPlayerEnabled(),
-                config.getGuiAccentArgb(),
-                config.getGuiFrameMaterial());
-        BukkitAnvilPrompt anvilPrompt = new BukkitAnvilPrompt(platform);
+                Math.min(config.getGuiPageSize(), Slots.PAGE_SIZE));
         guiManager = new GuiManager(musicAPI, playlistCoordinator, platform, messages, guiSettings,
-                getLogger(), anvilPrompt, favoritesService, statsTracker, settingsService);
+                getLogger(), favoritesService, statsTracker, settingsService);
 
         if (guiSettings.enabled()) {
             if (guiSettings.overlayStyle() != GuiOverlayStyle.OFF) {
@@ -213,7 +208,6 @@ public final class TofeMusicPlugin extends JavaPlugin {
         }
 
         getServer().getPluginManager().registerEvents(new GuiEventListener(guiManager), this);
-        getServer().getPluginManager().registerEvents(anvilPrompt, this);
 
         getLogger().info("TofeMusic " + getPluginMeta().getVersion() + " enabled on "
                 + (Platforms.isFolia() ? "Folia" : "Paper") + ". Songs: " + songsDirectory);

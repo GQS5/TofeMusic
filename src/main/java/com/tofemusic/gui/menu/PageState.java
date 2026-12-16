@@ -4,6 +4,5 @@ public enum PageState {
     CONTENT,
     LOADING,
     EMPTY,
-    ERROR,
-    CONFIRM
+    ERROR
 }

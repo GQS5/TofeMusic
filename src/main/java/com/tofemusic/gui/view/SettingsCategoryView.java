@@ -1,9 +1,6 @@
 package com.tofemusic.gui.view;
 
-import com.tofemusic.gui.menu.Icon;
-import com.tofemusic.gui.menu.IconRegistry;
 import com.tofemusic.gui.menu.MenuAction;
-import com.tofemusic.gui.menu.MenuItem;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.PageState;
 import com.tofemusic.gui.menu.Slots;
@@ -66,7 +63,7 @@ public final class SettingsCategoryView implements MenuView {
     private MenuPage loadingPage(Messages messages, ViewRequest request) {
         return MenuFrame.state(messages, request, ID, PARENT_ID, PageState.LOADING,
                 messages.format("gui.settings.breadcrumb"),
-                MenuFrame.loadingCard(messages, "gui.settings.loading.lore"),
+                MenuFrame.loadingCard(messages, "gui.settings.loading-lore"),
                 MenuFrame.backItem(messages), new MenuAction.Back(), null, null);
     }
 

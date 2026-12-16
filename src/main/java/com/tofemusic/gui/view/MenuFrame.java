@@ -24,10 +24,9 @@ final class MenuFrame {
     private MenuFrame() {
     }
 
-    /** A page pre-wired with the accent and the permanent player bar. */
+    /** A page pre-wired with the permanent player bar. */
     static MenuPage.Builder page(Messages messages, ViewRequest request, String id, String parentId) {
         return new MenuPage.Builder(id, parentId)
-                .accent(request.accentArgb())
                 .bar(TransportBar.build(messages, request.transport()));
     }
 
@@ -41,12 +40,7 @@ final class MenuFrame {
 
     static MenuItem backItem(Messages messages) {
         return new MenuItem(Icon.of(IconRegistry.BACK), messages.format("gui.nav.back"),
-                List.of(messages.format("gui.nav.back.lore")));
-    }
-
-    static MenuItem cancelItem(Messages messages) {
-        return new MenuItem(Icon.of(IconRegistry.CANCEL), messages.format("gui.confirm.cancel"),
-                List.of(messages.format("gui.confirm.cancel.lore")));
+                List.of(messages.format("gui.nav.back-lore")));
     }
 
     static MenuItem prevItem(Messages messages) {
@@ -73,7 +67,7 @@ final class MenuFrame {
 
     /**
      * The standard single-card state page: one centred card, a back control and
-     * an optional primary verb (retry, clear, …).
+     * an optional primary verb (retry, ...).
      */
     static MenuPage state(Messages messages, ViewRequest request, String id, String parentId,
                           PageState state, String title, MenuItem center,
@@ -117,8 +111,8 @@ final class MenuFrame {
 
     /** The standard "something failed" card with the reason in its lore. */
     static MenuItem errorCard(Messages messages, String titleKey, String reason) {
-        return new MenuItem(Icon.of(IconRegistry.CLOSE), messages.format(titleKey),
-                List.of(messages.format("gui.songs.error.lore", "reason", reason)));
+        return new MenuItem(Icon.of(IconRegistry.WARNING), messages.format(titleKey),
+                List.of(messages.format("gui.error.lore", "reason", reason)));
     }
 
     static MenuItem retryItem(Messages messages) {

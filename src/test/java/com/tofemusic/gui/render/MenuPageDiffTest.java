@@ -21,27 +21,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class MenuPageDiffTest {
 
-    private static final int ACCENT = 0xFF55FFFF;
-
     @Test
     void identicalPagesChangeNothing() {
-        MenuPage page = contentPage("test", ACCENT, List.of("A", "B", "C"));
+        MenuPage page = contentPage("test", List.of("A", "B", "C"));
         assertEquals(List.of(), MenuPageDiff.changedSlots(page, page),
                 "re-rendering the identical page rewrites no slots");
     }
 
     @Test
     void aSingleChangedRowYieldsJustThatSlot() {
-        MenuPage before = contentPage("test", ACCENT, List.of("A", "B", "C"));
-        MenuPage after = contentPage("test", ACCENT, List.of("A", "X", "C"));
+        MenuPage before = contentPage("test", List.of("A", "B", "C"));
+        MenuPage after = contentPage("test", List.of("A", "X", "C"));
         assertEquals(List.of(Slots.cardSlot(1)), MenuPageDiff.changedSlots(before, after),
                 "only the row that changed is rewritten");
     }
 
     @Test
     void navBandChangesAreReportedIndividually() {
-        MenuPage before = navPage("test", ACCENT, 1, 2, "Page 1 of 2");
-        MenuPage after = navPage("test", ACCENT, 1, 2, "Page 1 of 3");
+        MenuPage before = navPage("test", 1, 2, "Page 1 of 2");
+        MenuPage after = navPage("test", 1, 2, "Page 1 of 3");
         List<Integer> changed = MenuPageDiff.changedSlots(before, after);
         assertFalse(changed.isEmpty(), "nav band differs after the breadcrumb changes");
         assertTrue(changed.contains(Slots.PAGE_INDICATOR), "page indicator slot changes");
@@ -50,56 +48,68 @@ class MenuPageDiffTest {
     }
 
     @Test
-    void differentAccentRequiresFullRender() {
-        MenuPage before = contentPage("test", ACCENT, List.of("A", "B", "C"));
-        MenuPage after = contentPage("test", 0xFF55FF55, List.of("A", "B", "C"));
-        assertFalse(MenuPageDiff.isDiffable(before, after),
-                "accent changes the filler material, so the whole page is re-rendered");
-        assertEquals(fullSlots(), MenuPageDiff.changedSlots(before, after));
-    }
-
-    @Test
     void differentViewRequiresFullRender() {
-        MenuPage before = contentPage("test", ACCENT, List.of("A", "B", "C"));
-        MenuPage after = contentPage("other", ACCENT, List.of("A", "B", "C"));
+        MenuPage before = contentPage("test", List.of("A", "B", "C"));
+        MenuPage after = contentPage("other", List.of("A", "B", "C"));
         assertFalse(MenuPageDiff.isDiffable(before, after));
         assertEquals(fullSlots(), MenuPageDiff.changedSlots(before, after));
     }
 
     @Test
     void differentPageRequiresFullRender() {
-        MenuPage before = navPage("test", ACCENT, 1, 3, "Page 1 of 3");
-        MenuPage after = navPage("test", ACCENT, 2, 3, "Page 1 of 3");
+        MenuPage before = navPage("test", 1, 3, "Page 1 of 3");
+        MenuPage after = navPage("test", 2, 3, "Page 1 of 3");
         assertFalse(MenuPageDiff.isDiffable(before, after),
                 "paging changes the whole content region");
         assertEquals(fullSlots(), MenuPageDiff.changedSlots(before, after));
     }
 
     @Test
+    void differentPageCountRequiresFullRender() {
+        MenuPage before = navPage("test", 1, 3, "Page 1 of 3");
+        MenuPage after = navPage("test", 1, 4, "Page 1 of 3");
+        assertFalse(MenuPageDiff.isDiffable(before, after));
+    }
+
+    @Test
     void nullPreviousRequiresFullRender() {
-        MenuPage after = contentPage("test", ACCENT, List.of("A"));
+        MenuPage after = contentPage("test", List.of("A"));
         assertEquals(fullSlots(), MenuPageDiff.changedSlots(null, after),
                 "a fresh inventory has no previous page to diff against");
     }
 
     @Test
     void samePageAcceptsPartialRefresh() {
-        MenuPage before = contentPage("test", ACCENT, List.of("A", "B", "C"));
-        MenuPage after = contentPage("test", ACCENT, List.of("A", "X", "C"));
+        MenuPage before = contentPage("test", List.of("A", "B", "C"));
+        MenuPage after = contentPage("test", List.of("A", "X", "C"));
         assertTrue(MenuPageDiff.isDiffable(before, after));
     }
 
-    private static MenuPage contentPage(String id, int accent, List<String> rows) {
+    @Test
+    void aBarOnlyRefreshReportsOnlyTheBar() {
+        MenuPage before = contentPage("test", List.of("A", "B", "C"));
+        MenuPage after = before.withBar(new BarLayout(List.of(
+                MenuSlot.of(Slots.BAR_REPEAT, MenuItem.of(Icon.of("repeat"), "Repeat: On"),
+                        new MenuAction.Repeat()),
+                MenuSlot.of(Slots.BAR_PREV, MenuItem.of(Icon.of("prev"), "Prev"), null),
+                MenuSlot.of(Slots.BAR_NOW_PLAYING, MenuItem.of(Icon.of("now-playing"), "Playing"),
+                        new MenuAction.Open("now-playing")),
+                MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), null))));
+
+        for (int slot : MenuPageDiff.changedSlots(before, after)) {
+            assertTrue(slot >= Slots.BAR_FIRST && slot <= Slots.BAR_LAST, "bar-only change: " + slot);
+        }
+    }
+
+    private static MenuPage contentPage(String id, List<String> rows) {
         return new MenuPage.Builder(id, "parent")
-                .accent(accent)
                 .content(rows.stream().map(MenuPageDiffTest::row).toList())
                 .bar(testBar())
                 .build();
     }
 
-    private static MenuPage navPage(String id, int accent, int page, int pages, String breadcrumb) {
+    private static MenuPage navPage(String id, int page, int pages, String breadcrumb) {
         return new MenuPage.Builder(id, "parent")
-                .accent(accent)
                 .page(page)
                 .pages(pages)
                 .breadcrumb(breadcrumb)
@@ -116,14 +126,12 @@ class MenuPageDiffTest {
 
     private static BarLayout testBar() {
         return new BarLayout(List.of(
-                MenuSlot.of(Slots.BAR_CLOSE, MenuItem.of(Icon.of("close"), "Close"), new MenuAction.Close()),
-                MenuSlot.of(Slots.BAR_REPEAT, MenuItem.of(Icon.of("repeat"), "Repeat"), new MenuAction.Repeat()),
+                MenuSlot.of(Slots.BAR_REPEAT, MenuItem.of(Icon.of("repeat"), "Repeat"),
+                        new MenuAction.Repeat()),
                 MenuSlot.of(Slots.BAR_PREV, MenuItem.of(Icon.of("prev"), "Prev"), null),
-                MenuSlot.of(Slots.BAR_PLAY, MenuItem.of(Icon.of("play"), "Play"), new MenuAction.PlayPause()),
-                MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), null),
-                MenuSlot.of(Slots.BAR_FAVORITE, MenuItem.of(Icon.of("favorite"), "Favorite"), null),
-                MenuSlot.of(Slots.BAR_SHUFFLE, MenuItem.of(Icon.of("shuffle"), "Shuffle"), new MenuAction.Shuffle()),
-                MenuSlot.of(Slots.BAR_NOW_PLAYING, MenuItem.of(Icon.of("now-playing"), "Now Playing"), new MenuAction.Open("now-playing")),                MenuSlot.of(Slots.BAR_STATUS, MenuItem.of(Icon.of("status"), "Status"), null)));
+                MenuSlot.of(Slots.BAR_NOW_PLAYING, MenuItem.of(Icon.of("now-playing"), "Now Playing"),
+                        new MenuAction.Open("now-playing")),
+                MenuSlot.of(Slots.BAR_NEXT, MenuItem.of(Icon.of("next"), "Next"), null)));
     }
 
     private static List<Integer> fullSlots() {

@@ -9,23 +9,23 @@ import com.tofemusic.gui.menu.PageState;
 import com.tofemusic.gui.menu.Slots;
 import com.tofemusic.messages.Messages;
 import com.tofemusic.model.PlaybackState;
-import com.tofemusic.model.PlaylistRepeat;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
- * The player screen: what is playing right now, how far along it is, the
- * active queue (click an entry to jump there) and a compact playback summary.
+ * The player screen: what is playing right now, how far along it is, and the
+ * read-only queue of the active playlist session. Playlist editing lives in
+ * the command layer, never here.
  */
 public final class NowPlayingView implements MenuView {
 
     private static final String ID = "now-playing";
     private static final String PARENT_ID = "main";
 
-    /** Queue entries fit below the four summary cards. */
-    private static final int QUEUE_CAPACITY = Slots.PAGE_SIZE - Slots.COLUMNS;
+    /** Summary cards occupy the first content row; the queue fills the rest. */
+    private static final int QUEUE_START = Slots.COLUMNS;
+    private static final int QUEUE_CAPACITY = Slots.PAGE_SIZE - QUEUE_START;
 
     @Override
     public String id() {
@@ -40,106 +40,75 @@ public final class NowPlayingView implements MenuView {
     @Override
     public MenuPage render(Messages messages, ViewRequest request) {
         StatsData stats = request.stats() == null ? StatsData.empty() : request.stats();
-        PlaylistData playlist = request.playlist() == null ? PlaylistData.empty() : request.playlist();
-        SettingsData settings = request.settings() == null ? SettingsData.empty() : request.settings();
+        QueueData queue = request.queue() == null ? QueueData.empty() : request.queue();
         if (stats.hasError()) {
             return errorPage(messages, request, stats.error());
         }
-        return contentPage(messages, request, stats, playlist, settings);
+        return contentPage(messages, request, stats, queue);
     }
 
-    private MenuPage contentPage(Messages messages, ViewRequest request, StatsData stats,
-                                 PlaylistData playlist, SettingsData settings) {
-        boolean active = stats.isPlaying();
-        String song = stats.currentSongId() == null || stats.currentSongId().isBlank()
-                ? messages.format("gui.now-playing.idle.song")
-                : stats.currentSongId();
-        String artist = stats.currentArtist() == null || stats.currentArtist().isBlank()
-                ? messages.format("gui.now-playing.idle.artist")
-                : stats.currentArtist();
+    private MenuPage contentPage(Messages messages, ViewRequest request, StatsData stats, QueueData queue) {
+        boolean active = stats.isPlaying() || stats.state() == PlaybackState.PAUSED;
+        String song = blankTo(stats.currentSongId(), messages.format("gui.now-playing.idle.song"));
+        String artist = blankTo(stats.currentArtist(), messages.format("gui.now-playing.idle.artist"));
 
         MenuPage.Builder builder = MenuFrame.titled(messages, request, ID, PARENT_ID,
                         messages.format("gui.now-playing.breadcrumb"))
                 .state(PageState.CONTENT)
                 .back(MenuFrame.backItem(messages));
 
-        builder.slot(Slots.cardSlot(0), new MenuItem(Icon.of(heroIcon(stats, active)),
+        builder.slot(Slots.cardSlot(3), new MenuItem(Icon.of(heroIcon(stats, active)),
                 messages.format("gui.now-playing.hero", "song", song),
                 List.of(
-                        messages.format("gui.now-playing.hero.artist", "artist", artist),
-                        messages.format("gui.now-playing.hero.state", "state", stateLabel(messages, stats.state())),
-                        messages.format("gui.now-playing.hero.favorite", "favorite",
-                                messages.format(request.transport().currentSongFavorite()
-                                        ? "gui.value.on" : "gui.value.off")))));
+                        messages.format("gui.now-playing.hero-artist", "artist", artist),
+                        messages.format("gui.now-playing.hero-state", "state", stateLabel(messages, stats.state())))));
 
-        builder.slot(Slots.cardSlot(1), new MenuItem(Icon.of(IconRegistry.PROGRESS),
+        builder.slot(Slots.cardSlot(4), new MenuItem(Icon.of(IconRegistry.PROGRESS),
                 messages.format("gui.now-playing.progress"),
                 List.of(
                         StatsView.progressBar(stats.progress()),
-                        messages.format("gui.now-playing.progress.line",
+                        messages.format("gui.now-playing.progress-line",
                                 "position", SongsView.formatDuration(stats.positionSeconds()),
                                 "length", SongsView.formatDuration(stats.lengthSeconds())))));
 
-        builder.slot(Slots.cardSlot(2), new MenuItem(Icon.of(IconRegistry.STATUS),
-                messages.format("gui.now-playing.playback"),
+        builder.slot(Slots.cardSlot(5), new MenuItem(Icon.of(IconRegistry.QUEUE),
+                messages.format("gui.now-playing.queue"),
                 List.of(
-                        messages.format("gui.now-playing.playback.repeat", "mode",
-                                request.transport().playlistActive()
-                                        ? repeatLabel(messages, request.transport().playlistRepeat())
-                                        : messages.format("gui.now-playing.repeat.mode."
-                                                + request.transport().sessionRepeat().name()
-                                                        .toLowerCase(Locale.ROOT))),
-                        messages.format("gui.now-playing.playback.shuffle", "value",
-                                messages.format(request.transport().playlistShuffle()
-                                        ? "gui.value.on" : "gui.value.off")),
-                        messages.format("gui.now-playing.playback.volume", "value",
-                                messages.format("gui.value.percent",
-                                        "value", String.valueOf(settings.settings().volume()))),
-                        messages.format("gui.now-playing.playback.speed", "value",
-                                messages.format("gui.value.speed",
-                                        "value", String.valueOf(settings.settings().playbackSpeed()))))));
+                        queue.hasQueue()
+                                ? messages.format("gui.now-playing.queue-playlist",
+                                        "playlist", queue.playlistName() == null ? "" : queue.playlistName())
+                                : messages.format("gui.now-playing.queue-empty"),
+                        messages.format("gui.now-playing.queue-count",
+                                "count", String.valueOf(queue.songs().size())))));
 
-        builder.slot(Slots.cardSlot(3), new MenuItem(Icon.of(IconRegistry.LYRICS),
-                messages.format("gui.now-playing.lyrics"),
-                List.of(messages.format("gui.now-playing.lyrics.lore"), messages.format("gui.soon"))));
-
-        addQueue(builder, messages, playlist);
+        addQueue(builder, messages, queue);
         return builder.build();
     }
 
-    private static void addQueue(MenuPage.Builder builder, Messages messages, PlaylistData playlist) {
-        List<String> queue = playlist.songIds();
-        if (queue.isEmpty()) {
-            builder.slot(Slots.cardSlot(Slots.COLUMNS),
-                    new MenuItem(Icon.of(IconRegistry.QUEUE), messages.format("gui.now-playing.queue"),
-                            List.of(messages.format("gui.now-playing.queue.empty"))));
+    private static void addQueue(MenuPage.Builder builder, Messages messages, QueueData queue) {
+        if (!queue.hasQueue()) {
             return;
         }
-        int current = playlist.currentIndex();
+        int current = queue.currentIndex();
         int start = 0;
-        if (queue.size() > QUEUE_CAPACITY) {
+        if (queue.songs().size() > QUEUE_CAPACITY) {
             start = Math.max(0, Math.min(Math.max(0, current) - QUEUE_CAPACITY / 2,
-                    queue.size() - QUEUE_CAPACITY));
+                    queue.songs().size() - QUEUE_CAPACITY));
         }
-        int end = Math.min(queue.size(), start + QUEUE_CAPACITY);
-        boolean canJump = playlist.name() != null && !playlist.name().isBlank();
+        int end = Math.min(queue.songs().size(), start + QUEUE_CAPACITY);
         for (int i = start; i < end; i++) {
-            String song = queue.get(i);
-            boolean playing = i == current;
+            String song = queue.songs().get(i);
+            boolean playing = queue.isCurrent(i);
             List<String> lore = new ArrayList<>();
-            lore.add(playing
-                    ? messages.format("gui.now-playing.queue.current")
-                    : messages.format("gui.now-playing.queue.upcoming"));
-            if (canJump) {
-                lore.add(messages.format("gui.now-playing.queue.jump"));
-            }
+            lore.add(messages.format(playing
+                    ? "gui.now-playing.queue-current"
+                    : "gui.now-playing.queue-upcoming"));
             Icon icon = playing ? Icon.glowing(SongsView.iconKeyFor(song)) : Icon.of(SongsView.iconKeyFor(song));
-            MenuAction action = canJump
-                    ? new MenuAction.PlayPlaylistAt(playlist.name(), i + 1)
-                    : null;
-            builder.slot(Slots.cardSlot(Slots.COLUMNS + (i - start)),
-                    new MenuItem(icon, (playing ? "&a▶ " : "&7") + (i + 1) + ". " + song, lore),
-                    action);
+            builder.slot(Slots.cardSlot(QUEUE_START + (i - start)),
+                    new MenuItem(icon, messages.format(playing
+                            ? "gui.now-playing.queue-entry-current"
+                            : "gui.now-playing.queue-entry",
+                            "position", String.valueOf(i + 1), "song", song), lore));
         }
     }
 
@@ -149,6 +118,10 @@ public final class NowPlayingView implements MenuView {
                 MenuFrame.errorCard(messages, "gui.now-playing.error", reason),
                 MenuFrame.backItem(messages), new MenuAction.Back(),
                 MenuFrame.retryItem(messages), new MenuAction.Refresh());
+    }
+
+    private static String blankTo(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value;
     }
 
     private static String heroIcon(StatsData stats, boolean active) {
@@ -165,10 +138,5 @@ public final class NowPlayingView implements MenuView {
             case FINISHED -> messages.format("gui.now-playing.state.finished");
             case STOPPED -> messages.format("gui.now-playing.state.stopped");
         };
-    }
-
-    private static String repeatLabel(Messages messages, PlaylistRepeat repeat) {
-        String mode = repeat == null ? "none" : repeat.name().toLowerCase(Locale.ROOT);
-        return messages.format("gui.now-playing.repeat.mode." + mode);
     }
 }

@@ -1,4 +1,63 @@
-# TofeMusic GUI Architecture — v0.6.0
+# TofeMusic GUI Architecture
+
+## Current design (v0.9.0)
+
+The player GUI is a small set of screens built on the same 54-slot frame.
+
+### Screens
+
+| View id | Screen | What it does |
+| --- | --- | --- |
+| `main` | Main menu | Four destination cards: Songs, Favorites, Statistics, Settings. |
+| `songs` | Songs / Favorites | One page of song rows. Left click plays, right click favorites. The Favorites card opens the same screen in favorites mode. |
+| `now-playing` | Now Playing | Hero card, live progress and a read-only queue of the active playlist. Reachable from the bar on every screen. |
+| `stats` | Statistics | Listening time, songs played, most played song/artist, recent plays and live progress/remaining time. |
+| `settings` | Settings hub | Four category cards with live value summaries. |
+| `settings-category` | Settings page | One row per setting; left click advances, right click reverses. |
+
+Playlist management and search are **not** part of the GUI. They live in the
+command layer (`/music playlist`, song ids) and the playlist backend still
+serves disco regions.
+
+### The 54-slot frame
+
+| Region | Slots | Purpose |
+| --- | --- | --- |
+| Header | 0-8 | Back (0), secondary verbs (1-3), title (4), page indicator (5), primary verb (6), page arrows (7-8) |
+| Content | 9-44 | 9x4 card grid |
+| Bar | 47-50 | Repeat (47), Previous (48), Now Playing (49), Next (50) |
+
+- Empty slots stay empty (`AIR`): there is no glass-pane filler anywhere.
+- The bar carries the same four controls on every screen. The centre button
+  displays the current song, artist and progress and opens the player screen.
+- Previous/Next only carry an action while a playlist session is active.
+- Repeat is a single on/off toggle for the current song; the GUI exposes no
+  NONE/ONE/ALL cycle.
+
+### Text and icons
+
+- `messages/Messages` is the single text path. Templates are normalized once to
+  MiniMessage (legacy `&` codes are compiled), rendered through MiniMessage,
+  and serialized back to section-sign strings for Bukkit's string APIs.
+  Unknown tags are stripped and placeholder values are escaped, so a song name
+  can never inject styling.
+- `messages.yml` uses MiniMessage gradients. No blue and no black: the palette
+  is warm gold/amber with gray body text, green success, red errors and pink
+  favorites.
+- `gui/render/IconFactory` maps symbolic `IconRegistry` keys to meaningful
+  vanilla materials.
+
+### Integration contract (unchanged)
+
+The GUI never owns playback and never violates the threading model. All
+Bukkit-facing work runs on the entity thread through
+`PlatformScheduler.runOnEntity`; the only repeating task is the global
+`GuiTicker`.
+
+---
+
+Everything below this line is the original v0.6.0 design record, kept for
+history. It does not describe the current code.
 
 **Status:** Historical design + live integration contract · **Version:** 0.1.0
 of this document · **Applies to:** TofeMusic v0.6.0-alpha · **Platforms:**
