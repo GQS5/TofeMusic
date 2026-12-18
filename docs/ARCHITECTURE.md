@@ -211,7 +211,7 @@ derivations.
 - `PlaybackDispatcher` — the **only** entry point into playback state; owns the
   single owner thread and exposes `submit`/`submitAsync`/`execute`.
 - `PlaybackEngine` — the actual state machine: sessions map, per-session
-  advance, looping, catch-up cap, batching, reaping, listener firing.
+  advance, looping, ordered backlog drain, batching, reaping, listener firing.
 - `SessionState` — package-private mutable cursor (position, layer pointers,
   state, loops fired). Invisible outside the engine.
 - `PlaybackScheduler` — wraps the **one** platform repeating task.
@@ -645,11 +645,16 @@ flowchart TD
 1. `play(playerId, song, policy)` — replaces any existing session for the
    player, creates a `SessionState`, fires `onStart`.
 2. Every tick, `advanceAll` advances each **active** session by
-   `elapsedSeconds × tps` (tempo-aware), capped at `MAX_CATCHUP_TICKS = 40`
-   per tick. Notes with `tick <= position` are collected per player.
+   `TempoMap.advance(position, elapsedSeconds × speed)`, integrating over tempo
+   changes instead of assuming one tempo for the whole step. There is no
+   catch-up clamp: a stall never shortens the song.
 3. On reaching `lengthTicks`: if looping, wrap (per `LoopPolicy`) and fire
    `onLoop`; else finish, fire `onFinish`, and the session is reaped.
-4. `dispatchBatch` sends one batch per player to `NotePlayer`.
+4. Collected notes are appended to each player's ordered backlog
+   (`ScheduledNote`), drained with a bounded per-tick budget (32-64 notes) so a
+   stall cannot collapse several musical moments into one burst. The backlog is
+   capped at 4096 notes per player and every overflow drop is counted.
+   `NotePlayer.playBatch` receives only the drained slice.
 
 ### 8.4 Shutdown
 
@@ -677,7 +682,7 @@ engine rewrite:
 | New sound backend | `NotePlayer` | New implementation; engine unchanged. |
 | Regional/per-entity playback | `PlatformScheduler` + `NotePlayer` | Already expressed through the abstraction. |
 | Instrument packs / custom sounds | `SoundMapper` | Replace/extend the mapping table. |
-| Performance tuning | `SongCache`, `Metrics`, `MAX_CATCHUP_TICKS` | Config-driven knobs + counters. |
+| Performance tuning | `SongCache`, `Metrics`, `PlaybackProfiler` (tick/backlog/drift) | Config-driven knobs + counters. |
 
 ---
 
@@ -706,7 +711,269 @@ engine rewrite:
 
 ---
 
+## 10. Core and Module System (Phase 2)
+
+The plugin is assembled by com.tofemusic.core.TofeCore, the composition root.
+It owns:
+
+- **Modules** (ModuleManager) - registration, dependencies, exclusivity,
+  lifecycle (LOADED / ENABLED / DISABLED / FAILED), failure cleanup and
+  reload with fresh instances.
+- **Services** (ServiceRegistry) - typed internal services owned by the
+  module that provided them and removed when it is disabled.
+- **Storage** (StorageManager) - one root for every module file, one daemon
+  I/O thread, atomic writes, and a corrupt file is never overwritten.
+- **Commands** (CommandRegistry) - the single integration point; a module's
+  commands disappear with it.
+- **Engine access** (MusicEngineService) - the only playback surface modules
+  see; never engine internals.
+
+Music modes are modules too: 	ofemusic:individual and 	ofemusic:group
+exclude each other and exactly one must be enabled, validated before anything
+is allocated. The core contains no Individual or Group logic.
+
+Full details, lifecycle diagram and the module authoring guide:
+[MODULES.md](MODULES.md).
+
+## 11. Dynamic Command System (Phase 3)
+
+`com.tofemusic.core.command` is the single command integration point:
+
+- `ModuleCommandRegistry` owns availability: a command exists only while its
+  module is enabled, and dispatch, completion and help read the same map.
+- `CommandSpec` describes a command (name, usage, permission, sender rule,
+  subcommands, handler, completer); modules build it through the scoped
+  `ModuleCommands` surface of their context, so they can never see or remove
+  another module's commands.
+- `Permissions` is the one permission model: `tofemusic.<command>[.<sub>]`,
+  with `tofemusic.admin` and `tofemusic.*` implying everything.
+- `CommandHelpFormatter` generates permission-aware help.
+- `CommandBackend` mirrors the registry into the server. The Bukkit adapter
+  (`com.tofemusic.command.bukkit`) registers each module command in the
+  server command map under the `tofemusic` fallback prefix, removes it at
+  runtime and refreshes online players' command tree. Version-specific
+  details stay behind that adapter.
+
+Threading: handlers run on the server thread; registry mutations are
+serialized and the backend is notified outside the registry lock. The Bukkit
+adapter applies command-map changes on the server thread through
+`PlatformScheduler.runOnMain`.
+
+## 12. Individual Music Module (Phase 4)
+
+`com.tofemusic.modules.individual` is the first real feature module. It is
+enabled by `TofeCore` as the selected music mode and contains no core logic:
+
+- `IndividualModule` - lifecycle: publishes `MusicModeService` and
+  `IndividualPlaybackService`, registers the `/music` branches, observes
+  playback, registers the quit listener, and stops every owned session on
+  disable.
+- `IndividualPlaybackManager` - one session per player
+  (`ConcurrentHashMap<UUID, IndividualSession>`), implementing the service
+  and `PlaybackListener`. Queue advancement happens on finish events.
+- `IndividualSession` - mutable per-player state (current song, engine
+  session id, queue, history, generation) guarded by short synchronized
+  blocks.
+- `IndividualCommands` - the branch handlers and completers.
+- `IndividualResult` / `IndividualStatus` / `IndividualPlaybackService` - the
+  typed API surface.
+
+Playback still goes exclusively through `MusicEngineService` (never the
+engine internals), storage through the existing shared services
+(`SettingsAPI`, `FavoritesAPI`, `StatsAPI`, `PlaylistAPI`), and all
+`Player` access through `PlatformScheduler.runOnEntity`. The module has no
+death/respawn hook: dying never stops the music.
+
+Details: [INDIVIDUAL.md](INDIVIDUAL.md).
+
+## 13. Group Module and Music Disco (Phase 5)
+
+com.tofemusic.modules.group is the region-based mode:
+
+- GroupRegionManager owns region definitions: validation, overlap
+  rejection (same world, inclusive bounds), the chunk index used by movement
+  detection, and persistence in the shared REGIONS domain. A corrupt or
+  non-map region file is never overwritten.
+- GroupRegionSelection is the temporary per-admin cuboid selection.
+- GroupSessionManager owns membership (one region per player) and the
+  sessions. Playlist resolution is asynchronous with per-player tokens, so a
+  resolution that completes after an exit is discarded.
+- SyncRegionSession is one shared timeline per region: participants hear it
+  through their own engine session started at the shared position (the engine's
+  additive playAt seek), a per-song generation rejects stale finish callbacks,
+  and the last participant leaving stops the session completely.
+- OnEntryPlayerSession is one independent timeline per player.
+- GroupQueue is the pure playlist cursor implementing repeat OFF/ONE/ALL.
+- GroupPlaybackApi is the published GroupPlaybackService.
+- RegionMovementListener detects entry/exit from block changes, teleports,
+  joins and quits through the chunk index; RegionSelectionListener handles
+  corner selection with the configured item.
+
+Config, commands and API: [GROUP.md](GROUP.md).
+
+## 14. Default Music System (Phase 6)
+
+Default Music keeps continuous ambient music outside Music Disco regions while
+region music always wins. It lives in `com.tofemusic.modules.group`, is owned
+and tracked by `GroupModule`, and only exists while Group mode is enabled.
+
+### Components
+
+- `DefaultMusicManager` - the `DefaultMusicService`: resolves the world/global
+  assignment, reconciles players against authoritative Group membership, owns
+  the per-player default sessions and persists assignments/config through the
+  shared `YamlStore`.
+- `DefaultMusicResolver` - pure precedence (`WORLD` > `GLOBAL` > `NONE`).
+- `DefaultMusicAssignment` - immutable global + world-UUID playlists.
+- `DefaultMusicConfig` - persisted fade duration and repeat mode.
+- `DefaultPlaybackSession` - one player's sequential default playlist with
+  Repeat ONE/ALL/OFF, explicit missing-track reporting and generation-guarded
+  engine starts.
+- `MusicTransitionCoordinator` - per-player source ownership, sequential
+  fades, cancellation and stale-callback protection.
+- `TransitionScheduler` / `EntityTransitionScheduler` - serializes a player's
+  transition work on that player's entity thread (Folia), with delayed entries
+  for the fade.
+- `PlayerMusicSourceState` - immutable snapshot of the current source.
+- `DefaultMusicCommands` - the `/music default` branch under the core root.
+
+### Crossfade audit (why sequential)
+
+The native engine cannot run two independent sources for one player:
+
+| Question | Finding |
+| --- | --- |
+| Simultaneous logical sources? | **No.** `PlaybackEngine` keeps `Map<UUID, SessionState>` - one session per player; `play`/`playAt` call `stop(playerId)` first. |
+| Independent per-source volume? | **No.** `FadeManager` stores one envelope per player and `NotePlayer` emits one note stream; there is no per-source gain. |
+| Independent source cancellation? | **No.** `DispatchGate` bumps one generation per player, cancelling every queued batch of that player - it has no source identity. |
+| Safe new source while fading the old one? | **No overlap is possible**, but the engine stops the old session when the new one starts; there is no overlapping fade. |
+
+A true crossfade would require multi-source session state, per-source gain and
+per-source cancellation inside the engine - a rewrite of the playback core,
+which Phase 6 deliberately avoids. The engine, its playback contracts and
+`DispatchGate` are unchanged. `MusicTransitionCoordinator` implements the
+documented fallback instead: a **sequential fade** (fade the outgoing default
+out, wait the configured duration, stop it, start the next source, fade in).
+It is explicitly *not* a simultaneous crossfade. The region -> default
+direction is a handoff: the region session stops under the Group contract and
+the default fades in.
+
+### Integration and ownership
+
+- `GroupSessionManager` is the only region authority. It now exposes a
+  `MembershipObserver` (authoritative enter/leave/world events plus a
+  region-source-stopped signal) and a `RegionEntryGate` consulted before a
+  region starts its engine session. Default Music never creates or modifies a
+  region session.
+- Entering a region with a playlist: the gate fades the default out and stops
+  it before the region starts (SYNC then joins the shared timeline at its
+  position, ON_ENTRY starts independently). Leaving: the region stops, then
+  the default resumes. Region-to-region moves never restart the default.
+- A region without a playlist keeps the default; a silent region suppresses
+  it. World changes outside regions re-resolve the world UUID.
+
+### Threading and persistence
+
+Every player-specific transition is scheduled through the entity scheduler
+and serialized per player; delayed fade steps are entity tasks with retired
+callbacks. Playlist resolution is asynchronous and each completion carries a
+per-player token. Transition callbacks carry a generation checked under the
+player state monitor, so stale work can never stop a newer source. Player
+objects are touched only on their entity thread; storage callbacks schedule
+main-thread work instead.
+
+Assignments persist in the shared `DEFAULT_MUSIC` domain
+(`data/default-music.yml`): atomic writes, explicit results, corrupt data
+preserved and never overwritten, failed writes rolled back in memory.
+
+---
+
 *See also: [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md) for workflows,
 [CONTRIBUTING.md](CONTRIBUTING.md) for engineering rules,
 [TESTING.md](TESTING.md) for the test strategy, and
 [ROADMAP.md](ROADMAP.md) for the phased plan.*
+
+## 15. GUI Presentation Layer (Phase 7)
+
+The GUI is a consumer of module services, like a command or another plugin.
+It owns no playback state.
+
+- **Player menu** (`PlayerGuiController`): playback through
+  `IndividualPlaybackService` only. In Group mode the menu is read-only for
+  playback and shows the managed source (region or Default Music).
+- **Admin menu** (`AdminGuiController`): Music Disco and Default Music through
+  `GroupPlaybackService`, `DefaultMusicService` and `GroupRegionSelection`
+  only. The Group module now publishes `GroupRegionSelection` as a service so
+  the GUI and `/music disco pos1|pos2` share one selection.
+- **Identity**: every GUI inventory is created with a `GuiHolder` that names its
+  `PlayerGui` session. Ownership is decided by holder, never by title.
+  `GuiSessionRegistry` keeps one current session per player and disposes the
+  one it replaces exactly once.
+- **Services are resolved per use** (`GuiServices.of(core.services())`), so a
+  disabled module's service is never called, and a module that comes back is
+  picked up without a GUI restart.
+- **Threads**: inventory work happens on the player's entity thread. Service
+  futures are continued asynchronously and hopped back with
+  `runOnEntity(player, task, retired)`. Nothing blocks.
+- **Progress**: `IndividualPlaybackService.progress(UUID)` is a new
+  non-blocking read of position and length (`IndividualProgress`), so the GUI
+  never reaches into the engine for timing.
+
+Full contract: [PHASE7_GUI.md](PHASE7_GUI.md).
+
+## 16. Public Developer API (Phase 8)
+
+Third-party plugins use a separate, versioned contract. They never use the
+module services or the engine directly.
+
+```
+ External plugin ─► ServicesManager ─► TofeMusicProvider (com.tofemusic.api.v1)
+                                              │   (:api project, JDK only)
+ ═════════════════════════════════════════════╪═══════════════ API boundary
+                                              ▼
+                        com.tofemusic.integration (bridge, internal)
+                        ExternalApiProvider · ServiceHandle · *ServiceAdapter
+                        OnlinePlayerIndex · LoadedWorldIndex · ApiMapper
+                                              │ looks up per call
+                                              ▼
+                        core ServiceRegistry ─► IndividualPlaybackService /
+                        (change listeners)      GroupPlaybackService /
+                                                DefaultMusicService (modules)
+```
+
+- **Separate artifact:** `:api` (`com.tofemusic:tofemusic-api`) contains
+  interfaces, records and enums only. It has no compile dependencies. The
+  plugin jar bundles exactly `com/tofemusic/api/v1/**`.
+- **Discovery:** `TofeMusicPlugin` registers one `ExternalApiProvider` with
+  `ServicesManager` after the core starts. It unregisters it, and shuts it
+  down, first thing in `onDisable`, before any module stops.
+- **No stale implementations:**
+  - Each handle is bound to one internal service instance and checks that
+    instance's identity on every call.
+  - `ServiceRegistry` change listeners tell the provider when a module goes
+    away. The provider invalidates that module's handles and cancels their
+    subscriptions before it notifies `AvailabilityListener`s.
+  - A handle never becomes valid again.
+- **Contract additions in the bridge:**
+  - argument, online-player and loaded-world checks;
+  - `UNAVAILABLE` and `INTERNAL_ERROR` results;
+  - stages that never complete exceptionally;
+  - immutable public records;
+  - listener isolation.
+
+  Playback policy (queue, SYNC/ON_ENTRY, precedence, fades) stays entirely
+  in the modules.
+- **Folia:** the API never touches Bukkit objects. Online and world checks
+  read concurrent sets maintained by events. Completion and listener threads
+  are documented in [API_THREAD_SAFETY.md](API_THREAD_SAFETY.md).
+- **Internal additions (compatible defaults only):**
+  - `IndividualPlaybackService.addFavorite` and `removeFavorite`;
+  - `GroupPlaybackService.regionOf` and `membersOf`;
+  - `GroupListener.onMembershipChanged`, fed by a membership fan-out next to
+    Default Music, which still runs first;
+  - `ServiceRegistry` change listeners.
+- **`MusicAPI` / `PlaylistAPI`** (ADR 0009) remain the internal engine facade.
+  They are not part of the external contract.
+
+Decision record: [ADR 0016](adr/0016-external-developer-api.md). Contract:
+[API.md](API.md).

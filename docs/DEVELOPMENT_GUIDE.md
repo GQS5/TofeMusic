@@ -98,13 +98,15 @@ Every tick (single repeating task):
    submitTick() (coalesced) → owner thread → engine.tick()
      └─ advanceAll(deltaSeconds)
           for each ACTIVE session:
-            position += min(deltaSeconds × tps, MAX_CATCHUP_TICKS=40)
-            collect notes with tick ≤ position into per-player batch
+            position = TempoMap.advance(position, deltaSeconds × speed)
+            collect notes with tick ≤ position into per-player list
             if position ≥ lengthTicks:
                 loop policy? → wrap (reset pointers to loopStart, fire onLoop)
                 else        → finish (fire onFinish, session reaped)
-   dispatchBatch → NotePlayer.playBatch(playerId, notes)
-     └─ BukkitNotePlayer → runOnEntity(player, ...) → playSound per note
+   enqueue → sorted per-player backlog (ScheduledNote)
+   drain   → NotePlayer.playBatch(playerId, bounded slice)
+     └─ BukkitNotePlayer → prepare on owner thread
+          → runOnEntity(player, ...) → playSound per note
 User actions (all owner thread):
    pause/resume/stop → engine.pause/resume/stop → fire onPause/onResume/onStop
    stop() → sessions.remove + fire onStop (session reaped)
@@ -268,8 +270,8 @@ abstract classes.
    setters.
 3. Route every new mutation through `PlaybackDispatcher`. No new scheduler
    tasks (invariants 2.7/2.8).
-4. If it changes timing (e.g. catch-up behavior), update
-   `MAX_CATCHUP_TICKS`-style constants with a regression test.
+4. If it changes timing (e.g. the backlog drain budget), update the
+   `PlaybackEngine` constants with a regression test.
 5. Tests: extend `PlaybackEngineTest` using `advanceAll(delta)` for
    determinism; assert both the state change and the reaping/listener behavior.
 
@@ -316,3 +318,177 @@ abstract classes.
   volatile immutable map; read once and iterate your copy.
 - **Parsing on a region thread.** Never call `SongLibrary.load` (blocking) from
   a command/event handler; use `loadAsync`.
+
+## 10. Working with modules (Phase 2)
+
+The core lives in `com.tofemusic.core` and is assembled by `TofeCore`. When you
+add a feature:
+
+1. Decide whether it belongs to an existing module or a new one. Core stays
+   free of mode-specific logic.
+2. Create a `TofeModule` with a namespaced `ModuleId`, a descriptor and a
+   factory (`ModuleFactory`), and register it before `core.start()`.
+3. Take everything you need from `ModuleContext`: services
+   (`provide`/`require`), resources (`track`/`trackTask`/`onClose`), commands
+   (`commands().register`), storage (`storage().store(domain)`) and the engine
+   facade (`engine()`).
+4. Never touch `PlaybackEngine`, `PlaybackDispatcher`, `SessionState` or
+   another module's files directly.
+5. Test the lifecycle: enable, disable, reload, failure cleanup and command
+   removal (`ModuleManagerTest` is the reference).
+
+The full guide, lifecycle table and failure policy are in
+[MODULES.md](MODULES.md).
+
+## 11. Commands
+
+- A module registers commands only through `context.commands()`, which is
+  scoped to it.
+- Build specs with `CommandSpec.builder`; give every command and subcommand a
+  permission from `Permissions.node(...)` instead of hardcoding strings.
+- Dispatch checks the sender rule, then the command permission, then the
+  subcommand permission.
+- Completers only return candidates: the registry filters by the typed
+  prefix, removes duplicates and caps the list. Never run the command or touch
+  storage from a completer.
+- Everything is removed automatically when the module is disabled; never keep
+  a `CommandSpec` and re-register it after a reload.
+
+## 12. Working on the Individual module
+
+The Individual module is the reference for a real feature module
+(`com.tofemusic.modules.individual`):
+
+1. Keep per-player state in an `IndividualSession` guarded by short
+   synchronized blocks; perform engine calls outside the lock.
+2. Every async start carries a generation - drop callbacks from a replaced
+   session instead of mutating the new one.
+3. Reach playback only through `MusicEngineService`; reach storage only
+   through the shared services (`SettingsAPI`, `FavoritesAPI`, `StatsAPI`,
+   `PlaylistAPI`).
+4. Access `Player` state only inside `PlatformScheduler.runOnEntity`.
+5. Never add a death/respawn hook - playback must survive death; quit is the
+   only lifecycle stop.
+6. Tests: `IndividualPlaybackManagerTest` covers session semantics with a
+   fake engine and the real listener path; `IndividualModuleIntegrationTest`
+   covers lifecycle, command branches, completion and cleanup.
+
+Full behaviour and API: [INDIVIDUAL.md](INDIVIDUAL.md).
+
+## 13. Working on the Group module
+
+- Region geometry and overlap live in GroupRegion/RegionBounds and
+  GroupRegionManager; test them before touching sessions.
+- Sessions serialize their own state; engine calls inside a session lock are
+  non-blocking submissions only. Never add blocking work under those locks.
+- Every async session start must carry the session generation and be dropped
+  when it no longer matches.
+- A player belongs to at most one region; transitions go through
+  GroupSessionManager.playerMoved.
+- The SYNC session must stop completely when its last participant leaves -
+  there is a dedicated regression test; never weaken it.
+- Storage goes through StorageManager (REGIONS); never create files.
+- Do not add death/respawn hooks to region sessions; death must not stop the
+  region music.
+- Tests: GroupQueueTest, RegionBoundsTest, GroupRegionSelectionTest,
+  GroupRegionManagerTest, SyncRegionSessionTest,
+  GroupSessionManagerTest, GroupModuleIntegrationTest.
+
+### Default Music
+
+- Default Music is part of the Group module: it may only run while Group mode
+  is enabled and never starts its own playback engine.
+- Region music always wins. The only integration points are the
+  `GroupSessionManager.MembershipObserver` (authoritative membership) and the
+  `RegionEntryGate` (fade the default out before a region source starts). Never
+  reach into region sessions from Default Music.
+- Assignments live in the shared `DEFAULT_MUSIC` domain
+  (`data/default-music.yml`) and are keyed by world UUID, never world name.
+  Mutations validate the playlist, change memory first, persist
+  asynchronously and roll back on a failed write.
+- A transition runs on the player's entity thread (`TransitionScheduler`)
+  and carries a generation. Before touching a source, re-check the
+  generation; a superseded callback must do nothing.
+- The engine supports one source per player, so transitions are sequential
+  fades - never describe them as a simultaneous crossfade. See the audit in
+  [ARCHITECTURE.md](ARCHITECTURE.md#14-default-music-system-phase-6).
+- Tests: DefaultMusicResolverTest, DefaultMusicManagerTest,
+  DefaultMusicPersistenceTest, DefaultMusicCommandsTest,
+  MusicTransitionCoordinatorTest, DefaultPlaybackSessionTest.
+
+Full behaviour: [GROUP.md](GROUP.md).
+
+## 14. Working on the GUI (Phase 7)
+
+Read [PHASE7_GUI.md](PHASE7_GUI.md) first. To add something:
+
+- **A button**: add a `MenuAction` record and render it from a view (pure, no
+  Bukkit). Then handle it in `PlayerGuiController.handle` or
+  `AdminGuiController.handle`. A right-click variant belongs in
+  `GuiClick.remapForRightClick`.
+- **A service call**: wrap it in the controller's `playback(...)` (player) or
+  `mutate(...)` (admin) helper. These take the action latch, continue the
+  future without blocking, hop back to the entity thread, send `GuiFeedback`
+  and re-render only a live session. Never call `join()`/`get()`.
+- **A message**: add the key to `messages.yml`. `GuiMessageCoverageTest` fails
+  for any literal `gui.*` key the source uses that the file lacks.
+- **A new module service the GUI needs**: expose it through `GuiServices`, and
+  look it up per use, not once at startup.
+
+Do not:
+
+- import anything from `com.tofemusic.engine`;
+- call `PlaybackEngine`/`PlaybackDispatcher`;
+- drive playback through `MusicAPI`/`PlaylistAPI`;
+- compare inventory titles;
+- create repeating tasks (the single `GuiTicker` drives refresh);
+- add Group controls to player views.
+
+`Phase7ArchitectureTest` checks these rules.
+
+## 15. Working on the public API (Phase 8)
+
+The developer API is a contract with other people's plugins. Treat every
+change to `api/` as a release decision.
+
+- **Where things go:**
+  - contracts: `api/src/main/java/com/tofemusic/api/v1/**`, JDK imports
+    only;
+  - implementation: `src/main/java/com/tofemusic/integration/**`;
+  - modules, GUI and engine never import either package. Only
+    `TofeMusicPlugin` wires the bridge.
+- **Adding a method (minor version):**
+  1. Add it with a `default` body, so implementations outside TofeMusic
+     still compile.
+  2. Implement it in the adapter.
+  3. Pin its line from `build/api-v1-signatures.current.txt` in
+     `src/test/resources/api-v1-signatures.txt`.
+  4. Raise `ApiVersion.CURRENT` and `api/build.gradle` `version`.
+  5. Add `@since`, docs and a CHANGELOG entry.
+- **Never, within v1:**
+  - remove or change a pinned signature;
+  - add a variant to a sealed result interface;
+  - change a documented semantic (SYNC, ON_ENTRY, precedence).
+
+  Those changes need `com.tofemusic.api.v2`.
+- **Results:** a new failure mode is a new `Reason` constant, never an
+  exception and never a success. Adapters map every internal reason with an
+  exhaustive `switch`, so a new internal reason fails compilation until it
+  is mapped.
+- **Threads:** API methods must not block, must not touch Bukkit objects, and
+  must not schedule on Bukkit schedulers. Use `PlayerPresence` and
+  `WorldPresence` for checks.
+- **Lifecycle:** anything handed out (handles, subscriptions) must be
+  invalidated through `ServiceHandle.invalidate()` or
+  `ExternalApiProvider.shutdown()`.
+- **Example plugin:** `examples/example-plugin` must keep compiling against
+  `:api` alone. Update it when you add a feature worth showing.
+
+Useful tasks:
+
+```
+./gradlew :api:verifyApiBoundary      # import boundary of the API sources
+./gradlew :api:test                   # API model tests (no server classes)
+./gradlew :example-plugin:build       # the external example compiles
+./gradlew :api:publishToMavenLocal    # local artifact for testing a consumer
+```

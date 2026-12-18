@@ -3,14 +3,14 @@
 A format-agnostic, thread-safe music engine for Minecraft servers built on
 **Paper** and **Folia**.
 
-> **Status: v0.9.0 — GUI redesign.**
+> **Status: v0.9.1-rc.1 — release candidate (Phase 9 remediation). Automated verification passed; live Paper/Folia verification is still required before release.**
 
 ## Current version
 
 | Field | Value |
 | --- | --- |
-| Version | **v0.9.0** |
-| Development status | Alpha; playback engine unchanged |
+| Version | **v0.9.1-rc.1** (release candidate) |
+| Development status | Release candidate; pending live Paper and Folia verification |
 | Minecraft | 1.21.x (`api-version: '1.21'`) |
 | Java | **21** (JDK 21 toolchain) |
 | Platforms | **Paper and Folia** (`folia-supported: true`) |
@@ -20,12 +20,17 @@ A format-agnostic, thread-safe music engine for Minecraft servers built on
 ## What it does today
 
 - Plays songs (currently NBS) with tempo-accurate timing on Paper and Folia.
+- A **modular core** owns storage, services, commands and the lifecycle: music
+  modes (Individual / Group) are modules and exactly one is active at a time.
 - A single-owner **dispatcher** architecture keeps all playback state on one
   thread — no races, no lock contention.
 - Async, single-flight **song loading** so parsing never stalls a region thread.
 - Hardened **parser limits** so crafted or corrupt files cannot exhaust memory.
-- A clean **public API** (`MusicAPI`) with typed, sealed results and immutable
-  session snapshots — the surface future integrations will build on.
+- A stable **developer API** (`com.tofemusic.api.v1`, Phase 8) for other
+  plugins. It is a JDK-only artifact, discovered through Bukkit's
+  `ServicesManager`, with Individual, Group and Default Music services,
+  explicit result types, UUID-based calls and stale-proof handles. See
+  [docs/API.md](docs/API.md).
 - Paper/Folia support selected at runtime through a scheduling abstraction.
 - A complete **player command surface** (`/music`) with permissions, tab
   completion, and fully localizable messages (`messages.yml`).
@@ -40,6 +45,17 @@ A format-agnostic, thread-safe music engine for Minecraft servers built on
 - **GUI** (`/music gui`) — interactive inventory music browser for songs,
   favorites, now playing, statistics, settings and favoriting. Playlist
   management stays in the command layer (`/music playlist`).
+- **Admin GUI** (`/music admin`) - manage Music Disco regions (inspect, start/stop,
+  next/previous, assign playlist, mode, repeat, silent, delete with
+  confirmation, create from the selection) and Default Music (global and
+  per-world playlists, fade, repeat) without commands. Group mode only.
+- **Music Disco** (`/music disco`) — cuboid regions that play an assigned
+  playlist when players enter, with a shared (SYNC) or per-player (ON_ENTRY)
+  timeline. Region administration is permission-guarded; players just hear it.
+- **Default Music** (`/music default`) — a continuous ambient soundtrack
+  outside regions with per-world overrides and a global fallback. Region music
+  always wins; silent regions suppress everything. Transitions are sequential
+  fades (the engine has one source per player).
 - **Unified 54-slot layout** — every screen shares one chrome: a header row
   (back, title, page band, primary verb), a 9x4 content grid, and a
   **four-control centred transport bar** (Repeat, Previous, Now Playing, Next)
@@ -65,7 +81,7 @@ A format-agnostic, thread-safe music engine for Minecraft servers built on
 
 ## Quick start (server owners)
 
-1. Drop the `TofeMusic-0.9.0.jar` into your `plugins` folder.
+1. Drop the `TofeMusic-0.9.1-rc.1.jar` into your `plugins` folder.
 2. Start the server once, then put `.nbs` files into `plugins/TofeMusic/songs/`.
 3. Run `/music reload` (or restart), then `/music list`.
 4. Use `/music play <song>` to play. Everything else is in `/music help`.
@@ -83,7 +99,9 @@ A format-agnostic, thread-safe music engine for Minecraft servers built on
 | `/music info <song>` | Show song details | `tofemusic.info` |
 | `/music reload [songs]` | Reload songs from disk (with summary) | `tofemusic.reload` |
 | `/music gui` | Open the interactive music GUI | `tofemusic.gui` |
+| `/music admin` | Open the Music Disco / Default Music admin GUI (Group mode) | `tofemusic.gui.admin` |
 | `/music playlist <action>` | Create, manage, and play playlists | `tofemusic.playlist` |
+| `/music default <action>` | Manage the ambient default soundtrack (Group mode) | `tofemusic.default` |
 | `/music help [command]` | Show command help | `tofemusic.use` |
 
 All player commands default to `true` for everyone; `tofemusic.reload` defaults
@@ -106,7 +124,11 @@ resume, next, previous, shuffle, repeat, status).
 JAVA_HOME=/path/to/jdk-21 ./gradlew clean build --no-daemon
 ```
 
-The resulting plugin jar is written to `build/libs/`.
+The resulting plugin jar is written to `build/libs/`. The public API jar
+(`TofeMusic-API-1.0.0.jar`, plus `-sources` and `-javadoc`) is written to
+`api/build/libs/`. `./gradlew :api:publishToMavenLocal` installs
+`com.tofemusic:tofemusic-api:1.0.0` in your local Maven repository. The
+build also compiles the example integration in `examples/example-plugin`.
 
 ## Running tests
 
@@ -142,15 +164,19 @@ straight to [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Documentation
 
 - [COMMANDS.md](docs/COMMANDS.md) — full command, permission, and message reference
+- [API.md](docs/API.md) - the developer API for other plugins (Phase 8): [Individual](docs/API_INDIVIDUAL.md), [Group](docs/API_GROUP.md), [Default Music](docs/API_DEFAULT_MUSIC.md), [threads](docs/API_THREAD_SAFETY.md), [versioning](docs/API_VERSIONING.md), [setup](docs/EXTERNAL_PLUGIN_SETUP.md)
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) — why the structure is the way it is
 - [GUI_ARCHITECTURE.md](docs/GUI_ARCHITECTURE.md) — the in-game GUI design and its integration contract
+- [PHASE7_GUI.md](docs/PHASE7_GUI.md) - the GUI framework, action and lifecycle contract, Folia rules (Phase 7)
+- [GUI_PLAYER_GUIDE.md](docs/GUI_PLAYER_GUIDE.md) and [GUI_ADMIN_GUIDE.md](docs/GUI_ADMIN_GUIDE.md) - how to use the player and admin menus
+- [MODULES.md](docs/MODULES.md) — the modular core: lifecycle, failure policy, storage and how to write a module
 - [PHASE15_GUI_REDESIGN.md](docs/PHASE15_GUI_REDESIGN.md) — the v0.6.0 6-row layout / permanent transport bar design
 - [PHASE16_PLAYBACK_EXPERIENCE.md](docs/PHASE16_PLAYBACK_EXPERIENCE.md) — the planned queue + Now Playing design (Phase 16)
 - [DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) — lifecycles, thread model, folder layout
 - [TESTING.md](docs/TESTING.md) — testing strategy and coverage
 - [CONTRIBUTING.md](docs/CONTRIBUTING.md) — engineering contract and invariants
 - [ROADMAP.md](docs/ROADMAP.md) — planned phases toward v1.0.0
-- [docs/adr/](docs/adr/) — Architecture Decision Records (15 decisions)
+- [docs/adr/](docs/adr/) — Architecture Decision Records (16 decisions)
 
 ## License
 

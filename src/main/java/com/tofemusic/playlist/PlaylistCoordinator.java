@@ -130,9 +130,11 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
                     return CompletableFuture.completedFuture(new PlaylistResult.LimitReached(maxPlaylists));
                 }
                 Playlist playlist = new Playlist(valid, List.of(), PlaylistRepeat.NONE, false);
-                return store.createIfAbsent(scoped, playlist)
-                        ? CompletableFuture.completedFuture(new PlaylistResult.Created(playlist))
-                        : CompletableFuture.completedFuture(new PlaylistResult.InvalidName("playlist.errors.exists"));
+                return CompletableFuture.completedFuture(switch (store.create(scoped, playlist)) {
+                    case CREATED -> new PlaylistResult.Created(playlist);
+                    case EXISTS -> new PlaylistResult.InvalidName("playlist.errors.exists");
+                    case DAMAGED_FILE -> new PlaylistResult.InvalidName("playlist.errors.damaged");
+                });
             }
         } catch (PlaylistFormatException e) {
             return CompletableFuture.completedFuture(new PlaylistResult.InvalidName(e.reason()));
@@ -170,6 +172,9 @@ public final class PlaylistCoordinator implements PlaylistAPI, PlaybackListener 
                 }
                 if (!from.trim().equalsIgnoreCase(valid) && store.contains(scoped, valid)) {
                     return completed(new PlaylistResult.InvalidName("playlist.errors.exists"));
+                }
+                if (!from.trim().equalsIgnoreCase(valid) && store.isBlockedByDamagedFile(scoped, valid)) {
+                    return completed(new PlaylistResult.InvalidName("playlist.errors.damaged"));
                 }
                 Playlist renamed = current.get().withName(valid);
                 store.rename(scoped, from, renamed);

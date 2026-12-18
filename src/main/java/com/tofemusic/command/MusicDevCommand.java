@@ -100,6 +100,9 @@ public final class MusicDevCommand implements CommandExecutor, TabCompleter {
                 case PlaybackStartResult.ParseFailed(String id, String message) ->
                         deliver(sender, messages.prefixed("musicdev.autotest.parse-failed",
                                 "song", id, "reason", message));
+                case PlaybackStartResult.Superseded(String id) ->
+                        deliver(sender, messages.prefixed("musicdev.autotest.parse-failed",
+                                "song", id, "reason", "replaced by a newer request"));
             }
         });
     }
@@ -132,6 +135,9 @@ public final class MusicDevCommand implements CommandExecutor, TabCompleter {
                         "song", name, "songs", String.join(", ", api.listSongs()));
                 case PlaybackStartResult.ParseFailed(String id, String message) ->
                         messages.prefixed("musicdev.song.load-failed", "song", id, "reason", message);
+                case PlaybackStartResult.Superseded(String id) ->
+                        messages.prefixed("musicdev.song.load-failed", "song", id, "reason",
+                                "replaced by a newer request");
             });
         });
     }

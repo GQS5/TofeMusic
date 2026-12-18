@@ -49,6 +49,34 @@ class MessagesYamlIntegrityTest {
                 "these keys collapse into a section and lose their value: " + lost);
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void everyKeyIsReadAsTextNotAsABooleanOrNumber() throws IOException {
+        // YAML 1.1 reads unquoted on/off/yes/no as booleans: the key
+        // "playlist.value.on" would become "playlist.value.true" (S7-04).
+        Map<Object, Object> raw;
+        try (InputStream in = Messages.class.getResourceAsStream("/messages.yml")) {
+            raw = (Map<Object, Object>) new Yaml().load(
+                    new InputStreamReader(in, StandardCharsets.UTF_8));
+        }
+        Set<String> nonText = new TreeSet<>();
+        collectNonTextKeys("", raw, nonText);
+        assertEquals(Set.of(), nonText, "quote these keys: " + nonText);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void collectNonTextKeys(String prefix, Map<Object, Object> section, Set<String> out) {
+        for (Map.Entry<Object, Object> entry : section.entrySet()) {
+            String full = prefix.isEmpty() ? String.valueOf(entry.getKey()) : prefix + "." + entry.getKey();
+            if (!(entry.getKey() instanceof String)) {
+                out.add(full + " (" + entry.getKey().getClass().getSimpleName() + ")");
+            }
+            if (entry.getValue() instanceof Map<?, ?> child) {
+                collectNonTextKeys(full, (Map<Object, Object>) child, out);
+            }
+        }
+    }
+
     private static void flattenRaw(String prefix, Map<Object, Object> section, Set<String> out) {
         for (Map.Entry<Object, Object> entry : section.entrySet()) {
             String key = String.valueOf(entry.getKey());

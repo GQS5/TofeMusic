@@ -23,4 +23,20 @@ public interface PlatformScheduler {
     default void runOnEntity(Entity entity, Runnable task, Runnable retired) {
         runOnEntity(entity, task);
     }
+
+    /**
+     * Runs {@code task} on the entity's owning thread after {@code delayTicks}.
+     * The default executes immediately through {@link #runOnEntity} so simple
+     * test and legacy platforms stay deterministic; Paper and Folia override it
+     * with a real delayed entity task.
+     */
+    default Task runOnEntityLater(Entity entity, long delayTicks, Runnable task, Runnable retired) {
+        runOnEntity(entity, task, retired);
+        return () -> {
+        };
+    }
+
+    default Task runOnEntityLater(Entity entity, long delayTicks, Runnable task) {
+        return runOnEntityLater(entity, delayTicks, task, null);
+    }
 }

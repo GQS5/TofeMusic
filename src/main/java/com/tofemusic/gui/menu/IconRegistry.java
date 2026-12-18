@@ -55,4 +55,29 @@ public final class IconRegistry {
     public static final String AUTO_PLAY = "auto-play";
     public static final String ACTION_BAR = "actionbar";
     public static final String DISCO = "disco";
+
+    // Player controls
+    public static final String UNAVAILABLE = "unavailable";
+    public static final String PAUSE = "pause";
+    public static final String RESUME = "resume";
+    public static final String STOP = "stop";
+    public static final String CLEAR = "clear";
+
+    // Administrator
+    public static final String ADMIN = "admin";
+    public static final String REGION = "region";
+    public static final String PARTICIPANTS = "participants";
+    public static final String PLAYLIST = "playlist";
+    public static final String MODE = "mode";
+    public static final String SILENT = "silent";
+    public static final String START = "start";
+    public static final String DELETE = "delete";
+    public static final String CANCEL = "cancel";
+    public static final String WORLD = "world";
+    public static final String GLOBAL = "global";
+    public static final String FADE = "fade";
+    public static final String SELECTION = "selection";
+    public static final String POS1 = "pos1";
+    public static final String POS2 = "pos2";
+    public static final String CREATE = "create";
 }

@@ -64,6 +64,12 @@ public final class PersistentActionBar implements PlaybackListener {
             public com.tofemusic.settings.PlayerSettings previous(UUID playerId, com.tofemusic.settings.SettingKey key) {
                 return getSettings(playerId);
             }
+
+            @Override
+            public com.tofemusic.settings.PlayerSettings update(UUID playerId,
+                    java.util.function.UnaryOperator<com.tofemusic.settings.PlayerSettings> change) {
+                return change.apply(getSettings(playerId));
+            }
         });
     }
 

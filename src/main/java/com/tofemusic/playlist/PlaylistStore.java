@@ -1,22 +1,24 @@
 package com.tofemusic.playlist;
 
 import com.tofemusic.model.Playlist;
+import com.tofemusic.storage.PlayerDataCache;
+import com.tofemusic.storage.PlayerFiles;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -34,6 +36,7 @@ import java.util.logging.Logger;
  */
 public final class PlaylistStore {
 
+    private final AtomicLong failedWrites = new AtomicLong();
     /** Owner used by server-wide playlists (for example, the disco feature). */
     public static final UUID SERVER_OWNER = new UUID(0L, 0L);
 
@@ -45,6 +48,19 @@ public final class PlaylistStore {
     private final Logger logger;
     private final Map<Key, Playlist> playlists = new ConcurrentHashMap<>();
     private final Map<Key, Path> files = new ConcurrentHashMap<>();
+    /** Files found at load time that could not be read, with the reason. Never written. */
+    private final Map<Path, String> damaged = new ConcurrentHashMap<>();
+    /** Files skipped at load time because their name was a duplicate. Never written. */
+    private final Set<Path> reserved = ConcurrentHashMap.newKeySet();
+
+    /** Outcome of {@link #create}. */
+    public enum CreateOutcome {
+        CREATED,
+        /** A playlist with that name is loaded. */
+        EXISTS,
+        /** The file for that name exists but could not be read; it is kept unchanged. */
+        DAMAGED_FILE
+    }
 
     public PlaylistStore(Path directory, Logger logger) {
         this.directory = directory;
@@ -108,14 +124,17 @@ public final class PlaylistStore {
             if (playlists.putIfAbsent(key, playlist) != null) {
                 logger.warning("TofeMusic: duplicate playlist name '" + playlist.getName()
                         + "' for owner " + owner + " while loading " + fileName + "; skipping");
+                reserved.add(path);
                 return;
             }
             files.put(key, path);
             logger.info("TofeMusic: loaded playlist '" + playlist.getName() + "' (" + playlist.size()
                     + " songs) for " + (SERVER_OWNER.equals(owner) ? "server" : owner) + " from " + fileName);
-        } catch (PlaylistFormatException | IOException e) {
-            logger.log(Level.WARNING, "TofeMusic: skipping unreadable playlist file " + fileName + ": "
-                    + (e.getMessage() == null ? e : e.getMessage()));
+        } catch (IOException | RuntimeException e) {
+            String reason = e.getMessage() == null ? e.toString() : e.getMessage();
+            damaged.put(path, reason);
+            logger.log(Level.SEVERE, "TofeMusic: skipping unreadable playlist file " + fileName + ": " + reason
+                    + ". The file is kept unchanged and its name stays reserved; fix or move it, then restart.");
         }
     }
 
@@ -154,24 +173,48 @@ public final class PlaylistStore {
     }
 
     public synchronized boolean createIfAbsent(UUID owner, Playlist playlist) {
+        return create(owner, playlist) == CreateOutcome.CREATED;
+    }
+
+    /**
+     * Creates a playlist unless the name is taken, or the file that name maps
+     * to exists but could not be read (it is never replaced automatically).
+     */
+    public synchronized CreateOutcome create(UUID owner, Playlist playlist) {
         UUID scoped = owner(owner);
         Key key = new Key(scoped, keyOf(playlist.getName()));
         if (playlists.containsKey(key)) {
-            return false;
+            return CreateOutcome.EXISTS;
+        }
+        if (isBlockedByDamagedFile(scoped, playlist.getName())) {
+            return CreateOutcome.DAMAGED_FILE;
         }
         playlists.put(key, playlist);
         Path file = allocateFile(scoped, playlist.getName());
         files.put(key, file);
-        scheduleSave(playlist, file);
-        return true;
+        scheduleSave(playlist, file, PlayerDataCache.WriteMode.CREATE_NEW);
+        return CreateOutcome.CREATED;
+    }
+
+    /** True when the file a name maps to was found at load time but could not be read. */
+    public boolean isBlockedByDamagedFile(UUID owner, String name) {
+        return damaged.containsKey(naturalFile(owner(owner), name));
+    }
+
+    /** The unreadable playlist files found at load time, with the reason. */
+    public Map<Path, String> damagedFiles() {
+        return Map.copyOf(damaged);
     }
 
     public synchronized void save(UUID owner, Playlist playlist) {
         UUID scoped = owner(owner);
         Key key = new Key(scoped, keyOf(playlist.getName()));
         playlists.put(key, playlist);
-        Path file = files.computeIfAbsent(key, ignored -> allocateFile(scoped, playlist.getName()));
-        scheduleSave(playlist, file);
+        Path existing = files.get(key);
+        Path file = existing != null ? existing : allocateFile(scoped, playlist.getName());
+        files.put(key, file);
+        scheduleSave(playlist, file, existing != null ? PlayerDataCache.WriteMode.REPLACE
+                : PlayerDataCache.WriteMode.CREATE_NEW);
     }
 
     public synchronized Optional<Playlist> delete(UUID owner, String name) {
@@ -199,11 +242,14 @@ public final class PlaylistStore {
         }
         Path oldFile = files.remove(oldKey);
         playlists.put(newKey, renamed);
-        Path newFile = files.computeIfAbsent(newKey, ignored -> allocateFile(scoped, renamed.getName()));
+        Path mapped = files.get(newKey);
+        Path newFile = mapped != null ? mapped : allocateFile(scoped, renamed.getName());
+        files.put(newKey, newFile);
         if (oldFile != null && !oldFile.equals(newFile)) {
             ioExecutor.execute(() -> deleteFile(oldFile));
         }
-        scheduleSave(renamed, newFile);
+        scheduleSave(renamed, newFile, mapped != null ? PlayerDataCache.WriteMode.REPLACE
+                : PlayerDataCache.WriteMode.CREATE_NEW);
         return true;
     }
 
@@ -249,31 +295,34 @@ public final class PlaylistStore {
 
     /** Waits for all queued writes to land. Called on disable. */
     public void flush() {
-        try {
-            ioExecutor.submit(() -> null).get(10, TimeUnit.SECONDS);
-        } catch (Exception e) {
-            logger.log(Level.WARNING, "TofeMusic: timed out flushing playlists", e);
-        }
+        PlayerFiles.flush(ioExecutor, logger, "playlists");
     }
 
+    /** Lets queued writes land (up to 10 s), then stops the I/O thread. */
     public void shutdown() {
-        flush();
-        ioExecutor.shutdownNow();
+        PlayerFiles.shutdown(ioExecutor, logger, "playlists");
     }
 
-    private void scheduleSave(Playlist playlist, Path file) {
+    /** How many playlist writes failed since startup. */
+    public long failedWrites() {
+        return failedWrites.get();
+    }
+
+    private void scheduleSave(Playlist playlist, Path file, PlayerDataCache.WriteMode mode) {
         String content = PlaylistYaml.serialize(playlist);
-        ioExecutor.execute(() -> writeFile(file, content));
-    }
-
-    private void writeFile(Path target, String content) {
         try {
-            Files.createDirectories(target.getParent());
-            Path temp = target.getParent().resolve(target.getFileName() + ".tmp." + System.nanoTime());
-            Files.writeString(temp, content, StandardCharsets.UTF_8);
-            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            logger.log(Level.WARNING, "TofeMusic: failed to save playlist file " + target, e);
+            ioExecutor.execute(() -> {
+                PlayerDataCache.WriteOutcome outcome = PlayerFiles.write(file.getParent(), file, content, mode,
+                        logger, "playlist");
+                if (outcome != PlayerDataCache.WriteOutcome.WRITTEN) {
+                    failedWrites.incrementAndGet();
+                    logger.severe("TofeMusic: playlist '" + playlist.getName() + "' was not saved ("
+                            + outcome + "); the change exists in memory only");
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            failedWrites.incrementAndGet();
+            logger.severe("TofeMusic: playlist '" + playlist.getName() + "' was not saved: storage is shut down");
         }
     }
 
@@ -304,13 +353,25 @@ public final class PlaylistStore {
         return dir.resolve(candidate);
     }
 
+    private Path naturalFile(UUID owner, String name) {
+        String base = PlaylistNames.toFileNameBase(name);
+        if (base.isEmpty()) {
+            base = "playlist";
+        }
+        return directoryFor(owner).resolve(base + "." + PlaylistNames.FILE_EXTENSION);
+    }
+
     private boolean isFileUsed(UUID owner, Path candidate) {
+        if (reserved.contains(candidate) || damaged.containsKey(candidate)) {
+            return true;
+        }
         for (Map.Entry<Key, Path> entry : files.entrySet()) {
             if (entry.getKey().owner().equals(owner) && entry.getValue().equals(candidate)) {
                 return true;
             }
         }
-        return false;
+        // A file nobody owns (it appeared after startup) is never claimed.
+        return Files.exists(candidate);
     }
 
     private static UUID owner(UUID owner) {

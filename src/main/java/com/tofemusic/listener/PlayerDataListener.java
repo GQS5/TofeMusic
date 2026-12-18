@@ -33,7 +33,7 @@ public final class PlayerDataListener implements Listener {
         this.stats = stats;
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onJoin(PlayerJoinEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         settings.preload(id);
@@ -46,6 +46,7 @@ public final class PlayerDataListener implements Listener {
         UUID id = event.getPlayer().getUniqueId();
         api.setRepeat(id, RepeatMode.NONE);
         api.stopAsync(id).thenRun(() -> {
+            api.releaseRequests(id);
             settings.unload(id);
             favorites.unload(id);
             stats.unload(id);

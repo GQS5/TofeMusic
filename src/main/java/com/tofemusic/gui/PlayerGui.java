@@ -1,33 +1,71 @@
 package com.tofemusic.gui;
 
+import com.tofemusic.gui.admin.AdminState;
 import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.TransportContext;
 import com.tofemusic.gui.menu.ViewStack;
+import com.tofemusic.gui.view.NowPlayingData;
 import com.tofemusic.gui.view.SettingsCategory;
 import com.tofemusic.gui.view.StatsData;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
+/**
+ * One GUI session: a single open TofeMusic inventory for one player, from
+ * open to close. It is the unit of identity for every asynchronous result:
+ *
+ * <ul>
+ *   <li>{@link #sessionId()} is unique per session (never reused), and its
+ *       {@link GuiHolder} ties the inventory to this exact object;</li>
+ *   <li>{@link #dispose()} ends it exactly once; every callback checks
+ *       {@link #isDisposed()} (via the registry) before touching it;</li>
+ *   <li>the render token rejects content renders started for a screen the
+ *       player already left; the bar sequence rejects out-of-order live reads;</li>
+ *   <li>the action latch stops a second mutating action while one is in flight.</li>
+ * </ul>
+ *
+ * <p>All mutable state is only touched on the owning player's entity thread;
+ * the identity fields are atomics so other threads can check them.</p>
+ */
 public final class PlayerGui {
 
+    private static final AtomicLong SESSION_IDS = new AtomicLong();
+
     private final UUID playerId;
+    private final long sessionId;
+    private final GuiKind kind;
+    private final GuiHolder holder;
     private final ViewStack stack;
+    private final AtomicBoolean disposed = new AtomicBoolean();
+    private final AtomicBoolean actionInFlight = new AtomicBoolean();
+    private final AtomicLong renderToken = new AtomicLong();
+    private final AtomicLong barSequence = new AtomicLong();
+    private final AdminState adminState = new AdminState();
     private String viewId;
     private int page;
-    private final AtomicLong renderToken = new AtomicLong();
     private Inventory inventory;
     private Inventory renderedInventory;
     private MenuPage currentPage;
     private boolean favoritesOnly;
     private StatsData statsData;
+    private NowPlayingData nowPlayingData;
     private SettingsCategory settingsCategory;
+    private long lastActionAt;
     private volatile TransportContext transport = TransportContext.idle();
 
     public PlayerGui(Player player) {
+        this(player, GuiKind.PLAYER);
+    }
+
+    public PlayerGui(Player player, GuiKind kind) {
         this.playerId = player.getUniqueId();
+        this.sessionId = SESSION_IDS.incrementAndGet();
+        this.kind = kind == null ? GuiKind.PLAYER : kind;
+        this.holder = new GuiHolder(this);
         this.stack = new ViewStack();
         this.page = 1;
     }
@@ -35,6 +73,74 @@ public final class PlayerGui {
     public UUID playerId() {
         return playerId;
     }
+
+    /** Unique, never-reused id of this session. */
+    public long sessionId() {
+        return sessionId;
+    }
+
+    public GuiKind kind() {
+        return kind;
+    }
+
+    /** The inventory holder that identifies this session's inventory. */
+    public GuiHolder holder() {
+        return holder;
+    }
+
+    // ------------------------------------------------------------------
+    // Lifecycle
+    // ------------------------------------------------------------------
+
+    /**
+     * Ends the session. Returns true only for the call that actually disposed
+     * it, so cleanup runs exactly once however many close paths race.
+     */
+    public boolean dispose() {
+        if (!disposed.compareAndSet(false, true)) {
+            return false;
+        }
+        renderToken.incrementAndGet();
+        barSequence.incrementAndGet();
+        reset();
+        return true;
+    }
+
+    public boolean isDisposed() {
+        return disposed.get();
+    }
+
+    /**
+     * Starts a mutating action. Returns false while another one is still in
+     * flight, so a double click can never send the same request twice.
+     */
+    public boolean tryBeginAction() {
+        return !isDisposed() && actionInFlight.compareAndSet(false, true);
+    }
+
+    public void endAction() {
+        actionInFlight.set(false);
+    }
+
+    public boolean actionInFlight() {
+        return actionInFlight.get();
+    }
+
+    /**
+     * Click debounce: true when at least {@code cooldownMillis} passed since the
+     * last accepted click (and records this one).
+     */
+    public boolean acceptClick(long now, long cooldownMillis) {
+        if (lastActionAt != 0 && now - lastActionAt < cooldownMillis) {
+            return false;
+        }
+        lastActionAt = now;
+        return true;
+    }
+
+    // ------------------------------------------------------------------
+    // Navigation and rendering state
+    // ------------------------------------------------------------------
 
     public ViewStack stack() {
         return stack;
@@ -65,7 +171,16 @@ public final class PlayerGui {
     }
 
     public boolean matchesToken(long token) {
-        return token == renderToken.get();
+        return !isDisposed() && token == renderToken.get();
+    }
+
+    /** Starts a live bar/progress read; only the newest read may apply. */
+    public long nextBarSequence() {
+        return barSequence.incrementAndGet();
+    }
+
+    public boolean isLatestBar(long sequence) {
+        return !isDisposed() && sequence == barSequence.get();
     }
 
     public Inventory inventory() {
@@ -74,6 +189,7 @@ public final class PlayerGui {
 
     public void setInventory(Inventory inventory) {
         this.inventory = inventory;
+        holder.attach(inventory);
     }
 
     /**
@@ -118,6 +234,15 @@ public final class PlayerGui {
         this.statsData = statsData;
     }
 
+    /** The last player-screen snapshot; the live refresh only updates its live fields. */
+    public NowPlayingData nowPlayingData() {
+        return nowPlayingData;
+    }
+
+    public void setNowPlayingData(NowPlayingData nowPlayingData) {
+        this.nowPlayingData = nowPlayingData;
+    }
+
     /** The Settings category currently open, if any. */
     public SettingsCategory settingsCategory() {
         return settingsCategory;
@@ -125,6 +250,11 @@ public final class PlayerGui {
 
     public void setSettingsCategory(SettingsCategory settingsCategory) {
         this.settingsCategory = settingsCategory;
+    }
+
+    /** Administrator navigation state (selected region, picker target, pending delete). */
+    public AdminState adminState() {
+        return adminState;
     }
 
     /**
@@ -151,11 +281,15 @@ public final class PlayerGui {
         viewId = null;
         page = 1;
         inventory = null;
+        holder.attach(null);
         renderedInventory = null;
         currentPage = null;
         favoritesOnly = false;
         statsData = null;
+        nowPlayingData = null;
         settingsCategory = null;
+        adminState.clear();
+        actionInFlight.set(false);
         transport = TransportContext.idle();
     }
 }

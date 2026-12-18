@@ -18,30 +18,36 @@ public final class TransportBar {
 
     public static BarLayout build(Messages messages, TransportContext ctx) {
         List<MenuSlot> slots = new ArrayList<>(4);
+        boolean controllable = ctx.controllable();
+        String repeatLore = !controllable ? "gui.bar.managed-lore"
+                : ctx.repeatOn() ? "gui.bar.repeat-on-lore" : "gui.bar.repeat-off-lore";
 
+        // Repeat always carries an action: a managed (Group mode) bar explains
+        // why it is disabled instead of silently doing nothing.
         slots.add(MenuSlot.of(Slots.BAR_REPEAT,
                 new MenuItem(Icon.of(IconRegistry.REPEAT),
                         messages.format(ctx.repeatOn() ? "gui.bar.repeat-on" : "gui.bar.repeat-off"),
-                        List.of(messages.format(ctx.repeatOn()
-                                ? "gui.bar.repeat-on-lore" : "gui.bar.repeat-off-lore"))),
-                new MenuAction.Repeat()));
+                        List.of(messages.format(repeatLore))),
+                controllable ? new MenuAction.Repeat() : new MenuAction.Inform("gui.feedback.group-managed")));
+        boolean canPrevious = controllable && ctx.canPrevious();
+        boolean canNext = controllable && ctx.canNext();
 
         slots.add(MenuSlot.of(Slots.BAR_PREV,
-                ctx.playlistActive()
+                canPrevious
                         ? new MenuItem(Icon.of(IconRegistry.PREV), messages.format("gui.bar.prev"),
                                 List.of(messages.format("gui.bar.prev-lore")))
-                        : disabled(messages, IconRegistry.PREV, "gui.bar.prev-disabled"),
-                ctx.playlistActive() ? new MenuAction.PreviousTrack() : null));
+                        : disabled(messages, IconRegistry.PREV, "gui.bar.prev-disabled", controllable),
+                canPrevious ? new MenuAction.PreviousTrack() : null));
 
         slots.add(MenuSlot.of(Slots.BAR_NOW_PLAYING, nowPlayingItem(messages, ctx),
                 new MenuAction.Open("now-playing")));
 
         slots.add(MenuSlot.of(Slots.BAR_NEXT,
-                ctx.playlistActive()
+                canNext
                         ? new MenuItem(Icon.of(IconRegistry.NEXT), messages.format("gui.bar.next"),
                                 List.of(messages.format("gui.bar.next-lore")))
-                        : disabled(messages, IconRegistry.NEXT, "gui.bar.next-disabled"),
-                ctx.playlistActive() ? new MenuAction.NextTrack() : null));
+                        : disabled(messages, IconRegistry.NEXT, "gui.bar.next-disabled", controllable),
+                canNext ? new MenuAction.NextTrack() : null));
 
         return new BarLayout(slots);
     }
@@ -69,9 +75,10 @@ public final class TransportBar {
         return new MenuItem(Icon.of(IconRegistry.NOW_PLAYING), name, lore);
     }
 
-    private static MenuItem disabled(Messages messages, String iconKey, String reasonKey) {
+    private static MenuItem disabled(Messages messages, String iconKey, String reasonKey,
+                                     boolean controllable) {
         return new MenuItem(Icon.of(iconKey), messages.format(reasonKey),
-                List.of(messages.format("gui.bar.disabled-lore")));
+                List.of(messages.format(controllable ? "gui.bar.disabled-lore" : "gui.bar.managed-lore")));
     }
 
     /** {@code 90} -> {@code "1:30"}; {@code 7} -> {@code "0:07"}. */

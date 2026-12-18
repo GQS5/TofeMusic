@@ -88,13 +88,19 @@ public final class SongsView implements MenuView {
             String name = slice.items().get(i);
             Song song = songs.metadata().get(name);
             builder.slot(Slots.cardSlot(i),
-                    songRow(messages, name, song, name.equals(songs.currentSongId()), songs.isFavorite(name)),
+                    songRow(messages, name, song, name.equals(songs.currentSongId()), songs.isFavorite(name),
+                            songs.isUnavailable(name), songs.playable()),
                     new MenuAction.PlaySong(name));
         }
         return builder.build();
     }
 
     static MenuItem songRow(Messages messages, String name, Song song, boolean playing, boolean favorite) {
+        return songRow(messages, name, song, playing, favorite, false, true);
+    }
+
+    static MenuItem songRow(Messages messages, String name, Song song, boolean playing, boolean favorite,
+                            boolean unavailable, boolean playable) {
         List<String> lore = new ArrayList<>();
         String displayName = name;
         if (favorite) {
@@ -110,11 +116,14 @@ public final class SongsView implements MenuView {
             lore.add(messages.format("gui.songs.row.details", "tempo",
                     String.valueOf(Math.round(song.metadata().tempoTicksPerSecond())),
                     "layers", String.valueOf(song.layers().size())));
+        } else if (unavailable) {
+            lore.add(messages.format("gui.songs.row.unavailable"));
         } else {
             lore.add(messages.format("gui.songs.row.no-metadata"));
         }
-        lore.add(messages.format("gui.songs.row.play-hint"));
-        Icon icon = playing ? Icon.glowing(iconKeyFor(name)) : Icon.of(iconKeyFor(name));
+        lore.add(messages.format(playable ? "gui.songs.row.play-hint" : "gui.songs.row.managed-hint"));
+        String iconKey = unavailable && song == null ? IconRegistry.UNAVAILABLE : iconKeyFor(name);
+        Icon icon = playing ? Icon.glowing(iconKey) : Icon.of(iconKey);
         return new MenuItem(icon, displayName, lore);
     }
 

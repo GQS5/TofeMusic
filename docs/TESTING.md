@@ -53,6 +53,17 @@ where no server runtime is present: the two `org.bukkit.Sound` assertions in
 
 ```
 src/test/java/com/tofemusic/
+  core/         TofeCoreTest, CoreArchitectureTest, ModuleCommandIntegrationTest
+  modules/individual/  IndividualPlaybackManagerTest, IndividualModuleIntegrationTest
+  modules/group/  GroupQueueTest, RegionBoundsTest, GroupRegionSelectionTest,
+                GroupRegionManagerTest, SyncRegionSessionTest,
+                GroupSessionManagerTest, GroupModuleIntegrationTest
+    module/     ModuleIdTest, ModuleManagerTest
+    mode/       ModuleSelectionTest
+    service/    ServiceRegistryTest
+    storage/    StorageManagerTest
+    command/    ModuleCommandRegistryTest, CommandSpecTest, CommandSyncPlanTest
+    engine/     NativeMusicEngineServiceTest
   model/        InstrumentsTest, TempoMapTest, PlaylistModelTest
   parser/nbs/   NbsSongParserTest
   engine/       PlaybackEngineTest, SongLibraryTest, SongCacheTest
@@ -230,6 +241,70 @@ contracts), and `gui/render/` (diff and icon rendering). Highlights:
 
 ---
 
+### 4.10 Unit/integration tests - Default Music (Phase 6)
+
+Default Music tests live under `modules/group/`:
+
+- **`DefaultMusicResolverTest`** - assignment precedence: world over global,
+  global fallback, no assignment, null world, and world identity by UUID.
+- **`DefaultPlaybackSessionTest`** - sequential playback, Repeat ONE/ALL/OFF,
+  missing-track reporting, all-tracks-failed termination, foreign finish
+  callbacks and external engine stops.
+- **`MusicTransitionCoordinatorTest`** - fade-out-then-start ordering, gate
+  completion after the source is gone, superseded transitions, forced stale
+  callbacks, disconnect, shutdown and region intent tracking.
+- **`DefaultMusicManagerTest`** - Group integration: region entry fades the
+  default out before the region starts, leaving restores it, region-to-region
+  moves never restart it, regions without playlists keep it, silent regions
+  suppress it, world changes re-resolve, runtime assignment/region changes,
+  SYNC/ON_ENTRY coexistence, disconnect/shutdown and single-source ownership.
+- **`DefaultMusicPersistenceTest`** - round-trip, world UUID identity, invalid
+  references, structurally broken sections, invalid world keys kept in the
+  file, failed writes rolled back and unreadable files never overwritten.
+- **`DefaultMusicCommandsTest`** - `/music default` permission, assignment,
+  removal, fade/repeat, inspection, completion and branch removal on disable.
+
+### 4.11 Unit tests - GUI framework (Phase 7)
+
+74 new tests (1035 total, 0 failures). The two pre-Phase-7 controller suites
+(`GuiFlowTest`, `LiveTransportRefreshTest`) were migrated from
+MusicAPI/PlaylistAPI assertions to the Individual service contract, with the
+same number of tests and the same intent.
+
+| Suite | Covers |
+| --- | --- |
+| `GuiInteractionPolicyTest` | Which clicks may act: every `ClickType`, out-of-window and player-inventory slots, shift-to-queue, right-click remaps. |
+| `GuiSessionLifecycleTest` | Session identity, replacement disposal, dispose-once, stale-session dispatch, owner check, double-click, action latch, close, quit, shutdown, ticker cleanup, task budget. |
+| `GuiAsyncSafetyTest` | Results after close, duplicate actions in flight, retired entity callbacks, stale live reads, Now Playing controls, queue removal guard, Group-mode read-only view. |
+| `AdminGuiTest` | Admin permissions and revocation, module disable, region list/inspect/control/settings, delete confirmation, playlist picker, creation from the selection, Default Music global/world/fade/repeat, navigation. |
+| `Phase7ArchitectureTest` | No engine/dispatcher, no legacy playback calls, no blocking waits, holder-based identity, no Group controls in player views, mutations only in the admin controller, playlist/search screens stay removed. |
+| `GuiMessageCoverageTest` | A message for every Individual/Group/Default Music rejection reason, and every literal GUI key in `messages.yml`. |
+| `GuiPerformanceTest` 
+### 4.12 Public developer API (Phase 8)
+
+86 new tests: 73 in the root suite (1108 total) and 13 in the `:api` project.
+All 1035 earlier tests still pass. Everything runs headless, without a
+server.
+
+| Suite | Covers |
+| --- | --- |
+| `ApiDiscoveryTest` | API version, mode, per-service availability in Individual and Group mode, `INACTIVE_MODE` vs `MODULE_DISABLED`, stable handle identity. |
+| `ApiLifecycleTest` | Registration and unregistration, module disable and re-enable, stale handles (`UNAVAILABLE` results, `ServiceUnavailableException` queries), invalidation before availability events, subscription cancellation, plugin shutdown (idempotent, `PLUGIN_DISABLED` once), listener isolation. |
+| `IndividualApiAdapterTest` | Result mapping for every operation and every internal reason, argument and offline checks, stages never exceptional, read-only stages, applied values, favorites changed/unchanged/failed, immutable snapshots, progress. |
+| `GroupApiAdapterTest` | Region creation and validation (`INVALID_NAME`, `INVALID_WORLD`, `INVALID_BOUNDS`), every reason mapped, success variants, queries (`regionAt`, `regionOf`, `participants`), mapped events, listener isolation and unsubscribe. |
+| `DefaultMusicApiAdapterTest` | Precedence (world, global, none), settings validation and clamping, `INVALID_WORLD`, `PLAYER_OFFLINE`, every reason mapped, sources, events. |
+| `ApiCallbackThreadTest` | Immediate refusals on the caller, completion on the internal thread without blocking the caller, listener and availability callback threads, concurrent use. |
+| `ExternalApiGroupModuleTest` | The API over the **real** Group module and `ModuleManager`: enable, region creation (incl. real `OVERLAP`, `PLAYLIST_NOT_FOUND`), disable, reload, membership events, fan-out order. |
+| `PublicApiBoundaryTest` | API imports and every public signature use JDK and API types only; data types are records/enums/interfaces; the API build has no dependencies; only the plugin bootstrap uses the bridge; the example plugin imports only the API and does not shade it. |
+| `PublicApiCompatibilityTest` | The pinned v1 surface (`api-v1-signatures.txt`): no removal or change, no unpinned additions; old internal contracts (`toggleFavorite`, registry) unchanged; new defaults behave for older implementations. |
+| `ApiDocumentationTest` | All seven API docs exist; every Java example imports only existing `com.tofemusic.api.v1` types. |
+| `:api` `ApiVersionTest`, `PublicModelTest` | Version comparison and parsing; DTO immutability and defensive copies; result invariants; enum coverage of explicit reasons. |
+
+The example plugin (`:example-plugin`) is compiled by every build. Runtime
+testing on a Paper or Folia server with a separately built plugin is part of
+final release verification. It has not been done yet.
+| Slots rewritten per progress tick, tick cost against open sessions vs online players, admin list render time. Numbers are printed as `[perf]` lines. |
+
 ## 5. Concurrency Testing
 
 Concurrency in this codebase is tested **structurally** rather than with
@@ -244,6 +319,11 @@ one thread:
   calls return the *same* `CompletableFuture` and parse exactly once.
 - **Reentrancy guard:** paused-loop CPU test runs 1000 ticks to prove no
   runaway scheduling.
+- **Generation guards (Default Music):** `MusicTransitionCoordinatorTest`
+  drives cancelled callbacks *by force* (`runNextForced`) and asserts they
+  cannot stop the newer source; rapid enter/exit tests assert the same default
+  engine session survives a superseded fade. Per-player work is serialized by
+  a test `TransitionScheduler`, mirroring the entity-thread rule.
 
 **Future direction:** a dedicated stress test that hammers `play`/`pause`/
 `resume`/`stop`/`getSession` from many threads through the dispatcher while the
@@ -391,15 +471,19 @@ scheduling, or platform code. It is manual today; automating it into CI
 # Full build (compile + all tests + jar)
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew clean build --no-daemon
 
-# Tests only
-JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew test --no-daemon
+# Tests only (the plugin; the API project has its own suite)
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew test :api:test --no-daemon
 
 # Reports
 open build/reports/tests/test/index.html
+open api/build/reports/tests/test/index.html
 ```
 
 Acceptance criteria for any change:
 
 - `clean build` green, 0 failures (9 skipped is expected and documented).
+- A change to `api/` keeps `PublicApiCompatibilityTest` green: pinned
+  signatures are never removed or changed in v1, and additions are pinned
+  with a minor version bump (see [API_VERSIONING.md](API_VERSIONING.md)).
 - New behavior has a deterministic unit test.
 - Bug fixes ship with a regression test that failed before the fix.

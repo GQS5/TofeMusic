@@ -8,7 +8,7 @@ import java.util.Set;
 
 public record ViewRequest(String viewId, int page, int pageSize, Set<String> playerPermissions,
                           SongsData songs, QueueData queue, StatsData stats, SettingsData settings,
-                          TransportContext transport) {
+                          TransportContext transport, NowPlayingData nowPlaying) {
 
     public ViewRequest {
         if (playerPermissions == null) {
@@ -32,6 +32,16 @@ public record ViewRequest(String viewId, int page, int pageSize, Set<String> pla
         if (transport == null) {
             transport = TransportContext.idle();
         }
+        if (nowPlaying == null) {
+            nowPlaying = NowPlayingData.empty();
+        }
+    }
+
+    public ViewRequest(String viewId, int page, int pageSize, Set<String> playerPermissions,
+                       SongsData songs, QueueData queue, StatsData stats, SettingsData settings,
+                       TransportContext transport) {
+        this(viewId, page, pageSize, playerPermissions, songs, queue, stats, settings, transport,
+                NowPlayingData.empty());
     }
 
     public ViewRequest(String viewId, int page, int pageSize, Set<String> playerPermissions) {

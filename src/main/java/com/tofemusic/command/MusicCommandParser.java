@@ -26,6 +26,7 @@ public final class MusicCommandParser {
             case "info" -> parseInfo(args);
             case "reload" -> parseReload(args);
             case "gui" -> ParsedCommand.gui();
+            case "admin" -> ParsedCommand.adminGui();
             case "playlist" -> PlaylistCommandParser.parse(args);
             case "help" -> ParsedCommand.help(args.length >= 2 ? args[1] : null);
             case "toggle" -> parseToggle(args);

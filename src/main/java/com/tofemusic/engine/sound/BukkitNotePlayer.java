@@ -6,8 +6,11 @@ import com.tofemusic.platform.PlatformScheduler;
 import com.tofemusic.playback.FadeManager;
 import com.tofemusic.settings.SettingsAPI;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,6 +24,7 @@ public final class BukkitNotePlayer implements NotePlayer {
     private final MappedSoundCache soundCache;
     private final SettingsAPI settingsApi;
     private final FadeManager fadeManager;
+    private final DispatchGate gate = new DispatchGate();
 
     public BukkitNotePlayer(PlatformScheduler platform) {
         this(platform, PlaybackProfiler.noop());
@@ -40,11 +44,7 @@ public final class BukkitNotePlayer implements NotePlayer {
 
     public BukkitNotePlayer(PlatformScheduler platform, PlaybackProfiler profiler, SettingsAPI settingsApi,
                             FadeManager fadeManager) {
-        this.platform = platform;
-        this.profiler = profiler == null ? PlaybackProfiler.noop() : profiler;
-        this.soundCache = new MappedSoundCache();
-        this.settingsApi = settingsApi;
-        this.fadeManager = fadeManager;
+        this(platform, profiler, new MappedSoundCache(), settingsApi, fadeManager);
     }
 
     BukkitNotePlayer(PlatformScheduler platform, PlaybackProfiler profiler, MappedSoundCache soundCache,
@@ -54,6 +54,10 @@ public final class BukkitNotePlayer implements NotePlayer {
         this.soundCache = soundCache;
         this.settingsApi = settingsApi;
         this.fadeManager = fadeManager;
+    }
+
+    /** A note with its sound already resolved, ready to be placed and played. */
+    private record PreparedNote(Sound sound, float volume, float pitch, float panning) {
     }
 
     @Override
@@ -75,32 +79,44 @@ public final class BukkitNotePlayer implements NotePlayer {
             profiler.endPlayBatch();
             return;
         }
+        // Resolve the (sound, pitch, volume) tuples on the playback thread so the
+        // entity thread only positions and plays them.
+        List<PreparedNote> prepared = new ArrayList<>(notes.size());
+        for (Note note : notes) {
+            SoundMapper.MappedSound mapped = SoundMapper.map(soundCache, note);
+            prepared.add(new PreparedNote(mapped.sound(), mapped.volume() * effectiveMultiplier,
+                    mapped.pitch(), note.panning()));
+        }
         final long batchTimestamp = System.nanoTime();
-        final MappedSoundCache cache = this.soundCache;
-        final float multiplier = effectiveMultiplier;
+        final long generation = gate.current(playerId);
         platform.runOnEntity(player, () -> {
             if (!player.isOnline()) {
                 return;
             }
             // The player's location may only be read on its owning thread.
-            org.bukkit.Location base = player.getLocation();
+            Location base = player.getLocation();
             double yaw = Math.toRadians(base.getYaw());
             // Right-hand direction for the player's yaw (Minecraft: yaw 0 = south/+Z).
             double rightX = -Math.cos(yaw);
             double rightZ = -Math.sin(yaw);
-            long delayNs = System.nanoTime() - batchTimestamp;
-            profiler.recordDispatchDelay(delayNs);
-            for (Note note : notes) {
-                SoundMapper.MappedSound mapped = SoundMapper.map(cache, note);
-                org.bukkit.Location where = base;
-                float pan = note.panning();
-                if (pan != 0.0f) {
-                    where = base.clone().add(rightX * pan * PAN_DISTANCE, 0.0,
-                            rightZ * pan * PAN_DISTANCE);
+            profiler.recordDispatchDelay(System.nanoTime() - batchTimestamp);
+            for (PreparedNote note : prepared) {
+                Location where = note.panning() == 0.0f
+                        ? base
+                        : base.clone().add(rightX * note.panning() * PAN_DISTANCE, 0.0,
+                                rightZ * note.panning() * PAN_DISTANCE);
+                boolean played = gate.runIfCurrent(playerId, generation,
+                        () -> player.playSound(where, note.sound(), note.volume(), note.pitch()));
+                if (!played) {
+                    return;
                 }
-                player.playSound(where, mapped.sound(), mapped.volume() * multiplier, mapped.pitch());
             }
         });
         profiler.endPlayBatch();
+    }
+
+    @Override
+    public void cancel(UUID playerId) {
+        gate.cancel(playerId);
     }
 }

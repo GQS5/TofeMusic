@@ -18,6 +18,9 @@ public final class TofeMusicConfig {
     private int guiNowPlayingTimeoutSeconds = 5;
     private List<String> guiOverlayGradient = List.of("FFD54F", "FF8F00", "FF5252", "E040FB");
     private int guiPageSize = 36;
+    private String groupSelectionItem = "BLAZE_ROD";
+    private int groupMaxRegions = 100;
+    private long groupMaxRegionVolume = 1_000_000L;
     private boolean playbackProfilerEnabled;
     private int maxPlaylistsPerPlayer = 5;
 
@@ -43,6 +46,9 @@ public final class TofeMusicConfig {
             guiOverlayGradient = List.copyOf(gradient);
         }
         guiPageSize = Math.max(1, config.getInt("gui.page-size", 36));
+        groupSelectionItem = config.getString("group.selection-item", "BLAZE_ROD");
+        groupMaxRegions = Math.max(1, config.getInt("group.max-regions", 100));
+        groupMaxRegionVolume = Math.max(1, config.getLong("group.max-region-volume", 1_000_000L));
 
         playbackProfilerEnabled = config.getBoolean("debug.playback-profiler", false);
         maxPlaylistsPerPlayer = Math.max(1, config.getInt("playlists.max-per-player", 5));
@@ -109,6 +115,19 @@ public final class TofeMusicConfig {
 
     public int getGuiPageSize() {
         return guiPageSize;
+    }
+
+    /** Material used to select Music Disco corners. */
+    public String getGroupSelectionItem() {
+        return groupSelectionItem;
+    }
+
+    public int getGroupMaxRegions() {
+        return groupMaxRegions;
+    }
+
+    public long getGroupMaxRegionVolume() {
+        return groupMaxRegionVolume;
     }
 
     public boolean isPlaybackProfilerEnabled() {

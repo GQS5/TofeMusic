@@ -65,12 +65,20 @@ public final class TestSongs {
 
         public final Map<UUID, Integer> count = new HashMap<>();
         public final List<Note> lastBatch = new ArrayList<>();
+        public final List<Note> allNotes = new ArrayList<>();
+        public final List<UUID> cancelled = new ArrayList<>();
 
         @Override
         public void playBatch(UUID playerId, List<Note> notes) {
             count.merge(playerId, notes.size(), Integer::sum);
             lastBatch.clear();
             lastBatch.addAll(notes);
+            allNotes.addAll(notes);
+        }
+
+        @Override
+        public void cancel(UUID playerId) {
+            cancelled.add(playerId);
         }
     }
 

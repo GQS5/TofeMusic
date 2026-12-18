@@ -1,0 +1,447 @@
+# Pinned public surface of TofeMusic API v1 (com.tofemusic.api.v1).
+# Lines may be appended in a minor version; none may be removed or changed
+# within major version 1. See docs/API_VERSIONING.md.
+com.tofemusic.api.v1.ApiVersion boolean equals(java.lang.Object)
+com.tofemusic.api.v1.ApiVersion boolean isAtLeast(int,int)
+com.tofemusic.api.v1.ApiVersion boolean isCompatibleWith(com.tofemusic.api.v1.ApiVersion)
+com.tofemusic.api.v1.ApiVersion field com.tofemusic.api.v1.ApiVersion CURRENT
+com.tofemusic.api.v1.ApiVersion int compareTo(com.tofemusic.api.v1.ApiVersion)
+com.tofemusic.api.v1.ApiVersion int hashCode()
+com.tofemusic.api.v1.ApiVersion int major()
+com.tofemusic.api.v1.ApiVersion int minor()
+com.tofemusic.api.v1.ApiVersion int patch()
+com.tofemusic.api.v1.ApiVersion java.lang.String toString()
+com.tofemusic.api.v1.ApiVersion record
+com.tofemusic.api.v1.ApiVersion static com.tofemusic.api.v1.ApiVersion parse(java.lang.String)
+com.tofemusic.api.v1.Availability boolean isAvailable()
+com.tofemusic.api.v1.Availability constant AVAILABLE
+com.tofemusic.api.v1.Availability constant INACTIVE_MODE
+com.tofemusic.api.v1.Availability constant MODULE_DISABLED
+com.tofemusic.api.v1.Availability constant PLUGIN_DISABLED
+com.tofemusic.api.v1.Availability enum
+com.tofemusic.api.v1.AvailabilityChange boolean becameAvailable()
+com.tofemusic.api.v1.AvailabilityChange boolean becameUnavailable()
+com.tofemusic.api.v1.AvailabilityChange boolean equals(java.lang.Object)
+com.tofemusic.api.v1.AvailabilityChange com.tofemusic.api.v1.Availability current()
+com.tofemusic.api.v1.AvailabilityChange com.tofemusic.api.v1.Availability previous()
+com.tofemusic.api.v1.AvailabilityChange com.tofemusic.api.v1.ServiceType service()
+com.tofemusic.api.v1.AvailabilityChange int hashCode()
+com.tofemusic.api.v1.AvailabilityChange java.lang.String toString()
+com.tofemusic.api.v1.AvailabilityChange record
+com.tofemusic.api.v1.AvailabilityListener interface
+com.tofemusic.api.v1.AvailabilityListener void onAvailabilityChanged(com.tofemusic.api.v1.AvailabilityChange)
+com.tofemusic.api.v1.MusicMode boolean provides(com.tofemusic.api.v1.ServiceType)
+com.tofemusic.api.v1.MusicMode constant GROUP
+com.tofemusic.api.v1.MusicMode constant INDIVIDUAL
+com.tofemusic.api.v1.MusicMode enum
+com.tofemusic.api.v1.MusicService boolean isAvailable()
+com.tofemusic.api.v1.MusicService com.tofemusic.api.v1.ServiceType type()
+com.tofemusic.api.v1.MusicService interface
+com.tofemusic.api.v1.PlaybackState constant FINISHED
+com.tofemusic.api.v1.PlaybackState constant PAUSED
+com.tofemusic.api.v1.PlaybackState constant PLAYING
+com.tofemusic.api.v1.PlaybackState constant STOPPED
+com.tofemusic.api.v1.PlaybackState enum
+com.tofemusic.api.v1.RepeatMode constant ALL
+com.tofemusic.api.v1.RepeatMode constant OFF
+com.tofemusic.api.v1.RepeatMode constant ONE
+com.tofemusic.api.v1.RepeatMode enum
+com.tofemusic.api.v1.ServiceType constant DEFAULT_MUSIC
+com.tofemusic.api.v1.ServiceType constant GROUP
+com.tofemusic.api.v1.ServiceType constant INDIVIDUAL
+com.tofemusic.api.v1.ServiceType enum
+com.tofemusic.api.v1.ServiceUnavailableException class
+com.tofemusic.api.v1.ServiceUnavailableException com.tofemusic.api.v1.ServiceType service()
+com.tofemusic.api.v1.Subscription boolean isActive()
+com.tofemusic.api.v1.Subscription interface
+com.tofemusic.api.v1.Subscription void close()
+com.tofemusic.api.v1.Subscription void unsubscribe()
+com.tofemusic.api.v1.TofeMusicProvider boolean isEnabled()
+com.tofemusic.api.v1.TofeMusicProvider com.tofemusic.api.v1.ApiVersion apiVersion()
+com.tofemusic.api.v1.TofeMusicProvider com.tofemusic.api.v1.Availability availability(com.tofemusic.api.v1.ServiceType)
+com.tofemusic.api.v1.TofeMusicProvider com.tofemusic.api.v1.Subscription addAvailabilityListener(com.tofemusic.api.v1.AvailabilityListener)
+com.tofemusic.api.v1.TofeMusicProvider interface
+com.tofemusic.api.v1.TofeMusicProvider java.lang.String pluginVersion()
+com.tofemusic.api.v1.TofeMusicProvider java.util.Optional<com.tofemusic.api.v1.MusicMode> activeMode()
+com.tofemusic.api.v1.TofeMusicProvider java.util.Optional<com.tofemusic.api.v1.defaultmusic.DefaultMusicService> defaultMusic()
+com.tofemusic.api.v1.TofeMusicProvider java.util.Optional<com.tofemusic.api.v1.group.GroupMusicService> group()
+com.tofemusic.api.v1.TofeMusicProvider java.util.Optional<com.tofemusic.api.v1.individual.IndividualMusicService> individual()
+com.tofemusic.api.v1.defaultmusic.DefaultAssignments boolean equals(java.lang.Object)
+com.tofemusic.api.v1.defaultmusic.DefaultAssignments int hashCode()
+com.tofemusic.api.v1.defaultmusic.DefaultAssignments java.lang.String globalPlaylist()
+com.tofemusic.api.v1.defaultmusic.DefaultAssignments java.lang.String toString()
+com.tofemusic.api.v1.defaultmusic.DefaultAssignments java.util.Map<java.util.UUID, java.lang.String> worldPlaylists()
+com.tofemusic.api.v1.defaultmusic.DefaultAssignments java.util.Optional<java.lang.String> forWorld(java.util.UUID)
+com.tofemusic.api.v1.defaultmusic.DefaultAssignments java.util.Optional<java.lang.String> global()
+com.tofemusic.api.v1.defaultmusic.DefaultAssignments record
+com.tofemusic.api.v1.defaultmusic.DefaultMusicListener interface
+com.tofemusic.api.v1.defaultmusic.DefaultMusicListener void onAssignmentsChanged(com.tofemusic.api.v1.defaultmusic.DefaultAssignments,com.tofemusic.api.v1.defaultmusic.DefaultMusicSettings)
+com.tofemusic.api.v1.defaultmusic.DefaultMusicListener void onPlaybackProblem(java.util.UUID,java.lang.String)
+com.tofemusic.api.v1.defaultmusic.DefaultMusicListener void onSourceChanged(com.tofemusic.api.v1.defaultmusic.MusicSource)
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult boolean isSuccess()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult interface
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Applied boolean equals(java.lang.Object)
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Applied com.tofemusic.api.v1.defaultmusic.DefaultAssignments assignments()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Applied com.tofemusic.api.v1.defaultmusic.DefaultMusicSettings settings()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Applied int hashCode()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Applied java.lang.String toString()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Applied record
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Reason constant INTERNAL_ERROR
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Reason constant INVALID_ARGUMENT
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Reason constant INVALID_WORLD
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Reason constant NOT_READY
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Reason constant PLAYER_OFFLINE
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Reason constant PLAYLIST_EMPTY
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Reason constant PLAYLIST_NOT_FOUND
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Reason constant STORAGE_FAILURE
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Reason constant UNAVAILABLE
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Reason enum
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Rejected boolean equals(java.lang.Object)
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Rejected com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Reason reason()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Rejected int hashCode()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Rejected java.lang.String detail()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Rejected java.lang.String toString()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$Rejected record
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$TransitionRequested boolean equals(java.lang.Object)
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$TransitionRequested com.tofemusic.api.v1.defaultmusic.MusicSource source()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$TransitionRequested int hashCode()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$TransitionRequested java.lang.String toString()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$TransitionRequested java.util.UUID playerId()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicResult$TransitionRequested record
+com.tofemusic.api.v1.defaultmusic.DefaultMusicService com.tofemusic.api.v1.Subscription addListener(com.tofemusic.api.v1.defaultmusic.DefaultMusicListener)
+com.tofemusic.api.v1.defaultmusic.DefaultMusicService com.tofemusic.api.v1.defaultmusic.DefaultAssignments assignments()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicService com.tofemusic.api.v1.defaultmusic.DefaultMusicSettings settings()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicService com.tofemusic.api.v1.defaultmusic.Resolution resolve(java.util.UUID)
+com.tofemusic.api.v1.defaultmusic.DefaultMusicService interface
+com.tofemusic.api.v1.defaultmusic.DefaultMusicService java.util.Optional<com.tofemusic.api.v1.defaultmusic.MusicSource> currentSource(java.util.UUID)
+com.tofemusic.api.v1.defaultmusic.DefaultMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.defaultmusic.DefaultMusicResult> clearGlobalPlaylist()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.defaultmusic.DefaultMusicResult> clearWorldPlaylist(java.util.UUID)
+com.tofemusic.api.v1.defaultmusic.DefaultMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.defaultmusic.DefaultMusicResult> requestTransition(java.util.UUID)
+com.tofemusic.api.v1.defaultmusic.DefaultMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.defaultmusic.DefaultMusicResult> setFadeMillis(long)
+com.tofemusic.api.v1.defaultmusic.DefaultMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.defaultmusic.DefaultMusicResult> setGlobalPlaylist(java.lang.String)
+com.tofemusic.api.v1.defaultmusic.DefaultMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.defaultmusic.DefaultMusicResult> setRepeat(com.tofemusic.api.v1.RepeatMode)
+com.tofemusic.api.v1.defaultmusic.DefaultMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.defaultmusic.DefaultMusicResult> setWorldPlaylist(java.util.UUID,java.lang.String)
+com.tofemusic.api.v1.defaultmusic.DefaultMusicSettings boolean equals(java.lang.Object)
+com.tofemusic.api.v1.defaultmusic.DefaultMusicSettings com.tofemusic.api.v1.RepeatMode repeat()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicSettings field long MAX_FADE_MILLIS
+com.tofemusic.api.v1.defaultmusic.DefaultMusicSettings int hashCode()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicSettings java.lang.String toString()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicSettings long fadeMillis()
+com.tofemusic.api.v1.defaultmusic.DefaultMusicSettings record
+com.tofemusic.api.v1.defaultmusic.MusicSource boolean equals(java.lang.Object)
+com.tofemusic.api.v1.defaultmusic.MusicSource boolean fading()
+com.tofemusic.api.v1.defaultmusic.MusicSource boolean isPlaying()
+com.tofemusic.api.v1.defaultmusic.MusicSource com.tofemusic.api.v1.defaultmusic.MusicSource$Kind kind()
+com.tofemusic.api.v1.defaultmusic.MusicSource int hashCode()
+com.tofemusic.api.v1.defaultmusic.MusicSource java.lang.String playlist()
+com.tofemusic.api.v1.defaultmusic.MusicSource java.lang.String region()
+com.tofemusic.api.v1.defaultmusic.MusicSource java.lang.String song()
+com.tofemusic.api.v1.defaultmusic.MusicSource java.lang.String toString()
+com.tofemusic.api.v1.defaultmusic.MusicSource java.util.Optional<java.lang.String> currentSong()
+com.tofemusic.api.v1.defaultmusic.MusicSource java.util.Optional<java.lang.String> playlistName()
+com.tofemusic.api.v1.defaultmusic.MusicSource java.util.Optional<java.lang.String> regionName()
+com.tofemusic.api.v1.defaultmusic.MusicSource java.util.UUID playerId()
+com.tofemusic.api.v1.defaultmusic.MusicSource record
+com.tofemusic.api.v1.defaultmusic.MusicSource$Kind constant DEFAULT
+com.tofemusic.api.v1.defaultmusic.MusicSource$Kind constant REGION
+com.tofemusic.api.v1.defaultmusic.MusicSource$Kind constant SILENT
+com.tofemusic.api.v1.defaultmusic.MusicSource$Kind constant TRANSITIONING
+com.tofemusic.api.v1.defaultmusic.MusicSource$Kind enum
+com.tofemusic.api.v1.defaultmusic.Resolution boolean equals(java.lang.Object)
+com.tofemusic.api.v1.defaultmusic.Resolution boolean hasPlaylist()
+com.tofemusic.api.v1.defaultmusic.Resolution com.tofemusic.api.v1.defaultmusic.Resolution$Origin origin()
+com.tofemusic.api.v1.defaultmusic.Resolution int hashCode()
+com.tofemusic.api.v1.defaultmusic.Resolution java.lang.String playlist()
+com.tofemusic.api.v1.defaultmusic.Resolution java.lang.String toString()
+com.tofemusic.api.v1.defaultmusic.Resolution java.util.Optional<java.lang.String> resolvedPlaylist()
+com.tofemusic.api.v1.defaultmusic.Resolution record
+com.tofemusic.api.v1.defaultmusic.Resolution$Origin constant GLOBAL
+com.tofemusic.api.v1.defaultmusic.Resolution$Origin constant NONE
+com.tofemusic.api.v1.defaultmusic.Resolution$Origin constant WORLD
+com.tofemusic.api.v1.defaultmusic.Resolution$Origin enum
+com.tofemusic.api.v1.group.GroupListener interface
+com.tofemusic.api.v1.group.GroupListener void onMembershipChanged(com.tofemusic.api.v1.group.MembershipChange)
+com.tofemusic.api.v1.group.GroupListener void onRegionDeleted(java.lang.String)
+com.tofemusic.api.v1.group.GroupListener void onRegionSaved(com.tofemusic.api.v1.group.Region)
+com.tofemusic.api.v1.group.GroupListener void onSessionChanged(com.tofemusic.api.v1.group.RegionStatus)
+com.tofemusic.api.v1.group.GroupMusicService com.tofemusic.api.v1.Subscription addListener(com.tofemusic.api.v1.group.GroupListener)
+com.tofemusic.api.v1.group.GroupMusicService interface
+com.tofemusic.api.v1.group.GroupMusicService java.util.List<com.tofemusic.api.v1.group.Region> regions()
+com.tofemusic.api.v1.group.GroupMusicService java.util.List<com.tofemusic.api.v1.group.RegionStatus> activeSessions()
+com.tofemusic.api.v1.group.GroupMusicService java.util.Optional<com.tofemusic.api.v1.group.Region> region(java.lang.String)
+com.tofemusic.api.v1.group.GroupMusicService java.util.Optional<com.tofemusic.api.v1.group.Region> regionAt(java.util.UUID,int,int,int)
+com.tofemusic.api.v1.group.GroupMusicService java.util.Optional<com.tofemusic.api.v1.group.RegionStatus> status(java.lang.String)
+com.tofemusic.api.v1.group.GroupMusicService java.util.Optional<java.lang.String> regionOf(java.util.UUID)
+com.tofemusic.api.v1.group.GroupMusicService java.util.Set<java.util.UUID> participants(java.lang.String)
+com.tofemusic.api.v1.group.GroupMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.group.GroupResult> assignPlaylist(java.lang.String,java.lang.String)
+com.tofemusic.api.v1.group.GroupMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.group.GroupResult> createRegion(java.lang.String,java.util.UUID,com.tofemusic.api.v1.group.RegionBounds,com.tofemusic.api.v1.group.PlaybackMode,java.lang.String,com.tofemusic.api.v1.RepeatMode)
+com.tofemusic.api.v1.group.GroupMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.group.GroupResult> deleteRegion(java.lang.String)
+com.tofemusic.api.v1.group.GroupMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.group.GroupResult> next(java.lang.String)
+com.tofemusic.api.v1.group.GroupMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.group.GroupResult> previous(java.lang.String)
+com.tofemusic.api.v1.group.GroupMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.group.GroupResult> setMode(java.lang.String,com.tofemusic.api.v1.group.PlaybackMode)
+com.tofemusic.api.v1.group.GroupMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.group.GroupResult> setRepeat(java.lang.String,com.tofemusic.api.v1.RepeatMode)
+com.tofemusic.api.v1.group.GroupMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.group.GroupResult> setSilent(java.lang.String,boolean)
+com.tofemusic.api.v1.group.GroupMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.group.GroupResult> start(java.lang.String)
+com.tofemusic.api.v1.group.GroupMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.group.GroupResult> stop(java.lang.String)
+com.tofemusic.api.v1.group.GroupResult boolean isSuccess()
+com.tofemusic.api.v1.group.GroupResult interface
+com.tofemusic.api.v1.group.GroupResult$Advanced boolean equals(java.lang.Object)
+com.tofemusic.api.v1.group.GroupResult$Advanced com.tofemusic.api.v1.group.RegionStatus status()
+com.tofemusic.api.v1.group.GroupResult$Advanced int hashCode()
+com.tofemusic.api.v1.group.GroupResult$Advanced java.lang.String toString()
+com.tofemusic.api.v1.group.GroupResult$Advanced record
+com.tofemusic.api.v1.group.GroupResult$Reason constant INTERNAL_ERROR
+com.tofemusic.api.v1.group.GroupResult$Reason constant INVALID_ARGUMENT
+com.tofemusic.api.v1.group.GroupResult$Reason constant INVALID_BOUNDS
+com.tofemusic.api.v1.group.GroupResult$Reason constant INVALID_NAME
+com.tofemusic.api.v1.group.GroupResult$Reason constant INVALID_WORLD
+com.tofemusic.api.v1.group.GroupResult$Reason constant LIMIT_REACHED
+com.tofemusic.api.v1.group.GroupResult$Reason constant NOT_READY
+com.tofemusic.api.v1.group.GroupResult$Reason constant NO_SESSION
+com.tofemusic.api.v1.group.GroupResult$Reason constant OVERLAP
+com.tofemusic.api.v1.group.GroupResult$Reason constant PLAYLIST_EMPTY
+com.tofemusic.api.v1.group.GroupResult$Reason constant PLAYLIST_NOT_FOUND
+com.tofemusic.api.v1.group.GroupResult$Reason constant REGION_EXISTS
+com.tofemusic.api.v1.group.GroupResult$Reason constant REGION_NOT_FOUND
+com.tofemusic.api.v1.group.GroupResult$Reason constant STORAGE_FAILURE
+com.tofemusic.api.v1.group.GroupResult$Reason constant UNAVAILABLE
+com.tofemusic.api.v1.group.GroupResult$Reason enum
+com.tofemusic.api.v1.group.GroupResult$RegionDeleted boolean equals(java.lang.Object)
+com.tofemusic.api.v1.group.GroupResult$RegionDeleted int hashCode()
+com.tofemusic.api.v1.group.GroupResult$RegionDeleted java.lang.String regionName()
+com.tofemusic.api.v1.group.GroupResult$RegionDeleted java.lang.String toString()
+com.tofemusic.api.v1.group.GroupResult$RegionDeleted record
+com.tofemusic.api.v1.group.GroupResult$RegionSaved boolean equals(java.lang.Object)
+com.tofemusic.api.v1.group.GroupResult$RegionSaved com.tofemusic.api.v1.group.Region region()
+com.tofemusic.api.v1.group.GroupResult$RegionSaved int hashCode()
+com.tofemusic.api.v1.group.GroupResult$RegionSaved java.lang.String toString()
+com.tofemusic.api.v1.group.GroupResult$RegionSaved record
+com.tofemusic.api.v1.group.GroupResult$Rejected boolean equals(java.lang.Object)
+com.tofemusic.api.v1.group.GroupResult$Rejected com.tofemusic.api.v1.group.GroupResult$Reason reason()
+com.tofemusic.api.v1.group.GroupResult$Rejected int hashCode()
+com.tofemusic.api.v1.group.GroupResult$Rejected java.lang.String detail()
+com.tofemusic.api.v1.group.GroupResult$Rejected java.lang.String toString()
+com.tofemusic.api.v1.group.GroupResult$Rejected record
+com.tofemusic.api.v1.group.GroupResult$Started boolean equals(java.lang.Object)
+com.tofemusic.api.v1.group.GroupResult$Started com.tofemusic.api.v1.group.RegionStatus status()
+com.tofemusic.api.v1.group.GroupResult$Started int hashCode()
+com.tofemusic.api.v1.group.GroupResult$Started java.lang.String toString()
+com.tofemusic.api.v1.group.GroupResult$Started record
+com.tofemusic.api.v1.group.GroupResult$Stopped boolean equals(java.lang.Object)
+com.tofemusic.api.v1.group.GroupResult$Stopped int hashCode()
+com.tofemusic.api.v1.group.GroupResult$Stopped java.lang.String regionName()
+com.tofemusic.api.v1.group.GroupResult$Stopped java.lang.String toString()
+com.tofemusic.api.v1.group.GroupResult$Stopped record
+com.tofemusic.api.v1.group.MembershipChange boolean entered(java.lang.String)
+com.tofemusic.api.v1.group.MembershipChange boolean equals(java.lang.Object)
+com.tofemusic.api.v1.group.MembershipChange boolean left(java.lang.String)
+com.tofemusic.api.v1.group.MembershipChange boolean quit()
+com.tofemusic.api.v1.group.MembershipChange int hashCode()
+com.tofemusic.api.v1.group.MembershipChange java.lang.String currentRegion()
+com.tofemusic.api.v1.group.MembershipChange java.lang.String previousRegion()
+com.tofemusic.api.v1.group.MembershipChange java.lang.String toString()
+com.tofemusic.api.v1.group.MembershipChange java.util.Optional<java.lang.String> current()
+com.tofemusic.api.v1.group.MembershipChange java.util.Optional<java.lang.String> previous()
+com.tofemusic.api.v1.group.MembershipChange java.util.UUID playerId()
+com.tofemusic.api.v1.group.MembershipChange record
+com.tofemusic.api.v1.group.PlaybackMode constant ON_ENTRY
+com.tofemusic.api.v1.group.PlaybackMode constant SYNC
+com.tofemusic.api.v1.group.PlaybackMode enum
+com.tofemusic.api.v1.group.Region boolean contains(java.util.UUID,int,int,int)
+com.tofemusic.api.v1.group.Region boolean equals(java.lang.Object)
+com.tofemusic.api.v1.group.Region boolean hasSoundtrack()
+com.tofemusic.api.v1.group.Region boolean silent()
+com.tofemusic.api.v1.group.Region com.tofemusic.api.v1.RepeatMode repeat()
+com.tofemusic.api.v1.group.Region com.tofemusic.api.v1.group.PlaybackMode mode()
+com.tofemusic.api.v1.group.Region com.tofemusic.api.v1.group.RegionBounds bounds()
+com.tofemusic.api.v1.group.Region int hashCode()
+com.tofemusic.api.v1.group.Region java.lang.String name()
+com.tofemusic.api.v1.group.Region java.lang.String playlist()
+com.tofemusic.api.v1.group.Region java.lang.String toString()
+com.tofemusic.api.v1.group.Region java.util.Optional<java.lang.String> assignedPlaylist()
+com.tofemusic.api.v1.group.Region java.util.UUID worldId()
+com.tofemusic.api.v1.group.Region long createdAt()
+com.tofemusic.api.v1.group.Region record
+com.tofemusic.api.v1.group.RegionBounds boolean contains(int,int,int)
+com.tofemusic.api.v1.group.RegionBounds boolean equals(java.lang.Object)
+com.tofemusic.api.v1.group.RegionBounds boolean overlaps(com.tofemusic.api.v1.group.RegionBounds)
+com.tofemusic.api.v1.group.RegionBounds int hashCode()
+com.tofemusic.api.v1.group.RegionBounds int maxX()
+com.tofemusic.api.v1.group.RegionBounds int maxY()
+com.tofemusic.api.v1.group.RegionBounds int maxZ()
+com.tofemusic.api.v1.group.RegionBounds int minX()
+com.tofemusic.api.v1.group.RegionBounds int minY()
+com.tofemusic.api.v1.group.RegionBounds int minZ()
+com.tofemusic.api.v1.group.RegionBounds java.lang.String toString()
+com.tofemusic.api.v1.group.RegionBounds long volume()
+com.tofemusic.api.v1.group.RegionBounds record
+com.tofemusic.api.v1.group.RegionBounds static com.tofemusic.api.v1.group.RegionBounds between(int,int,int,int,int,int)
+com.tofemusic.api.v1.group.RegionStatus boolean equals(java.lang.Object)
+com.tofemusic.api.v1.group.RegionStatus boolean sessionActive()
+com.tofemusic.api.v1.group.RegionStatus com.tofemusic.api.v1.RepeatMode repeat()
+com.tofemusic.api.v1.group.RegionStatus com.tofemusic.api.v1.group.PlaybackMode mode()
+com.tofemusic.api.v1.group.RegionStatus double positionSeconds()
+com.tofemusic.api.v1.group.RegionStatus int hashCode()
+com.tofemusic.api.v1.group.RegionStatus int participantCount()
+com.tofemusic.api.v1.group.RegionStatus int queuedSongs()
+com.tofemusic.api.v1.group.RegionStatus java.lang.String currentSong()
+com.tofemusic.api.v1.group.RegionStatus java.lang.String lastError()
+com.tofemusic.api.v1.group.RegionStatus java.lang.String playlist()
+com.tofemusic.api.v1.group.RegionStatus java.lang.String region()
+com.tofemusic.api.v1.group.RegionStatus java.lang.String toString()
+com.tofemusic.api.v1.group.RegionStatus java.util.List<java.util.UUID> participants()
+com.tofemusic.api.v1.group.RegionStatus java.util.Optional<java.lang.String> error()
+com.tofemusic.api.v1.group.RegionStatus java.util.Optional<java.lang.String> song()
+com.tofemusic.api.v1.group.RegionStatus record
+com.tofemusic.api.v1.individual.IndividualMusicService boolean isFavorite(java.util.UUID,java.lang.String)
+com.tofemusic.api.v1.individual.IndividualMusicService com.tofemusic.api.v1.RepeatMode repeat(java.util.UUID)
+com.tofemusic.api.v1.individual.IndividualMusicService com.tofemusic.api.v1.individual.IndividualResult addFavorite(java.util.UUID,java.lang.String)
+com.tofemusic.api.v1.individual.IndividualMusicService com.tofemusic.api.v1.individual.IndividualResult fadeIn(java.util.UUID)
+com.tofemusic.api.v1.individual.IndividualMusicService com.tofemusic.api.v1.individual.IndividualResult fadeOut(java.util.UUID)
+com.tofemusic.api.v1.individual.IndividualMusicService com.tofemusic.api.v1.individual.IndividualResult removeFavorite(java.util.UUID,java.lang.String)
+com.tofemusic.api.v1.individual.IndividualMusicService com.tofemusic.api.v1.individual.IndividualResult setRepeat(java.util.UUID,com.tofemusic.api.v1.RepeatMode)
+com.tofemusic.api.v1.individual.IndividualMusicService com.tofemusic.api.v1.individual.IndividualResult setSpeed(java.util.UUID,double)
+com.tofemusic.api.v1.individual.IndividualMusicService com.tofemusic.api.v1.individual.IndividualResult setVolume(java.util.UUID,int)
+com.tofemusic.api.v1.individual.IndividualMusicService com.tofemusic.api.v1.individual.ListeningStats statistics(java.util.UUID)
+com.tofemusic.api.v1.individual.IndividualMusicService double speed(java.util.UUID)
+com.tofemusic.api.v1.individual.IndividualMusicService int volume(java.util.UUID)
+com.tofemusic.api.v1.individual.IndividualMusicService interface
+com.tofemusic.api.v1.individual.IndividualMusicService java.util.List<java.lang.String> queue(java.util.UUID)
+com.tofemusic.api.v1.individual.IndividualMusicService java.util.Optional<com.tofemusic.api.v1.individual.PlaybackStatus> status(java.util.UUID)
+com.tofemusic.api.v1.individual.IndividualMusicService java.util.Set<java.lang.String> favorites(java.util.UUID)
+com.tofemusic.api.v1.individual.IndividualMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.individual.IndividualResult> clearQueue(java.util.UUID)
+com.tofemusic.api.v1.individual.IndividualMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.individual.IndividualResult> enqueue(java.util.UUID,java.lang.String)
+com.tofemusic.api.v1.individual.IndividualMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.individual.IndividualResult> next(java.util.UUID)
+com.tofemusic.api.v1.individual.IndividualMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.individual.IndividualResult> pause(java.util.UUID)
+com.tofemusic.api.v1.individual.IndividualMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.individual.IndividualResult> play(java.util.UUID,java.lang.String)
+com.tofemusic.api.v1.individual.IndividualMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.individual.IndividualResult> playPlaylist(java.util.UUID,java.lang.String)
+com.tofemusic.api.v1.individual.IndividualMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.individual.IndividualResult> previous(java.util.UUID)
+com.tofemusic.api.v1.individual.IndividualMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.individual.IndividualResult> removeFromQueue(java.util.UUID,int)
+com.tofemusic.api.v1.individual.IndividualMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.individual.IndividualResult> resume(java.util.UUID)
+com.tofemusic.api.v1.individual.IndividualMusicService java.util.concurrent.CompletionStage<com.tofemusic.api.v1.individual.IndividualResult> stop(java.util.UUID)
+com.tofemusic.api.v1.individual.IndividualMusicService java.util.concurrent.CompletionStage<java.util.Optional<com.tofemusic.api.v1.individual.PlaybackProgress>> progress(java.util.UUID)
+com.tofemusic.api.v1.individual.IndividualResult boolean isSuccess()
+com.tofemusic.api.v1.individual.IndividualResult interface
+com.tofemusic.api.v1.individual.IndividualResult$Cleared boolean equals(java.lang.Object)
+com.tofemusic.api.v1.individual.IndividualResult$Cleared int hashCode()
+com.tofemusic.api.v1.individual.IndividualResult$Cleared int removedCount()
+com.tofemusic.api.v1.individual.IndividualResult$Cleared java.lang.String toString()
+com.tofemusic.api.v1.individual.IndividualResult$Cleared record
+com.tofemusic.api.v1.individual.IndividualResult$FadeRequested boolean equals(java.lang.Object)
+com.tofemusic.api.v1.individual.IndividualResult$FadeRequested boolean fadeIn()
+com.tofemusic.api.v1.individual.IndividualResult$FadeRequested int hashCode()
+com.tofemusic.api.v1.individual.IndividualResult$FadeRequested java.lang.String toString()
+com.tofemusic.api.v1.individual.IndividualResult$FadeRequested record
+com.tofemusic.api.v1.individual.IndividualResult$FavoriteSet boolean changed()
+com.tofemusic.api.v1.individual.IndividualResult$FavoriteSet boolean equals(java.lang.Object)
+com.tofemusic.api.v1.individual.IndividualResult$FavoriteSet boolean favorite()
+com.tofemusic.api.v1.individual.IndividualResult$FavoriteSet int hashCode()
+com.tofemusic.api.v1.individual.IndividualResult$FavoriteSet java.lang.String songId()
+com.tofemusic.api.v1.individual.IndividualResult$FavoriteSet java.lang.String toString()
+com.tofemusic.api.v1.individual.IndividualResult$FavoriteSet record
+com.tofemusic.api.v1.individual.IndividualResult$Paused boolean equals(java.lang.Object)
+com.tofemusic.api.v1.individual.IndividualResult$Paused int hashCode()
+com.tofemusic.api.v1.individual.IndividualResult$Paused java.lang.String toString()
+com.tofemusic.api.v1.individual.IndividualResult$Paused record
+com.tofemusic.api.v1.individual.IndividualResult$Playing boolean equals(java.lang.Object)
+com.tofemusic.api.v1.individual.IndividualResult$Playing int hashCode()
+com.tofemusic.api.v1.individual.IndividualResult$Playing java.lang.String songId()
+com.tofemusic.api.v1.individual.IndividualResult$Playing java.lang.String toString()
+com.tofemusic.api.v1.individual.IndividualResult$Playing record
+com.tofemusic.api.v1.individual.IndividualResult$Queued boolean equals(java.lang.Object)
+com.tofemusic.api.v1.individual.IndividualResult$Queued int hashCode()
+com.tofemusic.api.v1.individual.IndividualResult$Queued int position()
+com.tofemusic.api.v1.individual.IndividualResult$Queued java.lang.String songId()
+com.tofemusic.api.v1.individual.IndividualResult$Queued java.lang.String toString()
+com.tofemusic.api.v1.individual.IndividualResult$Queued record
+com.tofemusic.api.v1.individual.IndividualResult$Reason constant EMPTY_QUEUE
+com.tofemusic.api.v1.individual.IndividualResult$Reason constant INTERNAL_ERROR
+com.tofemusic.api.v1.individual.IndividualResult$Reason constant INVALID_ARGUMENT
+com.tofemusic.api.v1.individual.IndividualResult$Reason constant NOTHING_PLAYING
+com.tofemusic.api.v1.individual.IndividualResult$Reason constant NO_SESSION
+com.tofemusic.api.v1.individual.IndividualResult$Reason constant PLAYBACK_FAILED
+com.tofemusic.api.v1.individual.IndividualResult$Reason constant PLAYER_OFFLINE
+com.tofemusic.api.v1.individual.IndividualResult$Reason constant PLAYLIST_EMPTY
+com.tofemusic.api.v1.individual.IndividualResult$Reason constant PLAYLIST_NOT_FOUND
+com.tofemusic.api.v1.individual.IndividualResult$Reason constant REPLACED
+com.tofemusic.api.v1.individual.IndividualResult$Reason constant STORAGE_FAILURE
+com.tofemusic.api.v1.individual.IndividualResult$Reason constant UNAVAILABLE
+com.tofemusic.api.v1.individual.IndividualResult$Reason constant UNKNOWN_SONG
+com.tofemusic.api.v1.individual.IndividualResult$Reason enum
+com.tofemusic.api.v1.individual.IndividualResult$Rejected boolean equals(java.lang.Object)
+com.tofemusic.api.v1.individual.IndividualResult$Rejected com.tofemusic.api.v1.individual.IndividualResult$Reason reason()
+com.tofemusic.api.v1.individual.IndividualResult$Rejected int hashCode()
+com.tofemusic.api.v1.individual.IndividualResult$Rejected java.lang.String detail()
+com.tofemusic.api.v1.individual.IndividualResult$Rejected java.lang.String toString()
+com.tofemusic.api.v1.individual.IndividualResult$Rejected record
+com.tofemusic.api.v1.individual.IndividualResult$Removed boolean equals(java.lang.Object)
+com.tofemusic.api.v1.individual.IndividualResult$Removed int hashCode()
+com.tofemusic.api.v1.individual.IndividualResult$Removed int position()
+com.tofemusic.api.v1.individual.IndividualResult$Removed java.lang.String songId()
+com.tofemusic.api.v1.individual.IndividualResult$Removed java.lang.String toString()
+com.tofemusic.api.v1.individual.IndividualResult$Removed record
+com.tofemusic.api.v1.individual.IndividualResult$RepeatSet boolean equals(java.lang.Object)
+com.tofemusic.api.v1.individual.IndividualResult$RepeatSet com.tofemusic.api.v1.RepeatMode repeat()
+com.tofemusic.api.v1.individual.IndividualResult$RepeatSet int hashCode()
+com.tofemusic.api.v1.individual.IndividualResult$RepeatSet java.lang.String toString()
+com.tofemusic.api.v1.individual.IndividualResult$RepeatSet record
+com.tofemusic.api.v1.individual.IndividualResult$Resumed boolean equals(java.lang.Object)
+com.tofemusic.api.v1.individual.IndividualResult$Resumed int hashCode()
+com.tofemusic.api.v1.individual.IndividualResult$Resumed java.lang.String toString()
+com.tofemusic.api.v1.individual.IndividualResult$Resumed record
+com.tofemusic.api.v1.individual.IndividualResult$SpeedSet boolean equals(java.lang.Object)
+com.tofemusic.api.v1.individual.IndividualResult$SpeedSet double speed()
+com.tofemusic.api.v1.individual.IndividualResult$SpeedSet int hashCode()
+com.tofemusic.api.v1.individual.IndividualResult$SpeedSet java.lang.String toString()
+com.tofemusic.api.v1.individual.IndividualResult$SpeedSet record
+com.tofemusic.api.v1.individual.IndividualResult$Stopped boolean equals(java.lang.Object)
+com.tofemusic.api.v1.individual.IndividualResult$Stopped int hashCode()
+com.tofemusic.api.v1.individual.IndividualResult$Stopped java.lang.String toString()
+com.tofemusic.api.v1.individual.IndividualResult$Stopped record
+com.tofemusic.api.v1.individual.IndividualResult$VolumeSet boolean equals(java.lang.Object)
+com.tofemusic.api.v1.individual.IndividualResult$VolumeSet int hashCode()
+com.tofemusic.api.v1.individual.IndividualResult$VolumeSet int volume()
+com.tofemusic.api.v1.individual.IndividualResult$VolumeSet java.lang.String toString()
+com.tofemusic.api.v1.individual.IndividualResult$VolumeSet record
+com.tofemusic.api.v1.individual.ListeningStats boolean equals(java.lang.Object)
+com.tofemusic.api.v1.individual.ListeningStats int hashCode()
+com.tofemusic.api.v1.individual.ListeningStats int mostPlayedSongCount()
+com.tofemusic.api.v1.individual.ListeningStats int songsPlayed()
+com.tofemusic.api.v1.individual.ListeningStats java.lang.String mostPlayedArtist()
+com.tofemusic.api.v1.individual.ListeningStats java.lang.String mostPlayedSong()
+com.tofemusic.api.v1.individual.ListeningStats java.lang.String toString()
+com.tofemusic.api.v1.individual.ListeningStats java.util.List<java.lang.String> recentlyPlayed()
+com.tofemusic.api.v1.individual.ListeningStats java.util.Optional<java.lang.String> topArtist()
+com.tofemusic.api.v1.individual.ListeningStats java.util.Optional<java.lang.String> topSong()
+com.tofemusic.api.v1.individual.ListeningStats long totalListeningMillis()
+com.tofemusic.api.v1.individual.ListeningStats record
+com.tofemusic.api.v1.individual.ListeningStats static com.tofemusic.api.v1.individual.ListeningStats empty()
+com.tofemusic.api.v1.individual.PlaybackProgress boolean equals(java.lang.Object)
+com.tofemusic.api.v1.individual.PlaybackProgress com.tofemusic.api.v1.PlaybackState state()
+com.tofemusic.api.v1.individual.PlaybackProgress double fraction()
+com.tofemusic.api.v1.individual.PlaybackProgress double lengthSeconds()
+com.tofemusic.api.v1.individual.PlaybackProgress double positionSeconds()
+com.tofemusic.api.v1.individual.PlaybackProgress int hashCode()
+com.tofemusic.api.v1.individual.PlaybackProgress java.lang.String artist()
+com.tofemusic.api.v1.individual.PlaybackProgress java.lang.String songId()
+com.tofemusic.api.v1.individual.PlaybackProgress java.lang.String toString()
+com.tofemusic.api.v1.individual.PlaybackProgress java.util.Optional<java.lang.String> author()
+com.tofemusic.api.v1.individual.PlaybackProgress record
+com.tofemusic.api.v1.individual.PlaybackStatus boolean equals(java.lang.Object)
+com.tofemusic.api.v1.individual.PlaybackStatus boolean favorite()
+com.tofemusic.api.v1.individual.PlaybackStatus boolean isActive()
+com.tofemusic.api.v1.individual.PlaybackStatus com.tofemusic.api.v1.PlaybackState state()
+com.tofemusic.api.v1.individual.PlaybackStatus com.tofemusic.api.v1.RepeatMode repeat()
+com.tofemusic.api.v1.individual.PlaybackStatus double speed()
+com.tofemusic.api.v1.individual.PlaybackStatus int hashCode()
+com.tofemusic.api.v1.individual.PlaybackStatus int historySize()
+com.tofemusic.api.v1.individual.PlaybackStatus int volume()
+com.tofemusic.api.v1.individual.PlaybackStatus java.lang.String currentSong()
+com.tofemusic.api.v1.individual.PlaybackStatus java.lang.String lastError()
+com.tofemusic.api.v1.individual.PlaybackStatus java.lang.String toString()
+com.tofemusic.api.v1.individual.PlaybackStatus java.util.List<java.lang.String> queue()
+com.tofemusic.api.v1.individual.PlaybackStatus java.util.Optional<java.lang.String> current()
+com.tofemusic.api.v1.individual.PlaybackStatus java.util.Optional<java.lang.String> error()
+com.tofemusic.api.v1.individual.PlaybackStatus java.util.UUID playerId()
+com.tofemusic.api.v1.individual.PlaybackStatus long listeningMillis()
+com.tofemusic.api.v1.individual.PlaybackStatus record

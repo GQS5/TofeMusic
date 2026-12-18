@@ -202,6 +202,77 @@ class PlaybackProfilerTest {
     }
 
     @Test
+    void liveTickRecordsRealDuration() {
+        PlaybackProfiler p = PlaybackProfiler.enabled(logger);
+
+        p.beginTick();
+        long spin = System.nanoTime();
+        while (System.nanoTime() - spin < 1_000_000L) {
+            Thread.onSpinWait();
+        }
+        p.endTick(0, 0);
+
+        PlaybackMetrics m = p.snapshot();
+        assertEquals(1, m.tickCount(), "the production path counts the tick");
+        assertTrue(m.maxTickNs() >= 1_000_000L,
+                "the production path measures the tick, got " + m.maxTickNs());
+        assertTrue(m.avgTickNs() > 0);
+        assertTrue(m.p95TickNs() > 0, "the tick ring is filled from the live path");
+    }
+
+    @Test
+    void pressureCountersAreReported() {
+        PlaybackProfiler p = PlaybackProfiler.enabled(logger);
+
+        p.recordBacklog(120);
+        p.recordBacklog(80);
+        p.recordBacklogAge(5_000_000);
+        p.recordBacklogAge(1_000_000);
+        p.recordDroppedNotes(5);
+        p.markTickCoalesced();
+        p.markTickCoalesced();
+
+        PlaybackMetrics m = p.snapshot();
+        assertEquals(120, m.maxBacklog());
+        assertEquals(5, m.maxBacklogAgeMs());
+        assertEquals(5, m.droppedNotes());
+        assertEquals(2, m.coalescedTicks());
+    }
+
+    @Test
+    void percentileUsesTheSlidingWindowAfterTheRingWraps() {
+        PlaybackProfiler p = PlaybackProfiler.enabled(logger);
+        for (int i = 1; i <= 1300; i++) {
+            p.recordTick(i, 0, 0);
+        }
+
+        PlaybackMetrics m = p.snapshot();
+        assertEquals(1300, m.tickCount());
+        assertEquals(1240, m.p95TickNs(), "p95 of the last 1200 ticks (values 101..1300)");
+        assertEquals(1288, m.p99TickNs(), "p99 of the last 1200 ticks");
+    }
+
+    @Test
+    void enabledProfilerOverheadStaysSmall() {
+        PlaybackProfiler p = PlaybackProfiler.enabled(logger);
+        for (int i = 0; i < 20_000; i++) {
+            p.beginTick();
+            p.endTick(1, 1);
+        }
+
+        int samples = 100_000;
+        long start = System.nanoTime();
+        for (int i = 0; i < samples; i++) {
+            p.beginTick();
+            p.endTick(1, 1);
+        }
+        long perTick = (System.nanoTime() - start) / samples;
+
+        assertTrue(perTick < 50_000,
+                "profiler overhead must stay far below one tick, was " + perTick + " ns");
+    }
+
+    @Test
     void emptyProfilerSnapshotHoldsZeros() {
         PlaybackProfiler p = PlaybackProfiler.enabled(logger);
         PlaybackMetrics m = p.snapshot();
@@ -221,5 +292,9 @@ class PlaybackProfilerTest {
         assertEquals(0, m.dispatchDelayAvgNs());
         assertEquals(0.0, m.avgDriftS());
         assertEquals(0.0, m.maxDriftS());
+        assertEquals(0, m.maxBacklog());
+        assertEquals(0, m.maxBacklogAgeMs());
+        assertEquals(0, m.droppedNotes());
+        assertEquals(0, m.coalescedTicks());
     }
 }

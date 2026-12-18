@@ -230,6 +230,8 @@ final class GuiTestSupport {
         RepeatMode repeat = RepeatMode.NONE;
         String playedSong;
         boolean playedLoop;
+        /** When set, every metadata load waits on this future (stale-render tests). */
+        CompletableFuture<SongLoadResult> pendingLoad;
 
         void put(UUID playerId, PlaybackSession session) {
             if (session == null) {
@@ -258,6 +260,9 @@ final class GuiTestSupport {
 
         @Override
         public CompletableFuture<SongLoadResult> loadSong(String songName) {
+            if (pendingLoad != null) {
+                return pendingLoad;
+            }
             Song loaded = library.get(songName);
             return CompletableFuture.completedFuture(loaded == null
                     ? new SongLoadResult.NotFound()
@@ -609,6 +614,12 @@ final class GuiTestSupport {
             lastKey = key;
             lastForward = false;
             settings = settings.previous(key);
+            return settings;
+        }
+
+        @Override
+        public PlayerSettings update(UUID playerId, java.util.function.UnaryOperator<PlayerSettings> change) {
+            settings = change.apply(settings);
             return settings;
         }
     }

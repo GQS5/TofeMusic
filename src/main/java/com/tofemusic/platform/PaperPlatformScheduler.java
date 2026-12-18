@@ -31,4 +31,11 @@ public final class PaperPlatformScheduler implements PlatformScheduler {
     public void runOnEntity(Entity entity, Runnable task) {
         runOnMain(task);
     }
+
+    @Override
+    public Task runOnEntityLater(Entity entity, long delayTicks, Runnable task, Runnable retired) {
+        var bukkitTask = plugin.getServer().getScheduler()
+                .runTaskLater(plugin, task, Math.max(1L, delayTicks));
+        return bukkitTask::cancel;
+    }
 }

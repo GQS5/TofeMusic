@@ -2,15 +2,14 @@ package com.tofemusic.stats;
 
 import com.tofemusic.storage.PlayerDataCache;
 
+import com.tofemusic.storage.PlayerFiles;
+
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -47,6 +46,7 @@ public final class StatsStore {
                 this::readFile,
                 PlayerStatsData::new,
                 this::scheduleSave);
+        this.data.setFailureListener(PlayerFiles.logTo(logger, "stats"));
     }
 
     /** Synchronous load of every stats file. Called once at enable time. */
@@ -61,6 +61,7 @@ public final class StatsStore {
             stream.filter(Files::isRegularFile)
                     .filter(path -> path.getFileName().toString().endsWith(".yml"))
                     .forEach(this::loadFile);
+            data.markScanned();
         } catch (IOException e) {
             logger.log(Level.WARNING, "TofeMusic: failed to scan stats directory: " + directory, e);
         }
@@ -77,38 +78,34 @@ public final class StatsStore {
             logger.warning("TofeMusic: skipping non-player stats file " + fileName);
             return;
         }
-        PlayerStatsData loaded = readFile(playerId);
-        if (loaded != null) {
-            data.putLoaded(playerId, loaded);
+        switch (readFile(playerId)) {
+            case PlayerDataCache.LoadResult.Found<PlayerStatsData> found -> data.putLoaded(playerId, found.value());
+            case PlayerDataCache.LoadResult.Corrupt<PlayerStatsData> bad -> data.markCorrupt(playerId, bad.reason());
+            case PlayerDataCache.LoadResult.Failed<PlayerStatsData> error -> data.markLoadFailed(playerId, error.reason());
+            case PlayerDataCache.LoadResult.NotFound<PlayerStatsData> ignored -> { }
         }
     }
 
-    private PlayerStatsData readFile(UUID playerId) {
-        Path path = directory.resolve(playerId + ".yml");
-        if (!Files.isRegularFile(path)) {
-            return null;
-        }
-        try {
-            String content = Files.readString(path, StandardCharsets.UTF_8);
-            return StatsYaml.deserialize(content);
-        } catch (StatsFormatException | IOException e) {
-            logger.log(Level.WARNING, "TofeMusic: skipping unreadable stats file "
-                    + path.getFileName() + ": " + (e.getMessage() == null ? e : e.getMessage()));
-            return null;
-        }
+    private PlayerDataCache.LoadResult<PlayerStatsData> readFile(UUID playerId) {
+        return PlayerFiles.read(directory.resolve(playerId + ".yml"), StatsYaml::deserialize);
     }
 
-    private void scheduleSave(UUID playerId, PlayerStatsData value) {
+    private void scheduleSave(UUID playerId, PlayerStatsData value, PlayerDataCache.WriteTicket ticket) {
         Path target = directory.resolve(playerId + ".yml");
-        ioExecutor.execute(() -> writeFile(target, StatsYaml.serialize(value)));
+        // Serialized now, inside the cache lock: the I/O thread never sees a
+        // half-updated accumulator, and writes land in mutation order.
+        String content = StatsYaml.serialize(value);
+        ioExecutor.execute(() -> data.runWrite(playerId, ticket,
+                mode -> PlayerFiles.write(directory, target, content, mode, logger, "stats")));
     }
 
-    /** The player's accumulator, creating a fresh empty one if never seen. */
+    /**
+     * The player's accumulator. A confirmed new player gets a fresh entry; for
+     * any other player whose data is not in memory a detached empty value is
+     * returned and nothing is stored, so it can never replace the file.
+     */
     public PlayerStatsData getOrCreate(UUID playerId) {
-        if (playerId == null) {
-            return new PlayerStatsData();
-        }
-        return data.getOrStore(playerId, new PlayerStatsData());
+        return data.getOrCreate(playerId, new PlayerStatsData());
     }
 
     /** Applies a change to the player's accumulator and persists the result. */
@@ -157,26 +154,27 @@ public final class StatsStore {
 
     /** Waits for all queued writes to land. Called on disable. */
     public void flush() {
-        try {
-            ioExecutor.submit(() -> null).get(10, TimeUnit.SECONDS);
-        } catch (Exception e) {
-            logger.log(Level.WARNING, "TofeMusic: timed out flushing stats", e);
-        }
+        PlayerFiles.flush(ioExecutor, logger, "stats");
     }
 
+    /** Lets queued writes land (up to 10 s), then stops the I/O thread. */
     public void shutdown() {
-        flush();
-        ioExecutor.shutdownNow();
+        PlayerFiles.shutdown(ioExecutor, logger, "stats");
     }
 
-    private void writeFile(Path target, String content) {
-        try {
-            Files.createDirectories(directory);
-            Path temp = directory.resolve(target.getFileName() + ".tmp." + System.nanoTime());
-            Files.writeString(temp, content, StandardCharsets.UTF_8);
-            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            logger.log(Level.WARNING, "TofeMusic: failed to save stats file " + target, e);
-        }
+    /** The player's load state (see {@link PlayerDataCache.LoadState}). */
+    public PlayerDataCache.LoadState state(UUID playerId) {
+        return data.state(playerId);
+    }
+
+    /** How many persistence failures were reported. */
+    public long failureCount() {
+        return data.failureCount();
+    }
+
+    /** Receives persistence failures in addition to the log. */
+    public void setFailureListener(java.util.function.Consumer<PlayerDataCache.PersistenceFailure> listener) {
+        java.util.function.Consumer<PlayerDataCache.PersistenceFailure> log = PlayerFiles.logTo(logger, "stats");
+        data.setFailureListener(listener == null ? log : log.andThen(listener));
     }
 }

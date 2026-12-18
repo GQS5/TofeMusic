@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'com.tofemusic'
-version = '0.9.0'
+version = '0.9.1-rc.1'
 
 java {
     toolchain {
@@ -18,6 +18,10 @@ repositories {
 
 dependencies {
     compileOnly 'dev.folia:folia-api:1.21.11-R0.1-SNAPSHOT'
+
+    // The public developer API (Phase 8). Bundled into the plugin jar below so
+    // third-party plugins load the contracts from TofeMusic at runtime.
+    implementation project(':api')
 
     testImplementation 'dev.folia:folia-api:1.21.11-R0.1-SNAPSHOT'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
@@ -34,6 +38,17 @@ processResources {
     }
 }
 
+jar {
+    // Bundle the public API classes (only com.tofemusic.api.v1.*) into the
+    // plugin jar. Nothing else is shaded.
+    dependsOn ':api:jar'
+    from({ zipTree(project(':api').tasks.named('jar').get().archiveFile) }) {
+        include 'com/tofemusic/api/v1/**'
+    }
+}
+
 test {
     useJUnitPlatform()
+    // The API boundary and example tests read the sibling projects' sources.
+    systemProperty 'tofemusic.rootDir', rootDir.absolutePath
 }

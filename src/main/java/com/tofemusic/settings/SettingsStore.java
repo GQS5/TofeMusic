@@ -2,15 +2,14 @@ package com.tofemusic.settings;
 
 import com.tofemusic.storage.PlayerDataCache;
 
+import com.tofemusic.storage.PlayerFiles;
+
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.function.UnaryOperator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -37,6 +36,7 @@ public final class SettingsStore {
     private final int defaultPageSize;
     private final OverlayStyle defaultOverlayStyle;
     private final PlayerDataCache<PlayerSettings> settings;
+    private final PlayerSettings defaults;
 
     public SettingsStore(Path directory, Logger logger, int defaultPageSize) {
         this(directory, logger, defaultPageSize, OverlayStyle.BOSSBAR);
@@ -52,10 +52,12 @@ public final class SettingsStore {
             thread.setDaemon(true);
             return thread;
         });
+        this.defaults = PlayerSettings.defaults(this.defaultPageSize, this.defaultOverlayStyle);
         this.settings = new PlayerDataCache<>(ioExecutor,
                 this::readFile,
-                () -> PlayerSettings.defaults(this.defaultPageSize, this.defaultOverlayStyle),
+                () -> defaults,
                 this::scheduleWrite);
+        this.settings.setFailureListener(PlayerFiles.logTo(logger, "settings"));
     }
 
     /** Synchronous load of every settings file. Called once at enable time. */
@@ -70,6 +72,7 @@ public final class SettingsStore {
             stream.filter(Files::isRegularFile)
                     .filter(path -> path.getFileName().toString().endsWith(".yml"))
                     .forEach(this::loadFile);
+            settings.markScanned();
         } catch (IOException e) {
             logger.log(Level.WARNING, "TofeMusic: failed to scan settings directory: " + directory, e);
         }
@@ -86,39 +89,47 @@ public final class SettingsStore {
             logger.warning("TofeMusic: skipping non-player settings file " + fileName);
             return;
         }
-        PlayerSettings loaded = readFile(playerId);
-        if (loaded != null) {
-            settings.putLoaded(playerId, loaded);
+        switch (readFile(playerId)) {
+            case PlayerDataCache.LoadResult.Found<PlayerSettings> found -> settings.putLoaded(playerId, found.value());
+            case PlayerDataCache.LoadResult.Corrupt<PlayerSettings> bad -> settings.markCorrupt(playerId, bad.reason());
+            case PlayerDataCache.LoadResult.Failed<PlayerSettings> error -> settings.markLoadFailed(playerId, error.reason());
+            case PlayerDataCache.LoadResult.NotFound<PlayerSettings> ignored -> { }
         }
     }
 
-    private PlayerSettings readFile(UUID playerId) {
-        Path path = directory.resolve(playerId + ".yml");
-        if (!Files.isRegularFile(path)) {
-            return null;
-        }
-        try {
-            String content = Files.readString(path, StandardCharsets.UTF_8);
-            return SettingsYaml.deserialize(content);
-        } catch (SettingsFormatException | IOException e) {
-            logger.log(Level.WARNING, "TofeMusic: skipping unreadable settings file "
-                    + path.getFileName() + ": " + (e.getMessage() == null ? e : e.getMessage()));
-            return null;
-        }
+    private PlayerDataCache.LoadResult<PlayerSettings> readFile(UUID playerId) {
+        return PlayerFiles.read(directory.resolve(playerId + ".yml"), SettingsYaml::deserialize);
     }
 
-    private void scheduleWrite(UUID playerId, PlayerSettings value) {
+    private void scheduleWrite(UUID playerId, PlayerSettings value, PlayerDataCache.WriteTicket ticket) {
         Path target = directory.resolve(playerId + ".yml");
         String content = SettingsYaml.serialize(value);
-        ioExecutor.execute(() -> writeFile(target, content));
+        ioExecutor.execute(() -> settings.runWrite(playerId, ticket,
+                mode -> PlayerFiles.write(directory, target, content, mode, logger, "settings")));
     }
 
-    /** The player's settings, or defaults when never seen. */
+    /**
+     * The player's settings, or defaults when none are in memory. The defaults
+     * are never stored, so reading can not create (and later persist) a record.
+     */
     public PlayerSettings getOrCreate(UUID playerId) {
-        if (playerId == null) {
-            return PlayerSettings.defaults(defaultPageSize, defaultOverlayStyle);
-        }
-        return settings.getOrStore(playerId, PlayerSettings.defaults(defaultPageSize, defaultOverlayStyle));
+        return settings.getOrDefault(playerId, defaults);
+    }
+
+    /** The player's load state (see {@link PlayerDataCache.LoadState}). */
+    public PlayerDataCache.LoadState state(UUID playerId) {
+        return settings.state(playerId);
+    }
+
+    /** How many persistence failures were reported. */
+    public long failureCount() {
+        return settings.failureCount();
+    }
+
+    /** Receives persistence failures in addition to the log. */
+    public void setFailureListener(java.util.function.Consumer<PlayerDataCache.PersistenceFailure> listener) {
+        java.util.function.Consumer<PlayerDataCache.PersistenceFailure> log = PlayerFiles.logTo(logger, "settings");
+        settings.setFailureListener(listener == null ? log : log.andThen(listener));
     }
 
     /** The player's stored settings, or null when the player has no record in memory. */
@@ -142,6 +153,11 @@ public final class SettingsStore {
         settings.put(playerId, value);
     }
 
+    /** Applies a change and persists it; null when the change was queued behind a load or refused. */
+    public PlayerDataCache.MutationResult<PlayerSettings> updateResult(UUID playerId, UnaryOperator<PlayerSettings> change) {
+        return settings.mutateResult(playerId, change);
+    }
+
     /** Applies a change to the player's settings and persists the result. */
     public PlayerSettings update(UUID playerId, UnaryOperator<PlayerSettings> change) {
         if (playerId == null) {
@@ -162,26 +178,11 @@ public final class SettingsStore {
 
     /** Waits for all queued writes to land. Called on disable. */
     public void flush() {
-        try {
-            ioExecutor.submit(() -> null).get(10, TimeUnit.SECONDS);
-        } catch (Exception e) {
-            logger.log(Level.WARNING, "TofeMusic: timed out flushing settings", e);
-        }
+        PlayerFiles.flush(ioExecutor, logger, "settings");
     }
 
+    /** Lets queued writes land (up to 10 s), then stops the I/O thread. */
     public void shutdown() {
-        flush();
-        ioExecutor.shutdownNow();
-    }
-
-    private void writeFile(Path target, String content) {
-        try {
-            Files.createDirectories(directory);
-            Path temp = directory.resolve(target.getFileName() + ".tmp." + System.nanoTime());
-            Files.writeString(temp, content, StandardCharsets.UTF_8);
-            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            logger.log(Level.WARNING, "TofeMusic: failed to save settings file " + target, e);
-        }
+        PlayerFiles.shutdown(ioExecutor, logger, "settings");
     }
 }

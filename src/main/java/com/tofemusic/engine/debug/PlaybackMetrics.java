@@ -22,12 +22,17 @@ public final class PlaybackMetrics {
     private final double avgDriftS;
     private final double maxDriftS;
     private final double durationS;
+    private final int maxBacklog;
+    private final long maxBacklogAgeMs;
+    private final long droppedNotes;
+    private final long coalescedTicks;
 
     PlaybackMetrics(long tickCount, long avgTickNs, long maxTickNs, long p95TickNs, long p99TickNs,
                     long totalNotes, long maxNotesPerTick, int maxPlayers, int maxBatches,
                     long schedulerDelayMaxNs, long schedulerDelayAvgNs,
                     long dispatchDelayMaxNs, long dispatchDelayAvgNs,
-                    double avgDriftS, double maxDriftS, double durationS) {
+                    double avgDriftS, double maxDriftS, double durationS,
+                    int maxBacklog, long maxBacklogAgeMs, long droppedNotes, long coalescedTicks) {
         this.tickCount = tickCount;
         this.avgTickNs = avgTickNs;
         this.maxTickNs = maxTickNs;
@@ -44,6 +49,10 @@ public final class PlaybackMetrics {
         this.avgDriftS = avgDriftS;
         this.maxDriftS = maxDriftS;
         this.durationS = durationS;
+        this.maxBacklog = maxBacklog;
+        this.maxBacklogAgeMs = maxBacklogAgeMs;
+        this.droppedNotes = droppedNotes;
+        this.coalescedTicks = coalescedTicks;
     }
 
     public long tickCount() { return tickCount; }
@@ -62,6 +71,10 @@ public final class PlaybackMetrics {
     public double avgDriftS() { return avgDriftS; }
     public double maxDriftS() { return maxDriftS; }
     public double durationS() { return durationS; }
+    public int maxBacklog() { return maxBacklog; }
+    public long maxBacklogAgeMs() { return maxBacklogAgeMs; }
+    public long droppedNotes() { return droppedNotes; }
+    public long coalescedTicks() { return coalescedTicks; }
 
     @Override
     public String toString() {
@@ -70,12 +83,14 @@ public final class PlaybackMetrics {
                         + "totalNotes=%d, maxNotes/tick=%d, maxPlayers=%d, maxBatches=%d, "
                         + "schedDelayMax=%.1fus, schedDelayAvg=%.1fus, "
                         + "dispDelayMax=%.1fus, dispDelayAvg=%.1fus, "
-                        + "driftAvg=%.3fms, driftMax=%.3fms, duration=%.1fs}",
+                        + "driftAvg=%.3fms, driftMax=%.3fms, duration=%.1fs, "
+                        + "maxBacklog=%d, maxBacklogAgeMs=%d, droppedNotes=%d, coalescedTicks=%d}",
                 tickCount, avgTickNs / 1000.0, maxTickNs / 1000.0,
                 p95TickNs / 1000.0, p99TickNs / 1000.0,
                 totalNotes, maxNotesPerTick, maxPlayers, maxBatches,
                 schedulerDelayMaxNs / 1000.0, schedulerDelayAvgNs / 1000.0,
                 dispatchDelayMaxNs / 1000.0, dispatchDelayAvgNs / 1000.0,
-                avgDriftS * 1000.0, maxDriftS * 1000.0, durationS);
+                avgDriftS * 1000.0, maxDriftS * 1000.0, durationS,
+                maxBacklog, maxBacklogAgeMs, droppedNotes, coalescedTicks);
     }
 }

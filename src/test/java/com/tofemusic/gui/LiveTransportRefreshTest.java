@@ -6,27 +6,12 @@ import com.tofemusic.gui.menu.MenuPage;
 import com.tofemusic.gui.menu.Slots;
 import com.tofemusic.gui.menu.TransportBar;
 import com.tofemusic.gui.menu.TransportContext;
-import com.tofemusic.gui.render.IconFactory;
-import com.tofemusic.gui.render.InventoryRenderer;
-import com.tofemusic.gui.view.MainMenuView;
-import com.tofemusic.gui.view.MenuView;
-import com.tofemusic.gui.view.NowPlayingView;
-import com.tofemusic.gui.view.SettingsCategoryView;
-import com.tofemusic.gui.view.SettingsView;
-import com.tofemusic.gui.view.SongsView;
-import com.tofemusic.gui.view.StatsView;
-import com.tofemusic.model.PlaybackSession;
 import com.tofemusic.model.PlaybackState;
-import com.tofemusic.model.PlaylistRepeat;
-import com.tofemusic.model.PlaylistSnapshot;
 import com.tofemusic.model.RepeatMode;
 import com.tofemusic.test.FakePlayer;
 import org.junit.jupiter.api.Test;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -35,8 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Live transport refresh: the controller rebuilds the bar state from the live
- * session + active playlist and never touches the open screen, its page or its
+ * Live transport refresh: the controller rebuilds the bar state from the
+ * Individual service (status, repeat, progress) and never touches the open screen, its page or its
  * render token. The bar itself is a pure function of that context, so the
  * exact slot contents are asserted through {@link TransportBar}.
  */
@@ -44,25 +29,14 @@ class LiveTransportRefreshTest {
 
     private final FakePlayer fakePlayer = FakePlayer.of();
     private final GuiTestSupport.FakeMusicAPI musicAPI = new GuiTestSupport.FakeMusicAPI();
-    private final GuiTestSupport.FakePlaylistAPI playlistAPI = new GuiTestSupport.FakePlaylistAPI();
     private final GuiTestSupport.FakeFavoritesAPI favoritesAPI = new GuiTestSupport.FakeFavoritesAPI();
     private final GuiTestSupport.FakeStatsAPI statsAPI = new GuiTestSupport.FakeStatsAPI();
     private final GuiTestSupport.FakeSettingsAPI settingsAPI = new GuiTestSupport.FakeSettingsAPI();
     private final PlayerGui gui = new PlayerGui(fakePlayer.player());
-    private final GuiController controller = newController();
-
-    private GuiController newController() {
-        Map<String, MenuView> views = new LinkedHashMap<>();
-        views.put("main", new MainMenuView());
-        views.put("songs", new SongsView());
-        views.put("settings", new SettingsView());
-        views.put("settings-category", new SettingsCategoryView());
-        views.put("stats", new StatsView());
-        views.put("now-playing", new NowPlayingView());
-        return new GuiController(views, new InventoryRenderer(new IconFactory()),
-                GuiTestSupport.MESSAGES, GuiTestSupport.SETTINGS, musicAPI, playlistAPI,
-                GuiTestSupport.DIRECT, favoritesAPI, statsAPI, settingsAPI);
-    }
+    private final Phase7Fakes.FakeIndividual individual = new Phase7Fakes.FakeIndividual();
+    private final PlayerGuiController controller = Phase7Fakes.playerController(
+            Phase7Fakes.services(individual, null, null, null), musicAPI, favoritesAPI, statsAPI, settingsAPI,
+            GuiTestSupport.DIRECT);
 
     private MenuPage seed(String viewId) {
         MenuPage page = GuiTestSupport.pageFor(viewId);
@@ -76,8 +50,7 @@ class LiveTransportRefreshTest {
     @Test
     void aPlayingSessionFillsTheTransport() {
         seed("main");
-        UUID id = fakePlayer.id();
-        musicAPI.put(id, GuiTestSupport.session(id, "bad-apple", 50, PlaybackState.PLAYING));
+        individual.playing("bad-apple", PlaybackState.PLAYING, 5, 100, List.of(), 0);
 
         controller.refreshBar(fakePlayer.player(), gui);
 
@@ -87,15 +60,15 @@ class LiveTransportRefreshTest {
         assertEquals("Zun", ctx.currentArtist());
         assertEquals(5.0, ctx.positionSeconds());
         assertEquals(100.0, ctx.lengthSeconds());
-        assertFalse(ctx.playlistActive(), "direct session, not a playlist session");
+        assertFalse(ctx.playlistActive(), "Phase 7: track controls follow history/queue, not a playlist flag");
+        assertTrue(ctx.controllable(), "Individual playback is player-controlled");
         assertTrue(ctx.hasActiveSession());
     }
 
     @Test
     void aPausedSessionStaysOnScreen() {
         seed("main");
-        UUID id = fakePlayer.id();
-        musicAPI.put(id, GuiTestSupport.session(id, "bad-apple", 50, PlaybackState.PAUSED));
+        individual.playing("bad-apple", PlaybackState.PAUSED, 5, 100, List.of(), 0);
 
         controller.refreshBar(fakePlayer.player(), gui);
 
@@ -106,12 +79,12 @@ class LiveTransportRefreshTest {
     @Test
     void aStoppedSessionClearsTheTransport() {
         seed("main");
-        UUID id = fakePlayer.id();
-        musicAPI.put(id, GuiTestSupport.session(id, "bad-apple", 50, PlaybackState.PLAYING));
+        individual.playing("bad-apple", PlaybackState.PLAYING, 5, 100, List.of(), 0);
         controller.refreshBar(fakePlayer.player(), gui);
         assertEquals("bad-apple", gui.transport().currentSongId());
 
-        musicAPI.put(id, null);
+        individual.status = null;
+        individual.progress = null;
         controller.refreshBar(fakePlayer.player(), gui);
 
         assertEquals(PlaybackState.STOPPED, gui.transport().state());
@@ -119,16 +92,14 @@ class LiveTransportRefreshTest {
     }
 
     @Test
-    void anActivePlaylistEnablesTrackControls() {
+    void historyAndQueueEnableTrackControls() {
         seed("main");
-        UUID id = fakePlayer.id();
-        PlaylistSnapshot snapshot = GuiTestSupport.snapshot(id, "bad-apple", PlaybackState.PLAYING,
-                PlaylistRepeat.ALL, true);
-        playlistAPI.setActive(snapshot);
+        individual.playing("bad-apple", PlaybackState.PLAYING, 5, 100, List.of("next-song"), 1);
 
         controller.refreshBar(fakePlayer.player(), gui);
 
-        assertTrue(gui.transport().playlistActive());
+        assertTrue(gui.transport().canPrevious());
+        assertTrue(gui.transport().canNext());
         BarLayout bar = TransportBar.build(GuiTestSupport.MESSAGES, gui.transport());
         assertInstanceOf(MenuAction.PreviousTrack.class, action(bar, Slots.BAR_PREV));
         assertInstanceOf(MenuAction.NextTrack.class, action(bar, Slots.BAR_NEXT));
@@ -137,15 +108,15 @@ class LiveTransportRefreshTest {
     @Test
     void repeatIsOnOffAndTreatsTheLegacyAllModeAsOn() {
         seed("main");
-        musicAPI.repeat = RepeatMode.ALL;
+        individual.repeat = RepeatMode.ALL;
         controller.refreshBar(fakePlayer.player(), gui);
         assertTrue(gui.transport().repeatOn());
 
-        musicAPI.repeat = RepeatMode.NONE;
+        individual.repeat = RepeatMode.NONE;
         controller.refreshBar(fakePlayer.player(), gui);
         assertFalse(gui.transport().repeatOn());
 
-        musicAPI.repeat = RepeatMode.ONE;
+        individual.repeat = RepeatMode.ONE;
         controller.refreshBar(fakePlayer.player(), gui);
         assertTrue(gui.transport().repeatOn());
     }
@@ -156,13 +127,13 @@ class LiveTransportRefreshTest {
         gui.setFavoritesOnly(true);
         gui.setPage(2);
         long token = gui.renderToken();
-        UUID id = fakePlayer.id();
 
-        musicAPI.put(id, GuiTestSupport.session(id, "bad-apple", 50, PlaybackState.PLAYING));
+        individual.playing("bad-apple", PlaybackState.PLAYING, 5, 100, List.of(), 0);
         controller.refreshBar(fakePlayer.player(), gui);
-        musicAPI.put(id, GuiTestSupport.session(id, "bad-apple", 50, PlaybackState.PAUSED));
+        individual.playing("bad-apple", PlaybackState.PAUSED, 5, 100, List.of(), 0);
         controller.refreshBar(fakePlayer.player(), gui);
-        musicAPI.put(id, null);
+        individual.status = null;
+        individual.progress = null;
         controller.refreshBar(fakePlayer.player(), gui);
 
         assertEquals("songs", gui.view(), "the open screen never changes");
@@ -173,15 +144,15 @@ class LiveTransportRefreshTest {
 
     @Test
     void refreshNeverReopensTheInventory() {
-        PlayerGui strictGui = new PlayerGui(GuiTestSupport.strictPlayer(fakePlayer.id()));
+        java.util.UUID id = fakePlayer.id();
+        PlayerGui strictGui = new PlayerGui(GuiTestSupport.strictPlayer(id));
         MenuPage page = GuiTestSupport.pageFor("main");
         strictGui.setView("main");
         strictGui.setPage(page.page());
         strictGui.stack().push("main");
         strictGui.setCurrentPage(page);
 
-        UUID id = fakePlayer.id();
-        musicAPI.put(id, GuiTestSupport.session(id, "bad-apple", 50, PlaybackState.PLAYING));
+        individual.playing("bad-apple", PlaybackState.PLAYING, 5, 100, List.of(), 0);
         controller.refreshBar(GuiTestSupport.strictPlayer(id), strictGui);
 
         assertEquals(PlaybackState.PLAYING, strictGui.transport().state());

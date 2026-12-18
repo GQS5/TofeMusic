@@ -12,6 +12,7 @@ public final class Permissions {
     public static final String RELOAD = "tofemusic.reload";
     public static final String PLAYLIST = "tofemusic.playlist";
     public static final String GUI = "tofemusic.gui";
+    public static final String GUI_ADMIN = "tofemusic.gui.admin";
     public static final String ADMIN = "tofemusic.admin";
     public static final String DEV = "tofemusic.dev";
 

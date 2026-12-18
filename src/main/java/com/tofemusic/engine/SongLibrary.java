@@ -95,12 +95,13 @@ public final class SongLibrary {
         if (cached.isPresent()) {
             return CompletableFuture.completedFuture(new SongLoadResult.Loaded(cached.get()));
         }
-        return inflight.computeIfAbsent(songId, id -> {
-            CompletableFuture<SongLoadResult> load = CompletableFuture.supplyAsync(
-                    () -> loadOnWorker(id), loaderExecutor);
-            load.whenComplete((result, error) -> inflight.remove(id, load));
-            return load;
-        });
+        CompletableFuture<SongLoadResult> load = inflight.computeIfAbsent(songId,
+                id -> CompletableFuture.supplyAsync(() -> loadOnWorker(id), loaderExecutor));
+        // Registered outside computeIfAbsent: a load that already finished runs
+        // this inline, and removing the entry inside the mapping function would
+        // fail with "Recursive update" and pin the entry forever (R-12).
+        load.whenComplete((result, error) -> inflight.remove(songId, load));
+        return load;
     }
 
     /**

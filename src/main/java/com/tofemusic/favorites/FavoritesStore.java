@@ -2,17 +2,16 @@ package com.tofemusic.favorites;
 
 import com.tofemusic.storage.PlayerDataCache;
 
+import com.tofemusic.storage.PlayerFiles;
+
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -48,6 +47,7 @@ public final class FavoritesStore {
                 this::readFile,
                 () -> ConcurrentHashMap.newKeySet(),
                 this::scheduleSave);
+        this.favorites.setFailureListener(PlayerFiles.logTo(logger, "favorites"));
     }
 
     /** Synchronous load of every favorites file. Called once at enable time. */
@@ -62,6 +62,7 @@ public final class FavoritesStore {
             stream.filter(Files::isRegularFile)
                     .filter(path -> path.getFileName().toString().endsWith(".yml"))
                     .forEach(this::loadFile);
+            favorites.markScanned();
         } catch (IOException e) {
             logger.log(Level.WARNING, "TofeMusic: failed to scan favorites directory: " + directory, e);
         }
@@ -78,33 +79,27 @@ public final class FavoritesStore {
             logger.warning("TofeMusic: skipping non-player favorites file " + fileName);
             return;
         }
-        Set<String> loaded = readFile(playerId);
-        if (loaded != null) {
-            favorites.putLoaded(playerId, loaded);
+        switch (readFile(playerId)) {
+            case PlayerDataCache.LoadResult.Found<Set<String>> found -> favorites.putLoaded(playerId, found.value());
+            case PlayerDataCache.LoadResult.Corrupt<Set<String>> bad -> favorites.markCorrupt(playerId, bad.reason());
+            case PlayerDataCache.LoadResult.Failed<Set<String>> error -> favorites.markLoadFailed(playerId, error.reason());
+            case PlayerDataCache.LoadResult.NotFound<Set<String>> ignored -> { }
         }
     }
 
-    private Set<String> readFile(UUID playerId) {
-        Path path = directory.resolve(playerId + ".yml");
-        if (!Files.isRegularFile(path)) {
-            return null;
-        }
-        try {
-            String content = Files.readString(path, StandardCharsets.UTF_8);
+    private PlayerDataCache.LoadResult<Set<String>> readFile(UUID playerId) {
+        return PlayerFiles.read(directory.resolve(playerId + ".yml"), content -> {
             Set<String> set = ConcurrentHashMap.newKeySet();
             set.addAll(FavoritesYaml.deserialize(content));
             return set;
-        } catch (FavoritesFormatException | IOException e) {
-            logger.log(Level.WARNING, "TofeMusic: skipping unreadable favorites file "
-                    + path.getFileName() + ": " + (e.getMessage() == null ? e : e.getMessage()));
-            return null;
-        }
+        });
     }
 
-    private void scheduleSave(UUID playerId, Set<String> value) {
+    private void scheduleSave(UUID playerId, Set<String> value, PlayerDataCache.WriteTicket ticket) {
         Path target = directory.resolve(playerId + ".yml");
         String content = FavoritesYaml.serialize(value);
-        ioExecutor.execute(() -> writeFile(target, content));
+        ioExecutor.execute(() -> favorites.runWrite(playerId, ticket,
+                mode -> PlayerFiles.write(directory, target, content, mode, logger, "favorites")));
     }
 
     public boolean contains(UUID playerId, String songId) {
@@ -189,26 +184,27 @@ public final class FavoritesStore {
 
     /** Waits for all queued writes to land. Called on disable. */
     public void flush() {
-        try {
-            ioExecutor.submit(() -> null).get(10, TimeUnit.SECONDS);
-        } catch (Exception e) {
-            logger.log(Level.WARNING, "TofeMusic: timed out flushing favorites", e);
-        }
+        PlayerFiles.flush(ioExecutor, logger, "favorites");
     }
 
+    /** Lets queued writes land (up to 10 s), then stops the I/O thread. */
     public void shutdown() {
-        flush();
-        ioExecutor.shutdownNow();
+        PlayerFiles.shutdown(ioExecutor, logger, "favorites");
     }
 
-    private void writeFile(Path target, String content) {
-        try {
-            Files.createDirectories(directory);
-            Path temp = directory.resolve(target.getFileName() + ".tmp." + System.nanoTime());
-            Files.writeString(temp, content, StandardCharsets.UTF_8);
-            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            logger.log(Level.WARNING, "TofeMusic: failed to save favorites file " + target, e);
-        }
+    /** The player's load state (see {@link PlayerDataCache.LoadState}). */
+    public PlayerDataCache.LoadState state(UUID playerId) {
+        return favorites.state(playerId);
+    }
+
+    /** How many persistence failures were reported. */
+    public long failureCount() {
+        return favorites.failureCount();
+    }
+
+    /** Receives persistence failures in addition to the log. */
+    public void setFailureListener(java.util.function.Consumer<PlayerDataCache.PersistenceFailure> listener) {
+        java.util.function.Consumer<PlayerDataCache.PersistenceFailure> log = PlayerFiles.logTo(logger, "favorites");
+        favorites.setFailureListener(listener == null ? log : log.andThen(listener));
     }
 }

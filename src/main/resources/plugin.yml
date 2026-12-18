@@ -9,14 +9,14 @@ author: Tofe
 commands:
   music:
     description: TofeMusic player commands.
-    usage: /<command> <play|stop|pause|resume|list|info|playlist|reload|gui|toggle|help>
+    usage: /<command> <play|stop|pause|resume|list|info|playlist|reload|gui|admin|toggle|help|session|queue|next|prev|repeat|volume|speed|fade>
   musicdev:
     description: TofeMusic development and testing commands.
-    usage: /<command> <play|stop|pause|resume|info|reload> [song]
+    usage: /<command> <play|stop|pause|resume|info|reload|autotest> [song]
     permission: tofemusic.dev
   musicdisco:
-    description: Manage disco regions.
-    usage: /<command> <pos1|pos2|create|delete|toggle|playlist|list>
+    description: Retired. Disco regions are managed with /music disco.
+    usage: /music disco
     permission: tofemusic.disco
 
 permissions:
@@ -50,6 +50,29 @@ permissions:
   tofemusic.gui:
     description: Open the in-game music menu.
     default: true
+  tofemusic.gui.admin:
+    description: Open the Music Disco and Default Music administrator menu (also needs tofemusic.disco or tofemusic.default).
+    default: op
+  tofemusic.individual:
+    description: Use the Individual music module.
+    default: true
+    children:
+      tofemusic.individual.session: true
+      tofemusic.individual.queue: true
+      tofemusic.individual.control: true
+      tofemusic.individual.settings: true
+  tofemusic.individual.session:
+    description: Start, stop or inspect your own music session.
+    default: true
+  tofemusic.individual.queue:
+    description: Manage your personal song queue.
+    default: true
+  tofemusic.individual.control:
+    description: Skip to the next or previous song.
+    default: true
+  tofemusic.individual.settings:
+    description: Change volume, speed, repeat and fades.
+    default: true
   tofemusic.admin:
     description: Grants access to every TofeMusic command.
     default: op
@@ -64,9 +87,15 @@ permissions:
       tofemusic.playlist: true
       tofemusic.reload: true
       tofemusic.gui: true
+      tofemusic.gui.admin: true
+      tofemusic.individual: true
       tofemusic.disco: true
+      tofemusic.default: true
   tofemusic.disco:
     description: Manage disco regions.
+    default: op
+  tofemusic.default:
+    description: Manage the ambient default music soundtrack.
     default: op
   tofemusic.dev:
     description: Access to TofeMusic development commands.

@@ -29,6 +29,25 @@ public interface MusicAPI extends PlaybackOwner {
 
     CompletableFuture<PlaybackStartResult> play(UUID playerId, String songName, boolean loop);
 
+    /**
+     * Plays a song starting at {@code startTick} ticks (skipping earlier notes).
+     * Platforms without seek support fall back to a normal start.
+     */
+    default CompletableFuture<PlaybackStartResult> play(UUID playerId, String songName, boolean loop,
+                                                        double startTick) {
+        return play(playerId, songName, loop);
+    }
+
+    /**
+     * Like {@link #play(UUID, String, boolean, double)}; with
+     * {@code personalSpeed} false the session runs at 1.0× regardless of the
+     * listener's speed setting (shared timelines: Group and Default Music).
+     */
+    default CompletableFuture<PlaybackStartResult> play(UUID playerId, String songName, boolean loop,
+                                                        double startTick, boolean personalSpeed) {
+        return play(playerId, songName, loop, startTick);
+    }
+
     /** Starts a session for an already-parsed song on the playback owner thread. */
     Optional<PlaybackSession> play(UUID playerId, Song song, LoopPolicy loopPolicy);
 
@@ -38,6 +57,12 @@ public interface MusicAPI extends PlaybackOwner {
      * callback): the task is queued and the future completes on the owner thread.
      */
     CompletableFuture<PlaybackSession> playAsync(UUID playerId, Song song, LoopPolicy loopPolicy);
+
+    /** Seek variant of {@link #playAsync(UUID, Song, LoopPolicy)}; defaults to a normal start. */
+    default CompletableFuture<PlaybackSession> playAsync(UUID playerId, Song song, LoopPolicy loopPolicy,
+                                                         double startTick) {
+        return playAsync(playerId, song, loopPolicy);
+    }
 
     boolean pause(UUID playerId);
 
@@ -51,6 +76,34 @@ public interface MusicAPI extends PlaybackOwner {
     CompletableFuture<Boolean> resumeAsync(UUID playerId);
 
     CompletableFuture<Boolean> stopAsync(UUID playerId);
+
+    /**
+     * The player's newest playback request ticket. Capture it before a delayed
+     * action and pass it to {@link #stopIfCurrent} so the action cannot stop
+     * playback that a newer request started.
+     */
+    default long currentRequest(UUID playerId) {
+        return 0L;
+    }
+
+    /**
+     * The player left: drops their request ticket. Any start still pending for
+     * them is already obsolete and stays so.
+     */
+    default void releaseRequests(UUID playerId) {
+    }
+
+    /** Stops the player's playback only if no newer play or stop request was made since {@code ticket}. */
+    default CompletableFuture<Boolean> stopIfCurrent(UUID playerId, long ticket) {
+        return currentRequest(playerId) == ticket ? stopAsync(playerId) : CompletableFuture.completedFuture(false);
+    }
+
+    /** Stops the player's playback only while {@code sessionId} is the session playing. */
+    default CompletableFuture<Boolean> stopSession(UUID playerId, UUID sessionId) {
+        return getSessionAsync(playerId).thenCompose(current -> current.isPresent() && sessionId != null
+                && sessionId.equals(current.get().getId())
+                ? stopAsync(playerId) : CompletableFuture.completedFuture(false));
+    }
 
     void stopAll();
 

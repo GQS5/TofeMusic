@@ -33,11 +33,18 @@ public final class PlaybackProfiler {
     private long tickCount;
     private long totalTickNs;
     private long maxTickNs;
+    private long tickStartNs;
     private long notesThisTick;
     private long totalNotes;
     private long maxNotesPerTick;
     private int maxPlayers;
     private int maxBatches;
+
+    // ---- backlog / pressure counters ----
+    private int maxBacklog;
+    private long maxBacklogAgeNs;
+    private long droppedNotes;
+    private long coalescedTicks;
 
     // ---- phase timings ----
     private long advanceAllStartNs;
@@ -117,6 +124,14 @@ public final class PlaybackProfiler {
         schedulerFireNs = System.nanoTime();
     }
 
+    /** A scheduled tick was skipped because the engine was still busy; no song time is lost. */
+    public void markTickCoalesced() {
+        if (logger == null) {
+            return;
+        }
+        coalescedTicks++;
+    }
+
     // ------------------------------------------------------
     // Tick-level hooks (called from PlaybackEngine)
     // ------------------------------------------------------
@@ -126,13 +141,20 @@ public final class PlaybackProfiler {
             return;
         }
         notesThisTick = 0;
+        tickStartNs = System.nanoTime();
     }
 
     public void endTick(int notesPlayedThisTick, int activeSessions) {
         if (logger == null) {
             return;
         }
-        tickCount++;
+        // The production path records the real tick duration here; before this
+        // fix only the offline recordTick() seam ever filled totalTickNs, so
+        // avg/max/p95/p99 were always zero in a live server.
+        if (tickStartNs != 0) {
+            recordTickTiming(System.nanoTime() - tickStartNs);
+            tickStartNs = 0;
+        }
         notesThisTick += notesPlayedThisTick;
         totalNotes += notesThisTick;
 
@@ -246,13 +268,26 @@ public final class PlaybackProfiler {
 
     /**
      * Registers a completed tick with explicit timing for offline (test)
-     * use.  Meant for deterministic test profilers that simulate ticks
+     * use. Meant for deterministic test profilers that simulate ticks
      * without calling the sub-phase hooks.
      */
     void recordTick(long tickNanos, int notesCollected, int activeSessions) {
         if (logger == null) {
             return;
         }
+        recordTickTiming(tickNanos);
+        notesThisTick = notesCollected;
+        totalNotes += notesCollected;
+        if (notesCollected > maxNotesPerTick) {
+            maxNotesPerTick = notesCollected;
+        }
+        if (activeSessions > maxPlayers) {
+            maxPlayers = activeSessions;
+        }
+    }
+
+    /** Shared timing accumulator for both the live tick and the offline seam. */
+    private void recordTickTiming(long tickNanos) {
         tickCount++;
         totalTickNs += tickNanos;
         if (tickNanos > maxTickNs) {
@@ -265,14 +300,37 @@ public final class PlaybackProfiler {
             tickRing[tickRingPos] = tickNanos;
             tickRingPos = (tickRingPos + 1) % RING_SIZE;
         }
-        notesThisTick = notesCollected;
-        totalNotes += notesCollected;
-        if (notesCollected > maxNotesPerTick) {
-            maxNotesPerTick = notesCollected;
+    }
+
+    /** Largest backlog (queued notes for one player) seen since the last report. */
+    public void recordBacklog(int pendingNotes) {
+        if (logger == null) {
+            return;
         }
-        if (activeSessions > maxPlayers) {
-            maxPlayers = activeSessions;
+        if (pendingNotes > maxBacklog) {
+            maxBacklog = pendingNotes;
         }
+    }
+
+    /**
+     * Age of the oldest queued note, from a monotonic clock. Musical ticks are
+     * not usable here because a loop wrap resets them.
+     */
+    public void recordBacklogAge(long ageNanos) {
+        if (logger == null || ageNanos <= 0) {
+            return;
+        }
+        if (ageNanos > maxBacklogAgeNs) {
+            maxBacklogAgeNs = ageNanos;
+        }
+    }
+
+    /** Notes dropped because a backlog exceeded its hard cap. */
+    public void recordDroppedNotes(int dropped) {
+        if (logger == null || dropped <= 0) {
+            return;
+        }
+        droppedNotes += dropped;
     }
 
     // ------------------------------------------------------
@@ -333,7 +391,8 @@ public final class PlaybackProfiler {
                 totalNotes, maxNotesPerTick, maxPlayers, maxBatches,
                 maxSchedulerDelayNs, schedAvg,
                 maxDispatchDelayNs.get(), dispAvg,
-                avgDrift, maxDriftS, duration);
+                avgDrift, maxDriftS, duration,
+                maxBacklog, maxBacklogAgeNs / 1_000_000L, droppedNotes, coalescedTicks);
     }
 
     // ------------------------------------------------------
@@ -341,7 +400,8 @@ public final class PlaybackProfiler {
     // ------------------------------------------------------
 
     private static PlaybackMetrics emptyMetrics() {
-        return new PlaybackMetrics(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0);
+        return new PlaybackMetrics(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0,
+                0, 0, 0, 0);
     }
 
     private long[] sortedTickRing() {
@@ -382,16 +442,19 @@ public final class PlaybackProfiler {
         logger.info(String.format(Locale.ROOT,
                 "TofeMusic Profiler [periodic report] ticks=%d avgTick=%.1fus maxTick=%.1fus "
                         + "driftAvg=%.3fms driftMax=%.3fms maxNotes/tick=%d "
-                        + "maxSchedDelay=%.1fus maxDispDelay=%.1fus",
+                        + "maxSchedDelay=%.1fus maxDispDelay=%.1fus "
+                        + "maxBacklog=%d maxBacklogAgeMs=%d droppedNotes=%d coalescedTicks=%d",
                 tickCount, avgTick / 1000.0, maxTickNs / 1000.0,
                 avgDrift * 1000.0, maxDriftS * 1000.0,
                 maxNotesPerTick,
-                maxSchedulerDelayNs / 1000.0, maxDispatchDelayNs.get() / 1000.0));
+                maxSchedulerDelayNs / 1000.0, maxDispatchDelayNs.get() / 1000.0,
+                maxBacklog, maxBacklogAgeNs / 1_000_000L, droppedNotes, coalescedTicks));
     }
 
     private void resetRapidCounters() {
-        totalTickNs = 0;
-        maxTickNs = 0;
+        // Tick count, total/max tick time and the ring buffer stay cumulative:
+        // the ring is already a sliding window, and resetting the totals while
+        // keeping tickCount made avgTick wrong after the first report.
         maxNotesPerTick = 0;
         maxSchedulerDelayNs = 0;
         totalSchedulerDelayNs = 0;
@@ -410,7 +473,9 @@ public final class PlaybackProfiler {
         maxDispatchBatchNs = 0;
         totalPlayBatchNs = 0;
         maxPlayBatchNs = 0;
-        tickRingPos = 0;
-        tickRingFill = 0;
+        maxBacklog = 0;
+        maxBacklogAgeNs = 0;
+        droppedNotes = 0;
+        coalescedTicks = 0;
     }
 }

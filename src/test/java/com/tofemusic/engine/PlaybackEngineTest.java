@@ -2,6 +2,7 @@ package com.tofemusic.engine;
 
 import com.tofemusic.api.PlaybackListener;
 import com.tofemusic.model.LoopPolicy;
+import com.tofemusic.model.Note;
 import com.tofemusic.model.PlaybackSession;
 import com.tofemusic.model.PlaybackState;
 import com.tofemusic.model.Song;
@@ -11,6 +12,7 @@ import com.tofemusic.settings.SettingsAPI;
 import com.tofemusic.test.TestSongs;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -118,21 +120,113 @@ class PlaybackEngineTest {
     }
 
     @Test
-    void catchUpIsCappedToPreventBursts() {
+    void aStallDrainsTheBacklogInOrderInsteadOfBursting() {
         PlaybackEngine engine = newEngine();
-        Song song = TestSongs.syntheticSong("catchup", 100, 20.0);
+        Song song = TestSongs.syntheticSong("stall", 100, 20.0);
         engine.play(PID, song, LoopPolicy.disabled());
 
         engine.advanceAll(5.0);
         int afterStall = player.count.getOrDefault(PID, 0);
-        assertTrue(afterStall > 0, "some notes still play after a stall");
-        assertTrue(afterStall <= PlaybackEngine.MAX_CATCHUP_TICKS + 1,
+        assertTrue(afterStall > 0, "some notes play after a stall");
+        assertTrue(afterStall <= PlaybackEngine.MAX_NOTES_PER_TICK,
                 "no uncontrolled burst after a 5s stall: " + afterStall);
+        assertTrue(engine.pendingNoteCount() > 0, "the rest waits in the backlog");
 
-        engine.advanceAll(2.0);
-        engine.advanceAll(2.0);
-        assertEquals(100, player.count.getOrDefault(PID, 0), "all notes eventually play");
+        for (int i = 0; i < 20; i++) {
+            engine.advanceAll(0);
+        }
+        assertEquals(100, player.count.getOrDefault(PID, 0), "every note is eventually sent");
+        assertEquals(0, engine.pendingNoteCount(), "the backlog is empty afterwards");
         assertTrue(engine.getSession(PID).isEmpty());
+    }
+
+    @Test
+    void denseStallKeepsEveryNoteInPlaybackOrder() {
+        PlaybackEngine engine = newEngine();
+        Song song = TestSongs.syntheticSong("dense", 100, 20.0);
+        engine.play(PID, song, LoopPolicy.disabled());
+
+        engine.advanceAll(5.0);
+        for (int i = 0; i < 20; i++) {
+            engine.advanceAll(0);
+        }
+
+        assertEquals(100, player.allNotes.size(), "no note is lost");
+        for (int i = 1; i < player.allNotes.size(); i++) {
+            assertTrue(player.allNotes.get(i).tick() >= player.allNotes.get(i - 1).tick(),
+                    "notes stay in musical order at index " + i);
+        }
+    }
+
+    @Test
+    void multipleSessionsDrainTheirOwnBacklogs() {
+        PlaybackEngine engine = newEngine();
+        UUID other = UUID.randomUUID();
+        engine.play(PID, TestSongs.syntheticSong("first", 100, 20.0), LoopPolicy.disabled());
+        engine.play(other, TestSongs.syntheticSong("second", 100, 20.0), LoopPolicy.disabled());
+
+        engine.advanceAll(5.0);
+        for (int i = 0; i < 20; i++) {
+            engine.advanceAll(0);
+        }
+
+        assertEquals(100, player.count.getOrDefault(PID, 0));
+        assertEquals(100, player.count.getOrDefault(other, 0));
+    }
+
+    @Test
+    void stoppingASessionDropsItsBacklog() {
+        PlaybackEngine engine = newEngine();
+        Song song = TestSongs.syntheticSong("stop-backlog", 100, 20.0);
+        engine.play(PID, song, LoopPolicy.disabled());
+
+        engine.advanceAll(5.0);
+        int beforeStop = player.count.getOrDefault(PID, 0);
+        assertTrue(engine.pendingNoteCount() > 0);
+
+        engine.stop(PID);
+        for (int i = 0; i < 20; i++) {
+            engine.advanceAll(0);
+        }
+
+        assertEquals(beforeStop, player.count.getOrDefault(PID, 0),
+                "a stopped session never plays late notes");
+        assertEquals(0, engine.pendingNoteCount());
+    }
+
+    @Test
+    void jitteryTickDeltasNeitherLoseNorDuplicateNotes() {
+        PlaybackEngine engine = newEngine();
+        Song song = TestSongs.syntheticSong("jitter", 100, 20.0);
+        engine.play(PID, song, LoopPolicy.disabled());
+
+        double[] deltas = {0.021, 0.079, 0.5, 0.003, 0.397, 1.0, 0.5, 2.5};
+        for (double delta : deltas) {
+            engine.advanceAll(delta);
+        }
+        for (int i = 0; i < 20; i++) {
+            engine.advanceAll(0);
+        }
+
+        assertEquals(100, player.allNotes.size(), "each note plays exactly once");
+        java.util.Set<Integer> ticks = new java.util.HashSet<>();
+        for (Note note : player.allNotes) {
+            assertTrue(ticks.add(note.tick()), "duplicate note at tick " + note.tick());
+        }
+        assertEquals(100, ticks.size());
+    }
+
+    @Test
+    void backlogIsBoundedAndDropsAreCounted() {
+        PlaybackEngine engine = newEngine();
+        Song song = TestSongs.syntheticSong("huge-stall", 5000, 20.0);
+        engine.play(PID, song, LoopPolicy.disabled());
+
+        engine.advanceAll(250.0);
+
+        assertTrue(engine.pendingNoteCount() <= PlaybackEngine.MAX_PENDING_NOTES,
+                "memory stays bounded: " + engine.pendingNoteCount());
+        assertTrue(engine.droppedNotes() > 0, "overflow is counted, never silent");
     }
 
     @Test
@@ -311,6 +405,148 @@ class PlaybackEngineTest {
         assertEquals(6, player.count.getOrDefault(PID, 0), "song2 plays at same 2× speed");
     }
 
+    @Test
+    void notesNeverPlayBeforeTheirTick() {
+        PlaybackEngine engine = newEngine();
+        Song song = TestSongs.syntheticSong("early", 100, 10.0);
+        engine.play(PID, song, LoopPolicy.disabled());
+
+        engine.advanceAll(1.0); // position 10
+
+        assertFalse(player.allNotes.isEmpty());
+        for (Note note : player.allNotes) {
+            assertTrue(note.tick() <= 10.0, "note " + note.tick() + " played before its tick");
+        }
+    }
+
+    @Test
+    void playAtSkipsEarlierNotesAndStartsAtThePosition() {
+        PlaybackEngine engine = newEngine();
+        Song song = TestSongs.syntheticSong("seek", 100, 10.0);
+        engine.playAt(PID, song, LoopPolicy.disabled(), 40.0);
+
+        PlaybackSession session = engine.getSession(PID).orElseThrow();
+        assertEquals(40.0, session.getPositionTicks(), 1e-9, "the session starts at the seek point");
+
+        engine.advanceAll(1.0);
+
+        assertFalse(player.allNotes.isEmpty(), "later notes play");
+        for (Note note : player.allNotes) {
+            assertTrue(note.tick() > 40, "note " + note.tick() + " from before the seek point replayed");
+        }
+    }
+
+    @Test
+    void playAtClampsToTheSongLength() {
+        PlaybackEngine engine = newEngine();
+        Song song = TestSongs.syntheticSong("seek-clamp", 100, 10.0);
+        engine.playAt(PID, song, LoopPolicy.disabled(), 10_000);
+        assertEquals(99.0, engine.getSession(PID).orElseThrow().getPositionTicks(), 1e-9);
+    }
+
+    @Test
+    void aStallDoesNotSlowTheSongClock() {
+        PlaybackEngine engine = newEngine();
+        Song song = TestSongs.syntheticSong("clock", 1000, 20.0);
+        engine.play(PID, song, LoopPolicy.disabled());
+
+        engine.advanceAll(5.0);
+
+        assertEquals(100.0, engine.getSession(PID).orElseThrow().getPositionTicks(), 1e-9,
+                "the song clock stays on wall time");
+        assertTrue(engine.pendingNoteCount() > 0, "the backlog is late, not the clock");
+    }
+
+    @Test
+    void stoppingASessionCancelsPendingSoundTasks() {
+        PlaybackEngine engine = newEngine();
+        engine.play(PID, TestSongs.syntheticSong("cancel", 100, 20.0), LoopPolicy.disabled());
+        engine.advanceAll(5.0);
+
+        engine.stop(PID);
+
+        assertTrue(player.cancelled.contains(PID),
+                "the note player is told to drop queued sound batches");
+    }
+
+    @Test
+    void sustainedLoadAtTheDrainCeilingStaysBounded() {
+        PlaybackEngine engine = newEngine();
+        // 50 notes per engine tick is below the 64-note hard drain ceiling.
+        Song dense = denseSong("below-ceiling", 200, 50);
+        engine.play(PID, dense, LoopPolicy.disabled());
+
+        for (int i = 0; i < 100; i++) {
+            engine.advanceAll(0.05);
+        }
+
+        assertTrue(engine.pendingNoteCount() <= PlaybackEngine.MAX_PENDING_NOTES,
+                "backlog stays bounded: " + engine.pendingNoteCount());
+        assertEquals(0, engine.droppedNotes(), "below the ceiling nothing is dropped");
+    }
+
+    @Test
+    void productionAboveTheDrainCeilingGrowsThenDrops() {
+        PlaybackEngine engine = newEngine();
+        // 100 notes per engine tick exceeds the hard 64-note drain ceiling, so
+        // the backlog must grow by roughly 36 notes per tick until the cap.
+        Song dense = denseSong("above-ceiling", 400, 100);
+        engine.play(PID, dense, LoopPolicy.disabled());
+
+        for (int i = 0; i < 20; i++) {
+            engine.advanceAll(0.05);
+        }
+        int early = engine.pendingNoteCount();
+        for (int i = 0; i < 60; i++) {
+            engine.advanceAll(0.05);
+        }
+        int later = engine.pendingNoteCount();
+
+        assertTrue(later > early, "the backlog grows while production exceeds the ceiling: "
+                + early + " -> " + later);
+        assertTrue(engine.droppedNotes() == 0, "still below the cap after 80 ticks");
+
+        for (int i = 0; i < 200; i++) {
+            engine.advanceAll(0.05);
+        }
+        assertTrue(engine.pendingNoteCount() <= PlaybackEngine.MAX_PENDING_NOTES);
+        assertTrue(engine.droppedNotes() > 0, "the 4096 cap is reached and drops are counted");
+    }
+
+    @Test
+    void backlogAgeUsesTheMonotonicClock() throws Exception {
+        PlaybackEngine engine = newEngine();
+        com.tofemusic.engine.debug.PlaybackProfiler profiler =
+                com.tofemusic.engine.debug.PlaybackProfiler.enabled(
+                        java.util.logging.Logger.getLogger("backlog-age-test"));
+        engine.setProfiler(profiler);
+        engine.play(PID, TestSongs.syntheticSong("age", 1000, 20.0), LoopPolicy.disabled());
+
+        engine.advanceAll(5.0);
+        assertTrue(engine.pendingNoteCount() > 0);
+        Thread.sleep(10);
+        engine.advanceAll(0);
+
+        assertTrue(profiler.snapshot().maxBacklogAgeMs() >= 1,
+                "the oldest queued note's age is measured, was "
+                        + profiler.snapshot().maxBacklogAgeMs() + "ms");
+    }
+
+    /** A song with {@code notesPerTick} notes on every tick, for sustained-pressure tests. */
+    private static Song denseSong(String id, int lengthTicks, int notesPerTick) {
+        List<Note> notes = new java.util.ArrayList<>();
+        for (int tick = 0; tick < lengthTicks; tick++) {
+            for (int n = 0; n < notesPerTick; n++) {
+                notes.add(new Note(0, 45, 0, 1.0f, 0.0f, tick));
+            }
+        }
+        com.tofemusic.model.Layer layer = new com.tofemusic.model.Layer("dense", 1.0f, 0.0f, notes);
+        com.tofemusic.model.SongMetadata meta = new com.tofemusic.model.SongMetadata(
+                "dense", "smoke", "", "", 20.0, 4, false, 0, 0, 5);
+        return new Song(id, meta, com.tofemusic.model.TempoMap.constant(20.0), lengthTicks,
+                List.of(layer), List.of());
+    }
+
     // --- Helpers ---
 
     private static SettingsAPI fixedSpeed(UUID playerId, double speed) {
@@ -351,6 +587,14 @@ class PlaybackEngineTest {
         @Override
         public PlayerSettings previous(UUID playerId, SettingKey key) {
             return getSettings(playerId).previous(key);
+        }
+
+        @Override
+        public PlayerSettings update(UUID playerId, java.util.function.UnaryOperator<PlayerSettings> change) {
+            if (this.playerId.equals(playerId)) {
+                speed = change.apply(getSettings(playerId)).playbackSpeed();
+            }
+            return getSettings(playerId);
         }
     }
 }

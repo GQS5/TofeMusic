@@ -112,10 +112,20 @@ public final class MenuPage {
         private int page = 1;
         private int pages = 1;
         private final Map<Integer, MenuSlot> slots = new HashMap<>();
+        private boolean playerBar = true;
 
         public Builder(String id, String parentId) {
             this.id = id;
             this.parentId = parentId;
+        }
+
+        /**
+         * Marks an administrator page: it has no personal player bar, so the
+         * bar invariant is not enforced. Player pages never call this.
+         */
+        public Builder withoutPlayerBar() {
+            this.playerBar = false;
+            return this;
         }
 
         public Builder state(PageState state) {
@@ -236,7 +246,9 @@ public final class MenuPage {
         }
 
         Map<Integer, MenuSlot> buildSlots() {
-            requireBar();
+            if (playerBar) {
+                requireBar();
+            }
             for (int i = 0; i < Slots.SIZE; i++) {
                 slots.putIfAbsent(i, fillerSlot(i));
             }

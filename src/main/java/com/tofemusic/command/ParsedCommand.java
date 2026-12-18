@@ -8,7 +8,7 @@ import java.util.Map;
  * to render a friendly failure.
  */
 public sealed interface ParsedCommand permits ParsedCommand.Play, ParsedCommand.Stop, ParsedCommand.Pause,
-        ParsedCommand.Resume, ParsedCommand.List, ParsedCommand.Info, ParsedCommand.Reload, ParsedCommand.Gui,
+        ParsedCommand.Resume, ParsedCommand.List, ParsedCommand.Info, ParsedCommand.Reload, ParsedCommand.Gui, ParsedCommand.AdminGui,
         ParsedCommand.Help, ParsedCommand.Playlist, ParsedCommand.Error, ParsedCommand.Toggle {
 
     record Play(String song) implements ParsedCommand {
@@ -33,6 +33,10 @@ public sealed interface ParsedCommand permits ParsedCommand.Play, ParsedCommand.
     }
 
     record Gui() implements ParsedCommand {
+    }
+
+    /** {@code /music admin}: the Music Disco and Default Music administrator menu. */
+    record AdminGui() implements ParsedCommand {
     }
 
     record Help(String topic) implements ParsedCommand {
@@ -81,6 +85,10 @@ public sealed interface ParsedCommand permits ParsedCommand.Play, ParsedCommand.
 
     static Gui gui() {
         return new Gui();
+    }
+
+    static AdminGui adminGui() {
+        return new AdminGui();
     }
 
     static Help help() {

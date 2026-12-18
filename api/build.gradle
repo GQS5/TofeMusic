@@ -1,0 +1,88 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+group = 'com.tofemusic'
+// The API artifact version is the API version (see ApiVersion.CURRENT), not
+// the plugin version.
+version = '1.0.0'
+
+base {
+    archivesName = 'TofeMusic-API'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+    withSourcesJar()
+    withJavadocJar()
+}
+
+repositories {
+    mavenCentral()
+}
+
+// Deliberately no implementation or compileOnly dependencies: the public
+// contracts depend on the JDK only. Adding one here is a boundary change that
+// must be reviewed (see docs/API_VERSIONING.md).
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+javadoc {
+    options.encoding = 'UTF-8'
+    options.addStringOption('Xdoclint:none', '-quiet')
+}
+
+test {
+    useJUnitPlatform()
+}
+
+// Build-time boundary check: every import in the API sources must be a JDK
+// type or another public API type. The compile classpath already has nothing
+// else on it; this task makes the rule explicit and gives a readable error.
+tasks.register('verifyApiBoundary') {
+    group = 'verification'
+    description = 'Fails when a public API source imports anything outside java.* or com.tofemusic.api.v1.'
+    def sources = fileTree('src/main/java') { include '**/*.java' }
+    inputs.files(sources)
+    doLast {
+        def allowed = ~/^import\s+(static\s+)?(java\.|com\.tofemusic\.api\.v1\.)/
+        def violations = []
+        sources.each { File file ->
+            file.eachLine { String line, int number ->
+                def trimmed = line.trim()
+                if (trimmed.startsWith('import ') && !(trimmed ==~ /${allowed.pattern()}.*/)) {
+                    violations << "${file.name}:${number}: ${trimmed}"
+                }
+                if (trimmed.startsWith('package ') && !trimmed.startsWith('package com.tofemusic.api.v1')) {
+                    violations << "${file.name}:${number}: ${trimmed}"
+                }
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new GradleException('Public API boundary violated:\n' + violations.join('\n'))
+        }
+    }
+}
+
+check.dependsOn tasks.named('verifyApiBoundary')
+compileJava.dependsOn tasks.named('verifyApiBoundary')
+
+// Local publication only. No remote repository or credentials are configured;
+// publishing anywhere else needs an explicit, authorized release step.
+publishing {
+    publications {
+        api(MavenPublication) {
+            artifactId = 'tofemusic-api'
+            from components.java
+        }
+    }
+}

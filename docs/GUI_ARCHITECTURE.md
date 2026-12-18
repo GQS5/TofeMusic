@@ -1,5 +1,11 @@
 # TofeMusic GUI Architecture
 
+> **Phase 7:** the GUI now runs on a session/holder framework and drives
+> playback only through module services. See [PHASE7_GUI.md](PHASE7_GUI.md)
+> for the framework, the action and lifecycle contract and the thread rules;
+> this document keeps the screen design. `GuiController` described below was
+> replaced by `PlayerGuiController` (and `AdminGuiController` for admins).
+
 ## Current design (v0.9.0)
 
 The player GUI is a small set of screens built on the same 54-slot frame.

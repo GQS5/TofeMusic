@@ -34,4 +34,14 @@ public final class FoliaPlatformScheduler implements PlatformScheduler {
                 ignored -> task.run(),
                 retired);
     }
+
+    @Override
+    public Task runOnEntityLater(Entity entity, long delayTicks, Runnable task, Runnable retired) {
+        var scheduledTask = entity.getScheduler().runDelayed(plugin,
+                ignored -> task.run(),
+                retired,
+                Math.max(1L, delayTicks));
+        return scheduledTask == null ? () -> {
+        } : scheduledTask::cancel;
+    }
 }

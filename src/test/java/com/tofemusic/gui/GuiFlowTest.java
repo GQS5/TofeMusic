@@ -1,31 +1,18 @@
 package com.tofemusic.gui;
 
+import com.tofemusic.api.SongLoadResult;
 import com.tofemusic.gui.menu.MenuAction;
 import com.tofemusic.gui.menu.MenuPage;
-import com.tofemusic.gui.render.IconFactory;
-import com.tofemusic.gui.render.InventoryRenderer;
-import com.tofemusic.gui.view.MainMenuView;
-import com.tofemusic.gui.view.MenuView;
-import com.tofemusic.gui.view.NowPlayingView;
 import com.tofemusic.gui.view.SettingsCategory;
-import com.tofemusic.gui.view.SettingsCategoryView;
-import com.tofemusic.gui.view.SettingsView;
-import com.tofemusic.gui.view.SongsView;
-import com.tofemusic.gui.view.StatsView;
 import com.tofemusic.model.PlaybackState;
-import com.tofemusic.model.PlaylistRepeat;
-import com.tofemusic.model.PlaylistSnapshot;
 import com.tofemusic.model.RepeatMode;
 import com.tofemusic.settings.SettingKey;
 import com.tofemusic.stats.PlayerStats;
 import com.tofemusic.test.FakePlayer;
 import org.junit.jupiter.api.Test;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -38,30 +25,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Controller-level flows over the headless harness: navigation, favorites,
  * playback, repeat, settings, live statistics, the now-playing queue and stale
  * async render protection.
+ *
+ * <p>Phase 7: every playback action goes through the Individual service
+ * (never the MusicAPI play path or the playlist backend), so the playback
+ * flows assert the service calls.</p>
  */
 class GuiFlowTest {
 
     private final FakePlayer fakePlayer = FakePlayer.of();
     private final GuiTestSupport.FakeMusicAPI musicAPI = new GuiTestSupport.FakeMusicAPI();
-    private final GuiTestSupport.FakePlaylistAPI playlistAPI = new GuiTestSupport.FakePlaylistAPI();
     private final GuiTestSupport.FakeFavoritesAPI favoritesAPI = new GuiTestSupport.FakeFavoritesAPI();
     private final GuiTestSupport.FakeStatsAPI statsAPI = new GuiTestSupport.FakeStatsAPI();
     private final GuiTestSupport.FakeSettingsAPI settingsAPI = new GuiTestSupport.FakeSettingsAPI();
+    private final Phase7Fakes.FakeIndividual individual = new Phase7Fakes.FakeIndividual();
     private final PlayerGui gui = new PlayerGui(fakePlayer.player());
-    private final GuiController controller = newController();
-
-    private GuiController newController() {
-        Map<String, MenuView> views = new LinkedHashMap<>();
-        views.put("main", new MainMenuView());
-        views.put("songs", new SongsView());
-        views.put("settings", new SettingsView());
-        views.put("settings-category", new SettingsCategoryView());
-        views.put("stats", new StatsView());
-        views.put("now-playing", new NowPlayingView());
-        return new GuiController(views, new InventoryRenderer(new IconFactory()),
-                GuiTestSupport.MESSAGES, GuiTestSupport.SETTINGS, musicAPI, playlistAPI,
-                GuiTestSupport.DIRECT, favoritesAPI, statsAPI, settingsAPI);
-    }
+    private final PlayerGuiController controller = Phase7Fakes.playerController(
+            Phase7Fakes.services(individual, null, null, null), musicAPI, favoritesAPI, statsAPI, settingsAPI,
+            GuiTestSupport.DIRECT);
 
     private MenuPage seed(String viewId) {
         MenuPage page = GuiTestSupport.pageFor(viewId);
@@ -104,53 +84,50 @@ class GuiFlowTest {
     }
 
     @Test
-    void playingASongForwardsTheRepeatStateAsTheLoopFlag() {
+    void playingASongGoesThroughTheIndividualService() {
         seed("songs");
-        musicAPI.repeat = RepeatMode.ONE;
         click(new MenuAction.PlaySong("song-0"));
 
-        assertEquals("song-0", musicAPI.playedSong);
-        assertTrue(musicAPI.playedLoop, "repeat on means the played song loops");
+        assertEquals(List.of("play:song-0"), individual.calls);
         assertFalse(fakePlayer.sentMessages().isEmpty(), "the player gets feedback");
+        assertNull(musicAPI.playedSong, "the GUI never plays through the MusicAPI directly");
     }
 
     @Test
-    void playingASongWithoutRepeatDoesNotLoop() {
+    void shiftClickQueuesASongThroughTheIndividualService() {
         seed("songs");
-        musicAPI.repeat = RepeatMode.NONE;
-        click(new MenuAction.PlaySong("song-1"));
+        click(new MenuAction.EnqueueSong("song-1"));
 
-        assertEquals("song-1", musicAPI.playedSong);
-        assertFalse(musicAPI.playedLoop);
+        assertEquals(List.of("enqueue:song-1"), individual.calls);
+        assertTrue(fakePlayer.sentMessages().get(0).contains("song-1"), fakePlayer.sentMessages().toString());
     }
 
     @Test
     void repeatActionIsASingleOnOffToggle() {
         seed("main");
-        assertEquals(RepeatMode.NONE, musicAPI.repeat);
+        assertEquals(RepeatMode.NONE, individual.repeat);
 
         click(new MenuAction.Repeat());
-        assertEquals(RepeatMode.ONE, musicAPI.repeat, "off -> on");
+        assertEquals(RepeatMode.ONE, individual.repeat, "off -> on");
 
         click(new MenuAction.Repeat());
-        assertEquals(RepeatMode.NONE, musicAPI.repeat, "on -> off");
+        assertEquals(RepeatMode.NONE, individual.repeat, "on -> off");
     }
 
     @Test
     void repeatActionTreatsTheLegacyAllModeAsOn() {
         seed("main");
-        musicAPI.repeat = RepeatMode.ALL;
+        individual.repeat = RepeatMode.ALL;
         click(new MenuAction.Repeat());
-        assertEquals(RepeatMode.NONE, musicAPI.repeat);
+        assertEquals(RepeatMode.NONE, individual.repeat);
     }
 
     @Test
-    void nextAndPreviousTrackReachThePlaylistBackend() {
+    void nextAndPreviousTrackReachTheIndividualService() {
         seed("main");
         click(new MenuAction.NextTrack());
         click(new MenuAction.PreviousTrack());
-        assertEquals(1, playlistAPI.nextCalls);
-        assertEquals(1, playlistAPI.previousCalls);
+        assertEquals(List.of("next", "previous"), individual.calls);
     }
 
     @Test
@@ -171,8 +148,7 @@ class GuiFlowTest {
         seed("stats");
         statsAPI.stats = new PlayerStats(3_600_000, 12, "bad-apple", 4, "Zun",
                 List.of("a"), Map.of(), PlayerStats.CurrentPlayback.none());
-        UUID id = fakePlayer.id();
-        musicAPI.put(id, GuiTestSupport.session(id, "bad-apple", 50, PlaybackState.PLAYING));
+        individual.playing("bad-apple", PlaybackState.PLAYING, 5, 100, List.of(), 0);
 
         click(new MenuAction.Refresh());
 
@@ -184,28 +160,26 @@ class GuiFlowTest {
     }
 
     @Test
-    void nowPlayingScreenShowsTheActivePlaylistQueue() {
+    void nowPlayingScreenShowsTheIndividualQueue() {
         seed("now-playing");
-        UUID id = fakePlayer.id();
-        PlaylistSnapshot snapshot = GuiTestSupport.snapshot(id, "bad-apple", PlaybackState.PLAYING,
-                PlaylistRepeat.ALL, true);
-        playlistAPI.setActive(snapshot);
-        musicAPI.put(id, GuiTestSupport.session(id, "bad-apple", 50, PlaybackState.PLAYING));
+        individual.playing("bad-apple", PlaybackState.PLAYING, 5, 100, List.of("second", "third"), 1);
 
         click(new MenuAction.Refresh());
 
         MenuPage page = gui.currentPage();
         assertEquals("now-playing", page.id());
         String all = page.slots().toString();
-        assertTrue(all.contains("Roadtrip"), "queue names the playlist: " + all);
-        assertTrue(all.contains("1. bad-apple"), "queue lists entries in order: " + all);
+        assertTrue(all.contains("bad-apple"), "hero names the current song: " + all);
+        assertTrue(all.contains("1. second"), "queue lists entries in order: " + all);
+        assertTrue(all.contains("2. third"), "queue lists entries in order: " + all);
     }
 
     @Test
     void aStaleAsyncRenderIsIgnored() {
+        musicAPI.songs = List.of("song-0", "song-1");
+        CompletableFuture<SongLoadResult> pending = new CompletableFuture<>();
+        musicAPI.pendingLoad = pending;
         seed("songs");
-        CompletableFuture<Optional<com.tofemusic.model.PlaybackSession>> pending = new CompletableFuture<>();
-        musicAPI.asyncSession = pending;
 
         click(new MenuAction.Refresh());
         MenuPage loading = gui.currentPage();
@@ -213,7 +187,7 @@ class GuiFlowTest {
 
         long staleToken = gui.renderToken();
         gui.invalidateRender();
-        pending.complete(Optional.empty());
+        pending.complete(new SongLoadResult.Loaded(GuiTestSupport.song("song-0")));
 
         assertFalse(gui.matchesToken(staleToken), "the stale render must not apply");
         assertSame(loading, gui.currentPage(), "the stale future never wrote a page");

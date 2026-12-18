@@ -57,3 +57,22 @@ playback:
     enabled: true
     # Duration of the fade effect in milliseconds.
     duration: 2000
+
+modules:
+  # Exactly one music mode must be enabled. Enabling both (or neither) stops
+  # the plugin at startup with a clear configuration error.
+  individual:
+    enabled: true
+  group:
+    enabled: false
+
+storage:
+  # Root of the shared module storage, relative to the plugin data folder.
+  directory: "data"
+
+group:
+  # Item used to select Music Disco region corners (Bukkit material name).
+  selection-item: BLAZE_ROD
+  # Safety limits for Music Disco regions.
+  max-regions: 100
+  max-region-volume: 1000000

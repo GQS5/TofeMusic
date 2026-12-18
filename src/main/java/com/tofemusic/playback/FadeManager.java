@@ -106,7 +106,10 @@ public final class FadeManager implements PlaybackListener {
     }
 
     public void scheduleAfterFade(UUID playerId, Runnable action) {
-        if (!config.fadeEnabled() || playerId == null || action == null) {
+        if (action == null) {
+            return;
+        }
+        if (!config.fadeEnabled() || playerId == null) {
             action.run();
             return;
         }

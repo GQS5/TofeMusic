@@ -22,6 +22,8 @@ final class SessionState {
     private final LoopPolicy loopPolicy;
     private final long startedAtMillis;
     private final int[] layerPointers;
+    /** Fixed playback speed, or null to follow the listener's personal speed setting. */
+    private final Double speedOverride;
 
     private PlaybackState state = PlaybackState.PLAYING;
     private double positionTicks;
@@ -29,12 +31,22 @@ final class SessionState {
     private int loopsFired;
 
     SessionState(UUID playerId, Song song, LoopPolicy loopPolicy) {
+        this(playerId, song, loopPolicy, null);
+    }
+
+    SessionState(UUID playerId, Song song, LoopPolicy loopPolicy, Double speedOverride) {
+        this.speedOverride = speedOverride;
         this.id = UUID.randomUUID();
         this.playerId = playerId;
         this.song = song;
         this.loopPolicy = loopPolicy == null ? LoopPolicy.disabled() : loopPolicy;
         this.startedAtMillis = System.currentTimeMillis();
         this.layerPointers = new int[song.layers().size()];
+    }
+
+    /** The fixed speed of this session, or null when the personal setting applies. */
+    Double speedOverride() {
+        return speedOverride;
     }
 
     UUID getId() {

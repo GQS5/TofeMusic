@@ -1,0 +1,38 @@
+// A minimal third-party plugin built against the public TofeMusic API only.
+// It is part of the TofeMusic build so the API and the documented examples
+// are compiled on every build. It is not shipped with TofeMusic.
+plugins {
+    id 'java'
+}
+
+group = 'com.example'
+version = '1.0.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+}
+
+dependencies {
+    compileOnly 'dev.folia:folia-api:1.21.11-R0.1-SNAPSHOT'
+
+    // Inside this build the API comes from the sibling project. A real
+    // third-party build uses the published artifact instead:
+    //   compileOnly 'com.tofemusic:tofemusic-api:1.0.0'
+    // compileOnly: TofeMusic provides the classes at runtime; never shade them.
+    compileOnly project(':api')
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+base {
+    archivesName = 'TofeMusicExample'
+}

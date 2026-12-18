@@ -15,7 +15,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -30,6 +32,9 @@ public final class PlaybackDispatcher {
 
     private static final long SUBMIT_TIMEOUT_SECONDS = 5;
 
+    /** How long {@link #submit} waits; package-private so tests can shorten it. */
+    volatile long submitTimeoutMillis = TimeUnit.SECONDS.toMillis(SUBMIT_TIMEOUT_SECONDS);
+
     private final PlaybackEngine engine;
     private final PlaybackScheduler scheduler;
     private final ExecutorService executor;
@@ -37,6 +42,31 @@ public final class PlaybackDispatcher {
     private final Logger logger = Logger.getLogger("TofeMusic");
     private volatile Thread ownerThread;
     private PlaybackProfiler profiler = PlaybackProfiler.noop();
+
+    /**
+     * Per-player request ordering. Every request that can start or stop a
+     * player's playback takes a ticket when it is <em>called</em>; a start that
+     * reaches the owner thread later (after an asynchronous song load) only runs
+     * while its ticket is still the player's newest. Tickets come from one
+     * global counter, so a ticket is never reused, even after {@link #forget}.
+     */
+    private final AtomicLong ticketCounter = new AtomicLong();
+    private final ConcurrentHashMap<UUID, Long> latestTicket = new ConcurrentHashMap<>();
+
+    /** The outcome of a ticketed start. */
+    public record StartResult(PlaybackSession session, boolean superseded) {
+        public static StartResult started(PlaybackSession session) {
+            return new StartResult(session, false);
+        }
+
+        static StartResult failed() {
+            return new StartResult(null, false);
+        }
+
+        static StartResult supersededResult() {
+            return new StartResult(null, true);
+        }
+    }
 
     public PlaybackDispatcher(PlaybackEngine engine, PlatformScheduler platform, long periodTicks) {
         this.engine = engine;
@@ -60,6 +90,9 @@ public final class PlaybackDispatcher {
 
     public void shutdown() {
         scheduler.stop();
+        for (UUID playerId : latestTicket.keySet()) {
+            invalidate(playerId);
+        }
         try {
             executor.submit(() -> {
                 engine.stopAll();
@@ -73,16 +106,21 @@ public final class PlaybackDispatcher {
 
     void submitTick() {
         profiler.markTickScheduled();
-        if (tickPending.compareAndSet(false, true)) {
-            executor.execute(() -> {
-                tickPending.set(false);
-                try {
-                    engine.tick();
-                } catch (RuntimeException e) {
-                    logger.log(Level.SEVERE, "TofeMusic: playback tick failed", e);
-                }
-            });
+        if (!tickPending.compareAndSet(false, true)) {
+            // The engine is still working on the previous tick. Nothing is
+            // lost: the next executed tick computes its delta from the last
+            // tick's timestamp, so the skipped period is covered then.
+            profiler.markTickCoalesced();
+            return;
         }
+        executor.execute(() -> {
+            tickPending.set(false);
+            try {
+                engine.tick();
+            } catch (RuntimeException e) {
+                logger.log(Level.SEVERE, "TofeMusic: playback tick failed", e);
+            }
+        });
     }
 
     public <T> T submit(Callable<T> task) {
@@ -97,9 +135,27 @@ public final class PlaybackDispatcher {
                 return null;
             }
         }
+        java.util.concurrent.Future<T> future;
         try {
-            return executor.submit(task).get(SUBMIT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            future = executor.submit(task);
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            logger.log(Level.WARNING, "TofeMusic: playback engine is shut down; task not run");
+            return null;
+        }
+        try {
+            return future.get(submitTimeoutMillis, TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            // The caller is told the task failed, so it must not run later
+            // (a "failed" play that starts anyway). A task already running
+            // cannot be withdrawn; that is logged distinctly (R-16).
+            boolean withdrawn = future.cancel(false);
+            logger.log(Level.WARNING, withdrawn
+                    ? "TofeMusic: playback engine busy; task withdrawn after " + submitTimeoutMillis + " ms"
+                    : "TofeMusic: playback engine task exceeded " + submitTimeoutMillis
+                            + " ms and is still running; its result is not reported to the caller");
+            return null;
         } catch (InterruptedException e) {
+            future.cancel(false);
             Thread.currentThread().interrupt();
             logger.log(Level.WARNING, "TofeMusic: interrupted while waiting for playback engine");
             return null;
@@ -123,18 +179,118 @@ public final class PlaybackDispatcher {
         executor.execute(task);
     }
 
+    /**
+     * Registers a new start or stop request for the player and returns its
+     * ticket. Any request registered earlier for the same player becomes
+     * obsolete: its start will not run.
+     */
+    public long beginRequest(UUID playerId) {
+        long ticket = ticketCounter.incrementAndGet();
+        if (playerId != null) {
+            latestTicket.put(playerId, ticket);
+        }
+        return ticket;
+    }
+
+    /**
+     * Makes every pending start of the player obsolete (a stop request). Only
+     * an existing ticket is bumped: a player without one has no pending
+     * ticketed start, and stops must not grow the table for players that
+     * never played (or already left).
+     */
+    private void invalidate(UUID playerId) {
+        if (playerId != null) {
+            latestTicket.computeIfPresent(playerId, (id, old) -> ticketCounter.incrementAndGet());
+        }
+    }
+
+    /** The player's newest request ticket, or 0 when none is recorded. */
+    public long currentRequest(UUID playerId) {
+        Long ticket = playerId == null ? null : latestTicket.get(playerId);
+        return ticket == null ? 0L : ticket;
+    }
+
+    private boolean isCurrent(UUID playerId, long ticket) {
+        return currentRequest(playerId) == ticket;
+    }
+
+    /** Drops the player's ticket (the player left): every pending start becomes obsolete. */
+    public void forget(UUID playerId) {
+        if (playerId != null) {
+            latestTicket.remove(playerId);
+        }
+    }
+
+    /**
+     * Starts playback on the owner thread only if {@code ticket} is still the
+     * player's newest request; otherwise nothing starts and the result says
+     * the request was superseded.
+     */
+    public CompletableFuture<StartResult> playTicketAsync(UUID playerId, Song song, LoopPolicy loopPolicy,
+                                                         double startTick, long ticket) {
+        return playTicketAsync(playerId, song, loopPolicy, startTick, ticket, null);
+    }
+
+    /** Like {@link #playTicketAsync(UUID, Song, LoopPolicy, double, long)} with a fixed session speed. */
+    public CompletableFuture<StartResult> playTicketAsync(UUID playerId, Song song, LoopPolicy loopPolicy,
+                                                         double startTick, long ticket, Double speedOverride) {
+        return submitAsync(() -> {
+            if (!isCurrent(playerId, ticket)) {
+                return StartResult.supersededResult();
+            }
+            return engine.playAt(playerId, song, loopPolicy, startTick, speedOverride)
+                    .map(StartResult::started).orElseGet(StartResult::failed);
+        });
+    }
+
+    /**
+     * Stops the player's playback only if no newer request was made since
+     * {@code ticket} was current (for example a delayed stop after a fade).
+     */
+    public CompletableFuture<PlaybackSession> stopIfCurrentAsync(UUID playerId, long ticket) {
+        return submitAsync(() -> isCurrent(playerId, ticket) ? engine.stop(playerId).orElse(null) : null);
+    }
+
+    /**
+     * Stops the player's playback only while the given session is the one
+     * playing. Never affects a newer session or a pending newer request.
+     */
+    public CompletableFuture<PlaybackSession> stopSessionAsync(UUID playerId, UUID sessionId) {
+        return submitAsync(() -> {
+            Optional<PlaybackSession> current = engine.getSession(playerId);
+            if (current.isEmpty() || sessionId == null || !sessionId.equals(current.get().getId())) {
+                return null;
+            }
+            return engine.stop(playerId).orElse(null);
+        });
+    }
+
     /** True when the caller already runs on the single playback owner thread. */
     public boolean isOwnerThread() {
         return Thread.currentThread() == ownerThread;
     }
 
     public Optional<PlaybackSession> play(UUID playerId, Song song, LoopPolicy loopPolicy) {
+        beginRequest(playerId);
         Optional<PlaybackSession> result = submit(() -> engine.play(playerId, song, loopPolicy));
         return result == null ? Optional.empty() : result;
     }
 
     public CompletableFuture<PlaybackSession> playAsync(UUID playerId, Song song, LoopPolicy loopPolicy) {
-        return submitAsync(() -> engine.play(playerId, song, loopPolicy).orElse(null));
+        long ticket = beginRequest(playerId);
+        return playTicketAsync(playerId, song, loopPolicy, 0.0, ticket).thenApply(StartResult::session);
+    }
+
+    public Optional<PlaybackSession> playAt(UUID playerId, Song song, LoopPolicy loopPolicy, double startTick) {
+        beginRequest(playerId);
+        Optional<PlaybackSession> result = submit(() -> engine.playAt(playerId, song, loopPolicy, startTick));
+        return result == null ? Optional.empty() : result;
+    }
+
+    public CompletableFuture<PlaybackSession> playAtAsync(UUID playerId, Song song, LoopPolicy loopPolicy,
+                                                          double startTick) {
+        long ticket = beginRequest(playerId);
+        return playTicketAsync(playerId, song, loopPolicy, startTick, ticket).thenApply(StartResult::session);
     }
 
     public CompletableFuture<PlaybackSession> pauseAsync(UUID playerId) {
@@ -146,6 +302,7 @@ public final class PlaybackDispatcher {
     }
 
     public CompletableFuture<PlaybackSession> stopAsync(UUID playerId) {
+        invalidate(playerId);
         return submitAsync(() -> engine.stop(playerId).orElse(null));
     }
 
@@ -160,11 +317,15 @@ public final class PlaybackDispatcher {
     }
 
     public Optional<PlaybackSession> stop(UUID playerId) {
+        invalidate(playerId);
         Optional<PlaybackSession> result = submit(() -> engine.stop(playerId));
         return result == null ? Optional.empty() : result;
     }
 
     public void stopAll() {
+        for (UUID playerId : latestTicket.keySet()) {
+            invalidate(playerId);
+        }
         submit(() -> {
             engine.stopAll();
             return null;

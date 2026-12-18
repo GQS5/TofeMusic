@@ -13,7 +13,8 @@ class PlaybackMetricsTest {
                 1000, 50, 3, 5,
                 10_000, 5_000,
                 30_000, 15_000,
-                0.002, 0.010, 30.0);
+                0.002, 0.010, 30.0,
+                7, 120, 3, 2);
 
         assertEquals(100, m.tickCount());
         assertEquals(50_000, m.avgTickNs());
@@ -31,6 +32,10 @@ class PlaybackMetricsTest {
         assertEquals(0.002, m.avgDriftS(), 1e-9);
         assertEquals(0.010, m.maxDriftS(), 1e-9);
         assertEquals(30.0, m.durationS(), 0.01);
+        assertEquals(7, m.maxBacklog());
+        assertEquals(120, m.maxBacklogAgeMs());
+        assertEquals(3, m.droppedNotes());
+        assertEquals(2, m.coalescedTicks());
     }
 
     @Test
@@ -40,7 +45,8 @@ class PlaybackMetricsTest {
                 500, 20, 1, 1,
                 5_000, 2_000,
                 8_000, 4_000,
-                0.001, 0.005, 10.0);
+                0.001, 0.005, 10.0,
+                9, 250, 4, 1);
         String s = m.toString();
         assertTrue(s.contains("ticks=42"));
         assertTrue(s.contains("avgTick=10.0us"));
@@ -51,14 +57,19 @@ class PlaybackMetricsTest {
         assertTrue(s.contains("maxNotes/tick=20"));
         assertTrue(s.contains("maxPlayers=1"));
         assertTrue(s.contains("maxBatches=1"));
+        assertTrue(s.contains("maxBacklog=9"));
+        assertTrue(s.contains("maxBacklogAgeMs=250"));
+        assertTrue(s.contains("droppedNotes=4"));
+        assertTrue(s.contains("coalescedTicks=1"));
     }
 
     @Test
     void zeroValuesSnapshot() {
         PlaybackMetrics m = new PlaybackMetrics(
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0);
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0, 0, 0, 0, 0);
         assertEquals(0, m.tickCount());
         assertEquals(0.0, m.avgDriftS());
         assertEquals(0.0, m.durationS());
+        assertEquals(0, m.maxBacklog());
     }
 }

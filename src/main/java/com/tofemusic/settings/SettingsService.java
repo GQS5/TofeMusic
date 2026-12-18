@@ -40,6 +40,15 @@ public final class SettingsService implements SettingsAPI {
         return updated != null ? updated : store.getOrCreate(playerId);
     }
 
+    @Override
+    public PlayerSettings update(UUID playerId, java.util.function.UnaryOperator<PlayerSettings> change) {
+        if (change == null) {
+            return store.getOrCreate(playerId);
+        }
+        PlayerSettings updated = store.update(playerId, change);
+        return updated != null ? updated : store.getOrCreate(playerId);
+    }
+
     /** Loads the player's data into memory (called on join). */
     public void preload(UUID playerId) {
         store.preload(playerId);

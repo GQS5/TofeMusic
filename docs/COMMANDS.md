@@ -161,6 +161,47 @@ Behavior notes:
 - **Examples:** `/music playlist create Roadtrip`, `/music playlist add Roadtrip Bad Apple`,
   `/music playlist repeat Roadtrip all`, `/music playlist play Roadtrip`
 
+### 1.10 `/music default <action>` (Group mode)
+
+Administrator control of the ambient **Default Music** soundtrack that plays
+outside Music Disco regions while Group mode is enabled. The branch exists
+only while Group is enabled.
+
+| Action | What it does |
+| --- | --- |
+| `list` | Show the global default, every world assignment, fade and repeat. |
+| `global <playlist>` / `global remove` | Set or remove the global fallback. |
+| `world <world> [playlist]` | Show or set one world's playlist (world name or UUID). |
+| `world <world> remove` | Remove that world's assignment. |
+| `fade <seconds>` | Transition fade duration (0-30 s). |
+| `repeat <off\|one\|all>` | Repeat rule for default playlists. |
+| `player [player]` | Inspect a player's current source (kind, region, playlist, song). |
+
+- **Precedence:** a region with a playlist always wins; otherwise the world
+  assignment; otherwise the global default; otherwise silence.
+- **Validation:** playlist names are checked before they are stored; missing
+  playlists are reported and fall back at playback time.
+- **Permission:** `tofemusic.default` (op) - regular players cannot manage it.
+- **Examples:** `/music default global calm`,
+  `/music default world world_nether boss`
+
+Music Disco regions have their own branch, `/music disco ...` (permission
+`tofemusic.disco`), documented in [GROUP.md](GROUP.md).
+
+---
+
+### 1.11 `/music gui` and `/music admin`
+
+- `/music gui` opens the player menu: Songs, Favorites, Statistics, Settings
+  and Now Playing. See [GUI_PLAYER_GUIDE.md](GUI_PLAYER_GUIDE.md).
+- `/music admin` opens the Music Disco and Default Music admin menu. It needs
+  Group mode and `tofemusic.gui.admin`, plus `tofemusic.disco` for the region
+  screens and/or `tofemusic.default` for Default Music. Without Group mode the
+  command explains why and opens nothing. See
+  [GUI_ADMIN_GUIDE.md](GUI_ADMIN_GUIDE.md).
+- Both are player-only. Messages live under `gui.*` and `gui.admin.*` in
+  `messages.yml`.
+
 ---
 
 ## 2. Permissions
@@ -176,6 +217,10 @@ Behavior notes:
 | `tofemusic.info` | `/music info` | `true` |
 | `tofemusic.reload` | `/music reload` | `op` |
 | `tofemusic.playlist` | `/music playlist <action>` | `true` |
+| `tofemusic.disco` | `/music disco <action>` (Group mode) | `op` |
+| `tofemusic.default` | `/music default <action>` (Group mode) | `op` |
+| `tofemusic.gui` | `/music gui` (player menu) | `true` |
+| `tofemusic.gui.admin` | `/music admin` (also needs `tofemusic.disco` or `tofemusic.default`) | `op` |
 | `tofemusic.admin` | Implies all of the above | `op` |
 | `tofemusic.dev` | The internal `/musicdev` diagnostics suite | `op` |
 
@@ -321,10 +366,23 @@ gui:
   enabled: true                 # master switch for /music gui
   overlay-style: actionbar      # now-playing toast: actionbar | bossbar | off
   now-playing-timeout-seconds: 5
-  page-size: 21                 # fixed content-grid size in the GUI (7x3)
-  mini-player: false            # future persistent mini-player (not active yet)
-  accent-color: "55ffff"        # GUI accent (hex RGB, no # prefix)
-  frame-material: "accent"      # border material, or a Bukkit material name
+  page-size: 36                 # server cap for the 9x4 content grid
+  overlay-gradient:             # warm palette for the now-playing toast
+    - "FFD54F"
+    - "FF8F00"
+    - "FF5252"
+    - "E040FB"
+group:
+  selection-item: BLAZE_ROD     # item for region corner selection
+  max-regions: 100
+  max-region-volume: 1000000
+modules:
+  individual:
+    enabled: true               # exactly one of individual/group
+  group:
+    enabled: false
+storage:
+  directory: "data"             # shared module storage
 ```
 
 ---

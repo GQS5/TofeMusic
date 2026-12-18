@@ -20,6 +20,15 @@ public interface SettingsAPI {
     /** Advances the setting to its next value (left-click); returns the new snapshot. */
     PlayerSettings next(UUID playerId, SettingKey key);
 
+    /**
+     * Applies a change to the player's settings and persists the result.
+     * Persistent implementations override this; read-only ones get the
+     * in-memory result.
+     */
+    default PlayerSettings update(UUID playerId, java.util.function.UnaryOperator<PlayerSettings> change) {
+        return change.apply(getSettings(playerId));
+    }
+
     /** Moves the setting to its previous value (right-click); returns the new snapshot. */
     PlayerSettings previous(UUID playerId, SettingKey key);
 }

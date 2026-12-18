@@ -218,4 +218,27 @@ class FadeStopPlaylistTest {
                     "exactly one stopped event, no duplicate clears: " + events);
         }
     }
+
+    /**
+     * R-03 / S1-02: a song started while the stop fade runs must survive the
+     * delayed stop. The fade timer may only end the playback it was asked to
+     * end, never a newer request.
+     */
+    @Test
+    void playDuringStopFadeIsNotCancelledByTheDelayedStop() throws Exception {
+        try (Stack stack = new Stack(2)) {
+            stack.api.play(PID, "song0", true).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> stack.api.getSession(PID).isPresent(), "song0 started");
+
+            stack.command.onCommand(FakePlayer.of(PID).player(), null, "music", new String[]{"stop"});
+            // The player picks another song while the fade-out is still running.
+            stack.api.play(PID, "song1", true).get(5, TimeUnit.SECONDS);
+
+            Thread.sleep(FADE_MS + 250);
+
+            Optional<PlaybackSession> session = stack.api.getSession(PID);
+            assertTrue(session.isPresent(), "the delayed fade stop must not stop the newer song");
+            assertEquals("song1", session.get().getSong().id());
+        }
+    }
 }

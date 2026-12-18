@@ -1,1 +1,10 @@
 rootProject.name = 'TofeMusic'
+
+// The public developer API: contracts only, no Bukkit or implementation
+// dependencies. The plugin bundles it; third-party plugins compile against it.
+include 'api'
+
+// A minimal third-party plugin that uses the public API only. It is compiled
+// by the build to prove the API and the documented examples stay usable.
+include 'example-plugin'
+project(':example-plugin').projectDir = file('examples/example-plugin')

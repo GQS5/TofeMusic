@@ -12,7 +12,8 @@ class MusicTabCompleterTest {
     @Test
     void emptyArgsCompletesAllAllowedSubcommands() {
         List<String> result = MusicTabCompleter.complete(new String[0], perm -> true, List.of());
-        assertEquals(11, result.size());
+        assertEquals(12, result.size(), "Phase 7 adds /music admin");
+        assertTrue(result.contains("admin"));
         assertTrue(result.contains("play"));
         assertTrue(result.contains("gui"));
         assertTrue(result.contains("help"));

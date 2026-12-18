@@ -108,17 +108,17 @@ public record PlayerSettings(
         };
     }
 
-    private PlayerSettings withVolume(int volume) {
+    public PlayerSettings withVolume(int volume) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
                 overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled, discoEnabled);
     }
 
-    private PlayerSettings withSpeed(double playbackSpeed) {
+    public PlayerSettings withSpeed(double playbackSpeed) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
                 overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled, discoEnabled);
     }
 
-    private PlayerSettings withRepeat(RepeatMode repeatMode) {
+    public PlayerSettings withRepeat(RepeatMode repeatMode) {
         return new PlayerSettings(volume, playbackSpeed, repeatMode, shuffle, overlayEnabled,
                 overlayStyle, autoResume, autoPlayNext, pageSize, actionBarEnabled, discoEnabled);
     }

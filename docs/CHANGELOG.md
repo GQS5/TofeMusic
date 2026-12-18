@@ -7,6 +7,264 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1-rc.1] - 2026-12-18
+
+Release candidate. It contains the public developer API v1 (below) and the
+Phase 9 release remediation. Automated verification passed. Live Paper and
+Folia verification is still required before a final 0.9.1 release.
+
+### Fixed (Phase 9 release remediation)
+
+Each fix has a regression test that fails on the 0.9.0 code and passes now,
+except where an entry says otherwise. The finding IDs refer to the Final QA
+audit.
+
+- **R-01 (P0):** player data has explicit load states. A load that has not
+  finished, or has failed, is never treated as empty data, and defaults are
+  never saved over a real file.
+- **R-02:** the legacy disco system is retired. `/musicdisco` is a stateless
+  pointer to `/music disco`, so the Group module is the only region authority.
+- **R-03:** playback requests are ordered per player with request tickets. A
+  slow song load can no longer start after a newer play or stop. A delayed
+  fade stop spares a newer song. Individual, Group and Default Music stop
+  exactly the engine session they orphaned, never a newer one. A start that a
+  newer request replaced is reported as "superseded", not as an error.
+- **R-04:** `YamlStore` writes are transactional. A failed write rolls back only
+  the owner's change and reports `saved=false`; it is never reported as saved.
+  A load gate keeps writes from racing the initial load.
+- **R-05:** an unreadable or duplicate playlist file is never overwritten. The
+  conflict is reported explicitly.
+- **R-06 / R-21:** membership carries the player's world, so Default Music
+  starts on join outside regions and follows world changes. Region membership
+  is re-checked on world change, respawn, join and refresh. Teleports and moves are checked at MONITOR priority after
+  cancellation. A player standing still inside a new region now enters it.
+- **R-07:** a race between a SYNC region's last exit and a new entry can no
+  longer leave a closed shared timeline.
+- **R-08:** a SYNC region plays at 1.0x for everyone. One listener's personal
+  speed no longer ends the shared song early.
+- **R-09:** the SYNC shared clock starts when the song is first audible. Late
+  joiners hear the correct position, and `playAt(0)` keeps the tick-0 notes.
+- **R-10:** every GUI action checks the same permission nodes as the matching
+  command.
+- **R-11..R-14:** loop wraps play in order. A song added after a failed or
+  instant load is found without a restart. A listener that stops a session
+  inside a loop or finish callback stops the remaining notes. Pause clears the
+  queued notes.
+- **R-16:** a synchronous engine call that times out is withdrawn, so a play
+  that was reported as failed can no longer start later.
+- **R-18:** a missing or corrupt song is skipped, logged, and playback moves on.
+  This applies to Individual queues and SYNC/ON_ENTRY regions. A list of only
+  broken songs ends instead of looping.
+- **R-19:** Repeat ALL keeps every song of a cycle longer than 64 songs.
+- **R-20:** adding to the queue while a song finishes no longer loses the song.
+  A GUI remove click removes only the song that was shown.
+- **R-22:** deleting a region hands its members to Default Music.
+- **R-24:** a failing shutdown step no longer skips the later ones. File
+  replacement retries brief Windows sharing violations, and temporary files are
+  cleaned up. (Hardening. The retry cannot be failed on demand, and the
+  shutdown helper is new, so neither test can run against 0.9.0.)
+- **R-26 / R-27:** a disabled module cannot register commands. A command that
+  is only reachable as `/tofemusic:<name>` is reported. (The R-27 warning needs a
+  real Bukkit `CommandMap`; it is on the live checklist.)
+- **P3:** `messages.yml` `playlist.value` `on`/`off` keys are quoted (YAML read
+  them as booleans). `/musicdev` usage lists `autotest`. Stop requests after a
+  fade with no follow-up action no longer throw.
+
+Deferred findings and the live checklist are in `docs/RELEASE_0.9.1-rc.1.md`.
+
+
+### Added
+
+- **Public developer API v1 (Phase 8).**
+  - New Gradle project `:api` (`com.tofemusic:tofemusic-api:1.0.0`,
+    `TofeMusic-API-1.0.0.jar` with sources and javadoc). It holds the
+    JDK-only contracts in `com.tofemusic.api.v1`: `TofeMusicProvider`,
+    `IndividualMusicService`, `GroupMusicService`, `DefaultMusicService`,
+    immutable records, sealed results, `Subscription`, `ApiVersion` and
+    `Availability`. The plugin jar bundles the same classes. Local
+    publication only (`publishToMavenLocal`); nothing is published
+    remotely.
+  - Discovery through Bukkit's `ServicesManager`. `TofeMusicProvider` is
+    registered after the core starts and withdrawn first on disable. It
+    reports mode, API version and per-service availability
+    (`AVAILABLE`, `INACTIVE_MODE`, `MODULE_DISABLED`, `PLUGIN_DISABLED`).
+  - Stale-proof handles. A module disable or reload invalidates the
+    handles and cancels their subscriptions before availability listeners
+    run. Old handles return `UNAVAILABLE` results and throw
+    `ServiceUnavailableException` from queries.
+  - Explicit results everywhere: `PLAYER_OFFLINE`, `INVALID_WORLD`,
+    `UNAVAILABLE` and `INTERNAL_ERROR`. Stages never complete
+    exceptionally. The Individual settings and favorites calls now return
+    results instead of `void` or `boolean`.
+  - Group: membership queries (`regionOf`, `participants`, `regionAt`)
+    and `MembershipChange` events.
+  - Example integration `examples/example-plugin`, compiled by the build
+    and checked to import only the API.
+  - Internal (compatible defaults only):
+    `IndividualPlaybackService.addFavorite` and `removeFavorite`;
+    `GroupPlaybackService.regionOf` and `membersOf`;
+    `GroupListener.onMembershipChanged`; `ServiceRegistry` change
+    listeners.
+  - Docs: `API.md`, `API_INDIVIDUAL.md`, `API_GROUP.md`,
+    `API_DEFAULT_MUSIC.md`, `API_THREAD_SAFETY.md`, `API_VERSIONING.md`,
+    `EXTERNAL_PLUGIN_SETUP.md`, and ADR 0016.
+  - Tests: 86 new (73 root + 13 API). 1108 root tests, 0 failures, 9
+    skipped (pre-existing).
+  - No live Paper or Folia server test of the API yet.
+- **GUI framework and admin menu (Phase 7).**
+  - The GUI is now a presentation layer over module services, with a
+    session/holder framework: `GuiSessionRegistry`, `PlayerGui` sessions,
+    the `GuiHolder` inventory identity, `GuiClickPolicy`, and
+    `PlayerGuiController` and `AdminGuiController`.
+  - New `/music admin` (`tofemusic.gui.admin`, op) manages Music Disco
+    regions: list, inspect, start/stop/next/previous, playlist, mode,
+    repeat, silent, delete with confirmation, and create from the shared
+    selection.
+  - `/music admin` also manages Default Music: global and per-world
+    playlists, the resolved source, fade and repeat.
+  - Now Playing gains Pause/Resume, Stop, Clear queue and click-to-remove
+    queue entries. Songs gains shift-click to queue and an *Unavailable*
+    marker.
+  - In Group mode the player menu shows the managed source, read-only.
+  - `IndividualPlaybackService.progress(UUID)` gives non-blocking
+    position/length reads. The Group module now provides
+    `GroupRegionSelection` as a service.
+  - Tests: 74 new (1035 total, 0 failures).
+  - Docs: `PHASE7_GUI.md`, `GUI_PLAYER_GUIDE.md`, `GUI_ADMIN_GUIDE.md`.
+- **Individual music module (Phase 4).** `tofemusic:individual` is now a real
+  feature module: one independent session per player (position, queue, repeat,
+  volume, speed), a `IndividualPlaybackService` developer API published through
+  the service registry, and `/music` branches for `session`, `queue`, `next`,
+  `prev`, `repeat`, `volume`, `speed` and `fade`.
+- Branch extension for core-owned command roots: modules can own subcommands
+  under `/music` without owning or unregistering the root itself.
+- `MusicEngineService` gains `pause`/`resume`, `observe(listener)`,
+  `repeat`/`setRepeat` and `songIds`, so modules never touch `MusicAPI`
+  directly.
+- Module listener seam (`ListenerRegistrar`) so a module can register Bukkit
+  listeners through its context and have them released on disable.
+- Settings gained a generic `update` change API used to persist volume, speed
+  and repeat preferences.
+- Tests: individual playback semantics, module lifecycle, command branches,
+  completion and cleanup (804 tests, 0 failures).
+- **Default ambient music (Phase 6).** Group mode now keeps a continuous
+  default soundtrack playing outside Music Disco regions, with per-world
+  overrides (keyed by world UUID), a global fallback and explicit silence.
+  `DefaultMusicService` is published through the service registry and
+  `/music default` manages assignments, fade duration, repeat and player
+  source inspection. Region music always wins: entering a region fades the
+  default out before the region starts, leaving resumes it, and region-to-
+  region moves never restart it. Silent regions suppress everything.
+  Transitions are **sequential fades**, not simultaneous crossfades - the
+  native engine keeps one source per player (audit documented in
+  `docs/ARCHITECTURE.md`). Assignments persist in `data/default-music.yml`
+  through the shared storage with atomic writes and corrupt-data preservation.
+
+### Changed
+
+- GUI (Phase 7):
+  - All player playback goes through `IndividualPlaybackService`. The GUI no
+    longer plays, stops or advances through `MusicAPI`/`PlaylistAPI`.
+    `GuiController` is removed.
+  - Every click and drag is cancelled while a TofeMusic GUI is open. Only
+    plain and shift left/right clicks on GUI slots run actions, with a
+    150 ms debounce and a per-session action latch.
+  - GUI inventories are identified by holder, never by title. Opening a GUI
+    disposes the previous session. Close, quit, module disable and shutdown
+    end sessions exactly once.
+  - The transport bar's Previous/Next follow Individual history and queue,
+    not an "active playlist" flag. Repeat is shown as managed in Group mode.
+  - `GuiFlowTest` and `LiveTransportRefreshTest` were migrated to the
+    service contract, with the same test counts.
+
+- `/music` consults module branches when the legacy parser does not know the
+  subcommand; tab completion merges both.
+- The Individual module is enabled by the core in Individual mode; quitting
+  stops the session, dying does not.
+
+### Added
+
+- **Modular core (Phase 2).** `com.tofemusic.core.TofeCore` is the composition
+  root: a `ModuleManager` with `LOADED` / `ENABLED` / `DISABLED` / `FAILED`
+  lifecycle, dependency ordering, mutual exclusion, failure cleanup and
+  fresh-instance reload; a typed `ServiceRegistry`; a central
+  `CommandRegistry`; a `MusicEngineService` facade over the native engine; and
+  a shared `StorageManager`.
+- Individual and Group music modes are modules (`tofemusic:individual`,
+  `tofemusic:group`) that exclude each other. Exactly one must be enabled
+  (`modules.*.enabled`); enabling both or neither stops startup with a clear
+  configuration error.
+- Shared storage under `data/` (configurable `storage.directory`) with one
+  daemon I/O thread, atomic writes, and a file that cannot be parsed is never
+  overwritten by an empty config.
+- `GroupSessionService` contract for future shared/independent group sessions.
+- **Dynamic command system (Phase 3).** `ModuleCommandRegistry` is the single
+  command integration point: module-scoped registration, sender rules,
+  command and subcommand permissions, permission-aware help and tab
+  completion, and deterministic conflicts (both owners and the path, reserved
+  core names rejected).
+- The Bukkit command adapter mirrors module commands into the server command
+  map at runtime (namespaced under `tofemusic:` and as plain `/name` when
+  free), removes them when the module disables, and refreshes online players'
+  client command tree.
+- Stress coverage for the playback engine: dense songs, a five-second stall,
+  jittery tick deltas (no lost or duplicated notes), multiple concurrent
+  sessions, backlog bounding and backlog cleanup when a session stops.
+
+### Changed
+
+- **Notes keep their musical order across a stall.** Each player now has an
+  ordered backlog of `ScheduledNote`s. A late tick appends everything it
+  missed and the backlog drains over the following ticks with a bounded budget
+  (32-64 notes per tick), instead of firing every accumulated note at once.
+- **The catch-up clamp is gone.** `MAX_CATCHUP_TICKS` no longer shortens a song
+  after lag; the position advances by exact tempo integration
+  (`TempoMap.advance`), which also fixes tempo-changing songs. The backlog is
+  capped at 4096 notes per player and every dropped note is counted and
+  reported, never dropped silently.
+- **The profiler now measures the production tick.** `beginTick`/`endTick`
+  record the real tick duration, so `avgTick`, `maxTick`, p95 and p99 are no
+  longer always zero. New counters report the largest backlog, dropped notes
+  and coalesced ticks.
+- Sound dispatch resolves `(sound, pitch, volume)` on the playback thread,
+  reads the player location once per batch and only clones it for panned
+  notes; a skipped tick while the engine is busy is counted as coalesced and
+  loses no song time (the next delta covers it).
+- **Stopping a session silences queued sound tasks.** `DispatchGate` bumps a
+  per-player generation on stop, and the generation check runs in the same
+  per-player critical section as the sound itself: a stop arriving mid-batch
+  waits for the note in flight and no further note can start after it returns.
+- The profiler now reports the backlog's oldest-note age (`maxBacklogAgeMs`)
+  from the monotonic clock, not from musical ticks (which a loop resets).
+- Documented the drain ceiling precisely: 32-64 notes per player per tick is a
+  hard maximum, so sustained production above 64 notes per tick grows the
+  backlog to its 4096-note cap and drops the oldest notes (counted).
+- `config.yml` gains `modules.individual.enabled`, `modules.group.enabled` and
+  `storage.directory`.
+### Added
+
+- **Group module and Music Disco (Phase 5).** `tofemusic:group` is a real
+  region-based mode: cuboid regions with normalized bounds, overlap rejection
+  (adjacent boxes allowed, shared boundary blocks rejected, worlds separate),
+  a per-admin selection tool and `/music disco` administration.
+- SYNC playback: one shared timeline per region; joiners seek into the current
+  song position; the last participant leaving stops the session completely
+  (regression-tested) and a re-entry restarts the playlist from the beginning.
+- ON_ENTRY playback: every entrant gets an independent timeline.
+- Repeat OFF/ONE/ALL for both modes, validated playlist references, region
+  persistence in the shared `REGIONS` storage domain (atomic writes, corrupt
+  files never overwritten, invalid stored entries reported and kept), and a
+  `GroupPlaybackService` developer API with explicit result types.
+- The engine gained an additive seek (`playAt`): a session can start at a
+  position without replaying earlier notes. Needed by SYNC joins; no engine
+  internals were rewritten.
+
+### Changed
+
+- `/music disco` is registered by the Group module only while it is enabled.
+- Region detection uses a chunk index (no full region scan per movement) and
+  keeps one membership per player; enter/exit transitions are idempotent.
+
 ## [0.9.0] - 2026-12-16
 
 ### Changed

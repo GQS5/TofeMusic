@@ -5,6 +5,12 @@ import com.tofemusic.api.PlaybackStartResult;
 import com.tofemusic.api.PlaylistAPI;
 import com.tofemusic.api.PlaylistResult;
 import com.tofemusic.api.SongLoadResult;
+import com.tofemusic.command.bukkit.BukkitCommandSource;
+import com.tofemusic.core.command.CommandInvocation;
+import com.tofemusic.core.command.CommandRegistry;
+import com.tofemusic.core.command.CompletionRequest;
+import com.tofemusic.core.command.DispatchResult;
+import com.tofemusic.core.command.Subcommand;
 import com.tofemusic.gui.GuiLauncher;
 import com.tofemusic.messages.Messages;
 import com.tofemusic.model.PlaylistRepeat;
@@ -47,6 +53,7 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
     private final GuiLauncher guiLauncher;
     private final FadeManager fadeManager;
     private final SettingsService settingsService;
+    private final CommandRegistry branches;
 
     public MusicCommand(MusicAPI api, PlaylistAPI playlistAPI, PlatformScheduler platform,
                         Messages messages, String version, int pageSize, Logger logger,
@@ -59,6 +66,15 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
                         Messages messages, String version, int pageSize, Logger logger,
                         GuiLauncher guiLauncher, FadeManager fadeManager,
                         SettingsService settingsService) {
+        this(api, playlistAPI, platform, messages, version, pageSize, logger, guiLauncher,
+                fadeManager, settingsService, null);
+    }
+
+    public MusicCommand(MusicAPI api, PlaylistAPI playlistAPI, PlatformScheduler platform,
+                        Messages messages, String version, int pageSize, Logger logger,
+                        GuiLauncher guiLauncher, FadeManager fadeManager,
+                        SettingsService settingsService, CommandRegistry branches) {
+        this.branches = branches;
         this.api = api;
         this.playlistAPI = playlistAPI;
         this.platform = platform;
@@ -83,7 +99,16 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
     }
 
     private void handle(CommandSender sender, String[] args) {
-        switch (MusicCommandParser.parse(args)) {
+        ParsedCommand parsed = MusicCommandParser.parse(args);
+        if (parsed instanceof ParsedCommand.Error && branches != null && args.length > 0) {
+            DispatchResult result = branches.dispatchBranch(new CommandInvocation(
+                    "music", List.of(args), new BukkitCommandSource(sender)));
+            if (result != DispatchResult.UNKNOWN) {
+                reportBranchFailure(sender, args, result);
+                return;
+            }
+        }
+        switch (parsed) {
             case ParsedCommand.Play(String song) -> play(sender, song);
             case ParsedCommand.Stop() -> stop(sender);
             case ParsedCommand.Pause() -> pause(sender);
@@ -92,6 +117,7 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
             case ParsedCommand.Info(String song) -> info(sender, song);
             case ParsedCommand.Reload(String scope) -> reload(sender, scope);
             case ParsedCommand.Gui() -> openGui(sender);
+            case ParsedCommand.AdminGui() -> openAdminGui(sender);
             case ParsedCommand.Playlist(PlaylistAction action, List<String> playlistArgs) ->
                     playlist(sender, action, playlistArgs);
             case ParsedCommand.Help(String topic) -> {
@@ -101,6 +127,21 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
             case ParsedCommand.Toggle(String target) -> toggle(sender, target);
             case ParsedCommand.Error(String key, var placeholders) ->
                     deliver(sender, messages.prefixed(key, placeholders));
+        }
+    }
+
+    /** Feedback for a branch that was routed but did not run. */
+    private void reportBranchFailure(CommandSender sender, String[] args, DispatchResult result) {
+        switch (result) {
+            case NO_PERMISSION -> {
+                String permission = branches.branch("music", args[0])
+                        .map(Subcommand::permission).orElse("");
+                deliver(sender, messages.prefixed("errors.no-permission", "permission", permission));
+            }
+            case WRONG_SENDER -> deliver(sender, messages.prefixed("errors.player-only"));
+            case FAILED -> deliver(sender, messages.prefixed("errors.internal"));
+            default -> {
+            }
         }
     }
 
@@ -129,6 +170,9 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
                             deliver(player, messages.prefixed("play.not-found", "song", name));
                     case PlaybackStartResult.ParseFailed(String songId, String message) ->
                             deliver(player, messages.prefixed("play.parse-failed", "song", songId, "reason", message));
+                    case PlaybackStartResult.Superseded(String songId) -> {
+                        // A newer play or stop replaced this request; it reports its own outcome.
+                    }
                 }
             });
         });
@@ -142,8 +186,15 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         UUID playerId = player.getUniqueId();
         if (fadeManager != null) {
             fadeManager.startFadeOut(playerId);
+            // Capture the request ticket now: if the player starts something
+            // else during the fade, the delayed stop must not cancel it.
+            long ticket = api.currentRequest(playerId);
             fadeManager.scheduleAfterFade(playerId, () ->
-                    api.stopAsync(playerId).thenRun(() -> playlistAPI.stop(playerId)));
+                    api.stopIfCurrent(playerId, ticket).thenRun(() -> {
+                        if (api.currentRequest(playerId) == ticket) {
+                            playlistAPI.stop(playerId);
+                        }
+                    }));
             deliver(player, messages.prefixed("stop.stopped"));
         } else {
             api.stopAsync(playerId).thenAccept(stopped -> deliver(player,
@@ -256,6 +307,16 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
         }
         Player player = (Player) sender;
         if (!guiLauncher.open(player)) {
+            deliver(player, messages.prefixed("gui.disabled"));
+        }
+    }
+
+    private void openAdminGui(CommandSender sender) {
+        if (!guard(sender, MusicSubcommand.ADMIN) || !requirePlayer(sender)) {
+            return;
+        }
+        Player player = (Player) sender;
+        if (!guiLauncher.openAdmin(player)) {
             deliver(player, messages.prefixed("gui.disabled"));
         }
     }
@@ -428,13 +489,21 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
     private void help(CommandSender sender, String topic) {
         if (topic == null) {
             List<String> lines = new ArrayList<>(MusicHelpFormatter.help(messages, version));
-            if (sender.hasPermission("tofemusic.disco")) {
+            if (sender.hasPermission("tofemusic.disco") && hasBranch("disco")) {
                 lines.add(messages.format("help.disco"));
+            }
+            if (sender.hasPermission("tofemusic.default") && hasBranch("default")) {
+                lines.add(messages.format("help.default"));
             }
             deliver(sender, lines);
         } else {
             deliver(sender, MusicHelpFormatter.helpFor(messages, version, topic));
         }
+    }
+
+    /** True when a module currently provides {@code /music <name>}. */
+    private boolean hasBranch(String name) {
+        return branches != null && branches.branch("music", name).isPresent();
     }
 
     private boolean guard(CommandSender sender, MusicSubcommand sub) {
@@ -490,6 +559,18 @@ public final class MusicCommand implements CommandExecutor, TabCompleter {
                 : playlistAPI;
         List<String> playlists = new ArrayList<>(scoped.playlistNames());
         playlists.sort(String.CASE_INSENSITIVE_ORDER);
-        return MusicTabCompleter.complete(args, sender::hasPermission, songs, playlists);
+        List<String> suggestions = new ArrayList<>(
+                MusicTabCompleter.complete(args, sender::hasPermission, songs, playlists));
+        if (branches != null) {
+            for (String branch : branches.completeBranch(new CompletionRequest("music",
+                    List.of(args), new BukkitCommandSource(sender)))) {
+                boolean duplicate = suggestions.stream()
+                        .anyMatch(existing -> existing.equalsIgnoreCase(branch));
+                if (!duplicate) {
+                    suggestions.add(branch);
+                }
+            }
+        }
+        return suggestions;
     }
 }
